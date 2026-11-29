@@ -406,7 +406,7 @@ export function LabelPlanRow({
           {notice.kind === "conflict" ? (
             <div
               role="alert"
-              className="rounded-md bg-amber-50 p-3 text-sm text-amber-900"
+              className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
             >
               <p>{t("projectLabelsScreen.form.conflict")}</p>
               <Button

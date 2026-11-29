@@ -200,7 +200,7 @@ export function IterationProgressChart({
               <YAxis
                 tick={{ fill: "var(--color-muted)", fontSize: 12 }}
                 tickMargin={8}
-                width={36}
+                width={44}
                 allowDecimals={false}
               />
               <Tooltip
