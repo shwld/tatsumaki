@@ -31,6 +31,16 @@ import {
   TIMEZONE_OPTIONS,
 } from "../types/project";
 
+async function isProjectSuspended(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  try {
+    const data = (await response.clone().json()) as { code?: string } | null;
+    return data?.code === "PROJECT_SUSPENDED";
+  } catch {
+    return false;
+  }
+}
+
 export function ProjectSettingsScreen() {
   const { t } = useTranslation();
   const { projectId } = useParams();
@@ -99,6 +109,11 @@ export function ProjectSettingsScreen() {
     fetchProject();
   }, [projectId, notifySessionExpired, roleRefresh]);
 
+  const suspendedMessage =
+    project?.currentUserRole === "owner"
+      ? t("projectUsage.banner.readOnlyOwner")
+      : t("projectUsage.banner.readOnlyMember");
+
   const handleGeneralSubmit = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -130,10 +145,11 @@ export function ProjectSettingsScreen() {
         }
 
         if (!response.ok) {
-          const errorMessage = await parseErrorMessage(response);
           showToast(
             "error",
-            errorMessage ?? t("projectSettingsScreen.toast.updateFailed"),
+            (await isProjectSuspended(response))
+              ? suspendedMessage
+              : await parseErrorMessage(response),
           );
           return;
         }
@@ -160,6 +176,7 @@ export function ProjectSettingsScreen() {
       isPublicInput,
       timezoneInput,
       project?.name,
+      suspendedMessage,
       refreshProjectName,
       notifySessionExpired,
       showToast,
@@ -206,6 +223,10 @@ export function ProjectSettingsScreen() {
       }
 
       if (!response.ok) {
+        if (await isProjectSuspended(response)) {
+          setError(suspendedMessage);
+          return;
+        }
         const data = (await response.json()) as { error?: string };
         setError(data.error ?? t("projectSettingsScreen.saveFailed"));
         return;
@@ -242,10 +263,11 @@ export function ProjectSettingsScreen() {
       }
 
       if (!response.ok) {
-        const errorMessage = await parseErrorMessage(response);
         showToast(
           "error",
-          errorMessage ?? t("projectSettingsScreen.toast.updateFailed"),
+          (await isProjectSuspended(response))
+            ? suspendedMessage
+            : await parseErrorMessage(response),
         );
         return;
       }
@@ -292,10 +314,11 @@ export function ProjectSettingsScreen() {
       }
 
       if (!response.ok) {
-        const errorMessage = await parseErrorMessage(response);
         showToast(
           "error",
-          errorMessage ?? t("projectSettingsScreen.toast.updateFailed"),
+          (await isProjectSuspended(response))
+            ? suspendedMessage
+            : await parseErrorMessage(response),
         );
         return;
       }

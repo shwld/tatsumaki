@@ -406,4 +406,97 @@ describe("ProjectSettingsScreen", () => {
       ).toBeGreaterThan(0);
     });
   });
+
+  const saveOperations = [
+    {
+      name: "general settings",
+      save: () =>
+        fireEvent.submit(
+          screen.getByLabelText(i18n.t("projectSettingsScreen.general.name")),
+        ),
+    },
+    {
+      name: "point scale",
+      save: () =>
+        fireEvent.submit(
+          screen.getByRole("radio", {
+            name: i18n.t("projectSettingsScreen.pointScale.types.fibonacci"),
+          }),
+        ),
+    },
+    {
+      name: "estimate settings",
+      save: () =>
+        fireEvent.click(
+          screen.getByLabelText(i18n.t("projectSettingsScreen.estimate.bugs")),
+        ),
+    },
+    {
+      name: "iteration settings",
+      save: () => {
+        const length = screen.getByLabelText(
+          i18n.t("projectSettingsScreen.iteration.length"),
+        );
+        fireEvent.change(length, { target: { value: "7" } });
+        fireEvent.submit(length);
+      },
+    },
+  ];
+
+  function mockSaveFailure(status: number, body: object) {
+    vi.mocked(fetch).mockImplementation(async (_input, init) => {
+      if (init?.method === "PATCH") {
+        return new Response(JSON.stringify(body), { status });
+      }
+      return new Response(JSON.stringify({ project: mockProject }), {
+        status: 200,
+      });
+    });
+  }
+
+  describe.each([
+    { language: "ja", message: "このプロジェクトは閲覧のみ可能です。" },
+    { language: "en", message: "This project is view only." },
+  ])("saving while suspended ($language)", ({ language, message }) => {
+    it.each(
+      saveOperations,
+    )("shows the localized read-only reason for $name", async ({ save }) => {
+      await i18n.changeLanguage(language);
+      mockSaveFailure(403, {
+        error: "API message that must not be shown",
+        code: "PROJECT_SUSPENDED",
+      });
+      renderScreen();
+      await screen.findByLabelText(
+        i18n.t("projectSettingsScreen.general.name"),
+      );
+
+      save();
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(
+        screen.queryByText("API message that must not be shown"),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it.each(
+    saveOperations,
+  )("keeps the API message for another 403 on $name", async ({ save }) => {
+    await i18n.changeLanguage("ja");
+    mockSaveFailure(403, {
+      error: "This project is suspended and read-only.",
+    });
+    renderScreen();
+    await screen.findByLabelText(i18n.t("projectSettingsScreen.general.name"));
+
+    save();
+
+    expect(
+      await screen.findByText("This project is suspended and read-only."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("このプロジェクトは閲覧のみ可能です。"),
+    ).not.toBeInTheDocument();
+  });
 });
