@@ -81,12 +81,16 @@ for (const theme of themeVariants) {
             {
               id: "01HQZV0M8DG1S2Q3R4T5U6V7W8",
               name: "Alpha Project",
+              sprintDurationDays: 14,
+              currentUserRole: "owner",
               createdAt: "2026-01-01T00:00:00.000Z",
               updatedAt: "2026-01-01T00:00:00.000Z",
             },
             {
               id: "01HQZV0M8DG1S2Q3R4T5U6V7W9",
               name: "Beta Project",
+              sprintDurationDays: 7,
+              currentUserRole: "viewer",
               createdAt: "2026-01-02T00:00:00.000Z",
               updatedAt: "2026-01-02T00:00:00.000Z",
             },

@@ -18,54 +18,63 @@ export function ProjectListItem({ project }: ProjectListItemProps) {
     weeks: project.sprintDurationDays / 7,
   });
 
+  const actions = [
+    {
+      to: `/projects/${project.id}/members`,
+      label: t("projectListItem.members"),
+    },
+    {
+      to: `/projects/${project.id}/settings`,
+      label: t("projectListItem.settings"),
+    },
+    {
+      to: projectVelocityDashboardPath(project.id),
+      label: t("projectListItem.velocity"),
+    },
+    {
+      to: projectArtifactsPath(project.id),
+      label: t("projectListItem.artifacts"),
+    },
+  ];
+
   return (
     <li className="rounded-md border border-gray-200 px-4 py-3">
-      <p className="font-medium text-gray-900">{project.name}</p>
-      <p className="text-sm text-gray-600">
-        {t("projectListItem.sprintDurationLabel", {
-          duration: sprintDuration,
-        })}
-      </p>
-      {project.currentUserRole ? (
-        <p className="mt-1 text-xs text-gray-500">
-          {t("projectListItem.currentUserRole", {
-            role: project.currentUserRole,
-          })}
-        </p>
-      ) : null}
-      <div className="mt-2 flex items-center gap-4">
+      <h2 className="text-base font-semibold">
         <Link
-          className="text-sm font-medium text-blue-700"
-          to={`/projects/${project.id}/members`}
-        >
-          {t("projectListItem.members")}
-        </Link>
-        <Link
-          className="text-sm font-medium text-blue-700"
-          to={`/projects/${project.id}/settings`}
-        >
-          {t("projectListItem.settings")}
-        </Link>
-      </div>
-      <div className="mt-2 flex items-center gap-4">
-        <Link
-          className="text-sm font-medium text-blue-700"
+          className="ui-link ui-focus ui-hit-target inline-flex max-w-full items-center wrap-anywhere"
           to={projectStoriesPath(project.id)}
         >
-          {t("projectListItem.stories")}
+          {project.name}
         </Link>
-        <Link
-          className="text-sm font-medium text-blue-700"
-          to={projectVelocityDashboardPath(project.id)}
-        >
-          {t("projectListItem.velocity")}
-        </Link>
-        <Link
-          className="text-sm font-medium text-blue-700"
-          to={projectArtifactsPath(project.id)}
-        >
-          {t("projectListItem.artifacts")}
-        </Link>
+      </h2>
+      <p className="flex flex-wrap gap-x-4 text-xs text-gray-600">
+        <span>
+          {t("projectListItem.sprintDurationLabel", {
+            duration: sprintDuration,
+          })}
+        </span>
+        {project.currentUserRole ? (
+          <span>
+            {t("projectListItem.currentUserRole", {
+              role: t(`projectMembersScreen.roles.${project.currentUserRole}`),
+            })}
+          </span>
+        ) : null}
+      </p>
+      <div
+        role="group"
+        aria-label={t("projectListItem.actionsLabel", { name: project.name })}
+        className="mt-2 flex flex-wrap gap-x-4 gap-y-1"
+      >
+        {actions.map((action) => (
+          <Link
+            key={action.to}
+            className="ui-link ui-focus ui-hit-target inline-flex items-center justify-center text-xs"
+            to={action.to}
+          >
+            {action.label}
+          </Link>
+        ))}
       </div>
     </li>
   );

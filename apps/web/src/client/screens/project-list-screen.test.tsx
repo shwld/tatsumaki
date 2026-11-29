@@ -40,6 +40,10 @@ describe("ProjectListScreen", () => {
       ).toBeInTheDocument();
     });
 
+    expect(
+      screen.queryByRole("link", { name: "新規プロジェクト" }),
+    ).not.toBeInTheDocument();
+
     fireEvent.click(
       await screen.findByRole("link", { name: "プロジェクトを作成" }),
     );
@@ -111,6 +115,16 @@ describe("ProjectListScreen", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/session has expired/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(
+      screen.getByRole("region", { name: "権限が不足しています" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "プロジェクト" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "新規プロジェクト" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "プロジェクト一覧を再読み込み" }),
     ).toHaveClass("w-full", "ui-button");
@@ -125,6 +139,61 @@ describe("ProjectListScreen", () => {
       ).toBeInTheDocument();
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("lists projects under the page heading with a create action", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      buildJsonResponse({
+        projects: [
+          { id: "p1", name: "First", sprintDurationDays: 14 },
+          { id: "p2", name: "Second", sprintDurationDays: 7 },
+        ],
+      }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/projects"]}>
+        <AuthErrorProvider>
+          <Routes>
+            <Route path="/projects" element={<ProjectListScreen />} />
+          </Routes>
+        </AuthErrorProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("link", { name: "First" })).toHaveAttribute(
+      "href",
+      "/projects/p1",
+    );
+    expect(screen.getByRole("link", { name: "Second" })).toHaveAttribute(
+      "href",
+      "/projects/p2",
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "プロジェクト" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "新規プロジェクト" }),
+    ).toHaveAttribute("href", "/projects/new");
+  });
+
+  it("does not offer the header create action while loading", () => {
+    vi.mocked(fetch).mockReturnValue(new Promise<Response>(() => {}));
+
+    render(
+      <MemoryRouter initialEntries={["/projects"]}>
+        <AuthErrorProvider>
+          <Routes>
+            <Route path="/projects" element={<ProjectListScreen />} />
+          </Routes>
+        </AuthErrorProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "プロジェクトを読み込み中...",
+    );
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("shows retry button on 500 error and recovers after retry", async () => {

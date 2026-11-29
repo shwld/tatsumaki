@@ -5,9 +5,9 @@ export const projectListItemJa = {
     currentUserRole: "あなたの役割: {{role}}",
     members: "メンバー管理",
     settings: "設定",
-    stories: "ストーリー",
     velocity: "ベロシティ",
     artifacts: "Artifacts",
+    actionsLabel: "{{name}} の操作",
   },
 } as const;
 
@@ -18,8 +18,8 @@ export const projectListItemEn = {
     currentUserRole: "Your role: {{role}}",
     members: "Members",
     settings: "Settings",
-    stories: "Stories",
     velocity: "Velocity",
     artifacts: "Artifacts",
+    actionsLabel: "Actions for {{name}}",
   },
 } as const;

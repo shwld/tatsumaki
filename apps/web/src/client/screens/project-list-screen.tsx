@@ -4,6 +4,8 @@ import { Link } from "react-router";
 
 import { PermissionDenied } from "../components/permission-denied";
 import { ProjectListContent } from "../components/project-list-content";
+import { ProjectPage } from "../components/project-page";
+import { buttonClassName } from "../components/ui/button";
 import { useAuthError } from "../contexts/auth-error-context";
 import { isAuthError, isForbiddenError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
@@ -66,43 +68,43 @@ export function ProjectListScreen() {
     };
   }, []);
 
-  if (forbidden) {
-    return (
-      <PermissionDenied
-        message={forbidden}
-        nextAction={t("projectListScreen.permission.nextAction")}
-        retryHint={t("projectListScreen.permission.retryHint")}
-        onRetry={() => {
-          setForbidden(null);
-          void retryRequestRef.current?.();
-        }}
-        retryLabel={t("projectListScreen.permission.retry")}
-        backTo="/projects"
-      />
-    );
-  }
+  // 一覧が空のときは本文の空状態が作成の入口になる。読み込み中に出すと、
+  // 空の応答でフォーカス中のリンクが消える。
+  const showCreateAction =
+    !forbidden && !isLoading && (error !== null || projects.length > 0);
 
   return (
-    <main className="min-h-screen bg-gray-100 px-4 py-10">
-      <div className="mx-auto max-w-2xl rounded-lg bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold text-gray-900">
-            {t("projectListScreen.title")}
-          </h1>
-          <Link
-            className="text-sm font-medium text-blue-700"
-            to="/projects/new"
-          >
-            + {t("projectListScreen.newProject")}
+    <ProjectPage
+      title={t("projectListScreen.title")}
+      actions={
+        showCreateAction ? (
+          <Link className={buttonClassName()} to="/projects/new">
+            {t("projectListScreen.newProject")}
           </Link>
-        </div>
+        ) : null
+      }
+    >
+      {forbidden ? (
+        <PermissionDenied
+          layout="section"
+          message={forbidden}
+          nextAction={t("projectListScreen.permission.nextAction")}
+          retryHint={t("projectListScreen.permission.retryHint")}
+          onRetry={() => {
+            setForbidden(null);
+            void retryRequestRef.current?.();
+          }}
+          retryLabel={t("projectListScreen.permission.retry")}
+          backTo="/projects"
+        />
+      ) : (
         <ProjectListContent
           projects={projects}
           isLoading={isLoading}
           error={error}
           onRetry={retryRequestRef.current ?? undefined}
         />
-      </div>
-    </main>
+      )}
+    </ProjectPage>
   );
 }
