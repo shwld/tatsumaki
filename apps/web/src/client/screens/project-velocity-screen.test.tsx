@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -205,6 +205,70 @@ describe("ProjectVelocityScreen", () => {
     expect(
       screen.getByText("注: 未来日の実績線は未確定のため表示されません。"),
     ).toBeInTheDocument();
+  });
+
+  it("lists completed iterations newest first in both the history and the trend", async () => {
+    const buildIteration = (
+      id: string,
+      startOffset: number,
+      endOffset: number,
+      totalPoints: number,
+    ) => ({
+      __typename: "Iteration",
+      id,
+      projectId: "p1",
+      startDate: offsetDate(startOffset),
+      endDate: offsetDate(endOffset),
+      totalPoints,
+      createdAt: "2026-03-01T00:00:00.000Z",
+      updatedAt: "2026-03-01T00:00:00.000Z",
+    });
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (input === "/api/projects/p1/iterations") {
+        return buildJsonResponse({
+          iterations: [
+            buildIteration("it-middle", -28, -15, 8),
+            buildIteration("it-future", 15, 28, 1),
+            buildIteration("it-oldest", -42, -29, 3),
+            buildIteration("it-current", -1, 14, 2),
+            buildIteration("it-latest", -14, -2, 13),
+          ],
+          velocity: 8,
+        });
+      }
+      return buildJsonResponse({}, 404);
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/projects/p1/velocity"]}>
+        <AuthErrorProvider>
+          <Routes>
+            <Route
+              path="/projects/:projectId/velocity"
+              element={<ProjectVelocityScreen />}
+            />
+          </Routes>
+        </AuthErrorProvider>
+      </MemoryRouter>,
+    );
+
+    const expectedRanges = [
+      `${offsetDate(-14)} 〜 ${offsetDate(-2)}`,
+      `${offsetDate(-28)} 〜 ${offsetDate(-15)}`,
+      `${offsetDate(-42)} 〜 ${offsetDate(-29)}`,
+    ];
+    const rangePattern = /^\d{4}-\d{2}-\d{2} 〜 \d{4}-\d{2}-\d{2}$/;
+    const textsOf = (elements: HTMLElement[]) =>
+      elements.map((element) => element.textContent);
+
+    const table = await screen.findByRole("table");
+    expect(textsOf(within(table).getAllByText(rangePattern))).toEqual(
+      expectedRanges,
+    );
+    const trend = screen.getByLabelText("ベロシティ推移チャート");
+    expect(textsOf(within(trend).getAllByText(rangePattern))).toEqual(
+      expectedRanges,
+    );
   });
 
   it("shows empty state when no iterations are completed yet", async () => {
