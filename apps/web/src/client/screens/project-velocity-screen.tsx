@@ -170,7 +170,7 @@ export function ProjectVelocityScreen() {
     const today = todayIso();
     return iterations
       .filter((iteration) => iteration.endDate < today)
-      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+      .sort((a, b) => b.startDate.localeCompare(a.startDate));
   }, [iterations]);
 
   const totalCompletedPoints = useMemo(() => {
@@ -323,19 +323,16 @@ export function ProjectVelocityScreen() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                        {completedIterations
-                          .slice()
-                          .reverse()
-                          .map((iteration) => (
-                            <tr key={iteration.id}>
-                              <td className="px-2 py-2 text-gray-700">
-                                {formatIterationRange(iteration, t)}
-                              </td>
-                              <td className="px-2 py-2 font-medium text-gray-900">
-                                {iteration.totalPoints} pt
-                              </td>
-                            </tr>
-                          ))}
+                        {completedIterations.map((iteration) => (
+                          <tr key={iteration.id}>
+                            <td className="px-2 py-2 text-gray-700">
+                              {formatIterationRange(iteration, t)}
+                            </td>
+                            <td className="px-2 py-2 font-medium text-gray-900">
+                              {iteration.totalPoints} pt
+                            </td>
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   </div>
