@@ -48,7 +48,7 @@ const destinations = [
   ["エピック", "Epics", "/projects/p1/epics"],
   ["ストーリーマップ", "Story Map", "/projects/p1/story-maps"],
   ["プロジェクト履歴", "Project History", "/projects/p1/history"],
-  ["成果物", "Artifacts", "/projects/p1/artifacts"],
+  ["Artifacts", "Artifacts", "/projects/p1/artifacts"],
   ["メンバー", "Members", "/projects/p1/members"],
   ["設定", "Settings", "/projects/p1/settings"],
 ] as const;

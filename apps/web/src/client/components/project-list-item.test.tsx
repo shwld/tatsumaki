@@ -62,7 +62,7 @@ describe("ProjectListItem", () => {
       ["メンバー管理", "/projects/p1/members"],
       ["設定", "/projects/p1/settings"],
       ["ベロシティ", "/projects/p1/velocity"],
-      ["成果物", "/projects/p1/artifacts"],
+      ["Artifacts", "/projects/p1/artifacts"],
     ]);
   });
 

@@ -4,7 +4,7 @@ export const pageTitleJa = {
     epicDetail: "エピック詳細",
     storyMapEdit: "ストーリーマップを編集",
     apiKeys: "APIキー管理",
-    artifactDetail: "成果物詳細",
+    artifactDetail: "Artifacts詳細",
     storyDetail: "ストーリー詳細",
     notFound: "ページが見つかりません",
   },

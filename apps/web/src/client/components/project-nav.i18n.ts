@@ -8,7 +8,7 @@ export const projectNavJa = {
     epics: "エピック",
     storyMaps: "ストーリーマップ",
     history: "プロジェクト履歴",
-    artifacts: "成果物",
+    artifacts: "Artifacts",
     members: "メンバー",
     settings: "設定",
   },
