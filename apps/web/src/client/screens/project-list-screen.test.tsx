@@ -177,6 +177,25 @@ describe("ProjectListScreen", () => {
     ).toHaveAttribute("href", "/projects/new");
   });
 
+  it("does not offer the header create action while loading", () => {
+    vi.mocked(fetch).mockReturnValue(new Promise<Response>(() => {}));
+
+    render(
+      <MemoryRouter initialEntries={["/projects"]}>
+        <AuthErrorProvider>
+          <Routes>
+            <Route path="/projects" element={<ProjectListScreen />} />
+          </Routes>
+        </AuthErrorProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "プロジェクトを読み込み中...",
+    );
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("shows retry button on 500 error and recovers after retry", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock

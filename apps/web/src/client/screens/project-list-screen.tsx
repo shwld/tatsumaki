@@ -68,18 +68,20 @@ export function ProjectListScreen() {
     };
   }, []);
 
-  // 一覧が空のときは本文の空状態が作成の入口になる
-  const isEmpty = !isLoading && !error && projects.length === 0;
+  // 一覧が空のときは本文の空状態が作成の入口になる。読み込み中に出すと、
+  // 空の応答でフォーカス中のリンクが消える。
+  const showCreateAction =
+    !forbidden && !isLoading && (error !== null || projects.length > 0);
 
   return (
     <ProjectPage
       title={t("projectListScreen.title")}
       actions={
-        forbidden || isEmpty ? null : (
+        showCreateAction ? (
           <Link className={buttonClassName()} to="/projects/new">
             {t("projectListScreen.newProject")}
           </Link>
-        )
+        ) : null
       }
     >
       {forbidden ? (
