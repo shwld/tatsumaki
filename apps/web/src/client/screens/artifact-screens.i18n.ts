@@ -1,11 +1,11 @@
 export const artifactScreensJa = {
   artifactScreens: {
-    breadcrumb: "成果物",
+    breadcrumb: "Artifacts",
     list: {
-      title: "成果物",
-      loading: "成果物を読み込み中...",
-      empty: "このプロジェクトにはまだ成果物がありません。",
-      loadError: "成果物の読み込みに失敗しました",
+      title: "Artifacts",
+      loading: "Artifactsを読み込み中...",
+      empty: "このプロジェクトにはまだArtifactsがありません。",
+      loadError: "Artifactsの読み込みに失敗しました",
       latestVersion: "最新: v{{version}}",
       noVersion: "版なし",
       updatedAt: "更新: {{date}}",
@@ -18,12 +18,12 @@ export const artifactScreensJa = {
       restore: "{{title}} を復元する",
       archiveError: "アーカイブ状態の更新に失敗しました",
       archiveForbidden: "アーカイブ状態を変更する権限がありません",
-      archivedEmpty: "アーカイブ済みの成果物はありません。",
+      archivedEmpty: "アーカイブ済みのArtifactsはありません。",
     },
     detail: {
-      loading: "成果物を読み込み中...",
-      notFound: "成果物が見つかりません。",
-      loadError: "成果物の読み込みに失敗しました",
+      loading: "Artifactsを読み込み中...",
+      notFound: "Artifactsが見つかりません。",
+      loadError: "Artifactsの読み込みに失敗しました",
       retry: "再試行",
       showMetadata: "詳細を表示",
       hideMetadata: "詳細を隠す",
@@ -39,7 +39,7 @@ export const artifactScreensJa = {
       restoreAction: "復元する",
       notLatest: "最新版ではありません。",
       openLatest: "最新版を開く (v{{version}})",
-      noVersion: "この成果物にはまだ公開された版がありません。",
+      noVersion: "このArtifactsにはまだ公開された版がありません。",
       brokenEntrypoint:
         "この版は表示できません（入口ファイルが見つかりません）。",
     },

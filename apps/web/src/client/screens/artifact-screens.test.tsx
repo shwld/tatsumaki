@@ -156,7 +156,9 @@ describe("artifact screens", () => {
       });
       renderAt("/projects/p1/artifacts");
       expect(
-        await screen.findByText("このプロジェクトにはまだ成果物がありません。"),
+        await screen.findByText(
+          "このプロジェクトにはまだArtifactsがありません。",
+        ),
       ).toBeInTheDocument();
     });
 
@@ -167,7 +169,7 @@ describe("artifact screens", () => {
       });
       renderAt("/projects/p1/artifacts");
       expect(
-        await screen.findByText("成果物の読み込みに失敗しました"),
+        await screen.findByText("Artifactsの読み込みに失敗しました"),
       ).toBeInTheDocument();
     });
 
@@ -314,7 +316,9 @@ describe("artifact screens", () => {
         }),
       );
       expect(
-        await screen.findByText("このプロジェクトにはまだ成果物がありません。"),
+        await screen.findByText(
+          "このプロジェクトにはまだArtifactsがありません。",
+        ),
       ).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("tab", { name: "アーカイブ" }));
@@ -324,7 +328,7 @@ describe("artifact screens", () => {
         }),
       );
       expect(
-        await screen.findByText("アーカイブ済みの成果物はありません。"),
+        await screen.findByText("アーカイブ済みのArtifactsはありません。"),
       ).toBeInTheDocument();
       expect(calls).toEqual(["archive", "unarchive"]);
     });
@@ -477,7 +481,7 @@ describe("artifact screens", () => {
       });
       renderAt("/projects/p1/artifacts/art-1");
       expect(
-        await screen.findByText(/成果物が見つかりません/),
+        await screen.findByText(/Artifactsが見つかりません/),
       ).toBeInTheDocument();
       const detailCalls = vi
         .mocked(fetch)
@@ -491,7 +495,7 @@ describe("artifact screens", () => {
       mockApi(baseRoutes());
       renderAt("/projects/p1/artifacts/art-1/versions/9");
       expect(
-        await screen.findByText(/成果物が見つかりません/),
+        await screen.findByText(/Artifactsが見つかりません/),
       ).toBeInTheDocument();
       expect(screen.queryByTitle(/プレビュー/)).toBeNull();
     });
@@ -534,7 +538,7 @@ describe("artifact screens", () => {
       });
       renderAt("/projects/p1/artifacts/art-1");
       expect(
-        await screen.findByText("成果物の読み込みに失敗しました"),
+        await screen.findByText("Artifactsの読み込みに失敗しました"),
       ).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "再試行" }),

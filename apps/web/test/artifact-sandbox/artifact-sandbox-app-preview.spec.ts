@@ -65,7 +65,7 @@ test.describe("the real app's artifact preview", () => {
       `${BASE_URL}/projects/${projectId}/artifacts/${artifactId}/versions/9`,
     );
 
-    await expect(page.getByText(/成果物が見つかりません/)).toBeVisible();
+    await expect(page.getByText(/Artifactsが見つかりません/)).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
   });
 });
