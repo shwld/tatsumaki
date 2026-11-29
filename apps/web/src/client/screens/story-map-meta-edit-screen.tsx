@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { ProjectPage } from "../components/project-page";
+import { Button, buttonClassName } from "../components/ui/button";
 import { projectStoryMapPath, projectStoryMapsPath } from "../lib/story-routes";
 import { useStoryMapDetail } from "../lib/use-story-map-detail";
 import {
@@ -12,9 +13,7 @@ import {
 } from "../../shared/story-map-limits";
 
 const inputClass =
-  "w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-900 disabled:opacity-60";
-const buttonClass =
-  "rounded-md border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-60";
+  "ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm w-full text-gray-900";
 
 function MetaForm({
   map,
@@ -78,14 +77,13 @@ function MetaForm({
         />
       </label>
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-md border border-blue-600 bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700 disabled:opacity-60"
-        >
+        <Button type="submit" disabled={busy}>
           {busy ? t("storyMapEditScreen.saving") : t("storyMapEditScreen.save")}
-        </button>
-        <Link to={cancelTo} className={buttonClass}>
+        </Button>
+        <Link
+          to={cancelTo}
+          className={buttonClassName({ variant: "secondary" })}
+        >
           {t("storyMapEditScreen.cancel")}
         </Link>
       </div>
@@ -116,7 +114,7 @@ export function StoryMapMetaEditScreen() {
   const back = (
     <Link
       to={detailPath}
-      className="mb-4 inline-block text-sm text-blue-700 underline"
+      className="ui-link ui-focus ui-hit-target mb-4 inline-flex items-center text-sm"
     >
       {t("storyMapEditScreen.backToMap")}
     </Link>
@@ -127,19 +125,20 @@ export function StoryMapMetaEditScreen() {
       <ProjectPage title={t("projectStoryMapsScreen.title")}>
         <Link
           to={projectStoryMapsPath(projectId)}
-          className="mb-4 inline-block text-sm text-blue-700 underline"
+          className="ui-link ui-focus ui-hit-target mb-4 inline-flex items-center text-sm"
         >
           {t("storyMapEditScreen.back")}
         </Link>
-        <div role="alert" className="text-sm text-red-700">
+        <div role="alert" className="text-sm text-red-700 dark:text-red-300">
           <p>{t("storyMapEditScreen.loadError")}</p>
-          <button
+          <Button
+            variant="secondary"
+            className="mt-2"
             type="button"
-            className={`mt-2 ${buttonClass}`}
             onClick={reload}
           >
             {t("storyMapEditScreen.retry")}
-          </button>
+          </Button>
         </div>
       </ProjectPage>
     );
@@ -162,7 +161,7 @@ export function StoryMapMetaEditScreen() {
   const messageEl = message ? (
     <p
       role={message.kind === "error" ? "alert" : "status"}
-      className={`mb-3 text-sm ${message.kind === "error" ? "text-red-700" : "text-gray-700"}`}
+      className={`mb-3 text-sm ${message.kind === "error" ? "text-red-700 dark:text-red-300" : "text-gray-700"}`}
     >
       {message.text}
     </p>
@@ -207,10 +206,10 @@ export function StoryMapMetaEditScreen() {
           onSave={saveMetadata}
         />
       )}
-      <button
+      <Button
+        variant="secondary"
         type="button"
         disabled={busy || readOnly}
-        className={buttonClass}
         onClick={() =>
           !readOnly &&
           void run({ type: "updateMap", archived: !archived }, null)
@@ -219,7 +218,7 @@ export function StoryMapMetaEditScreen() {
         {archived
           ? t("storyMapEditScreen.restore")
           : t("storyMapEditScreen.archive")}
-      </button>
+      </Button>
     </ProjectPage>
   );
 }

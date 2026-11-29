@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useAuthError } from "../contexts/auth-error-context";
 import { enableEpic, fetchEpics } from "../lib/label-planning-api";
 import { projectLabelsApiPath } from "../lib/story-routes";
+import { Button } from "./ui/button";
 import type { Epic } from "../types/epic";
 import type {
   ProjectLabel,
@@ -171,7 +172,7 @@ export function EpicCreateDialog({
               className="mb-1 block text-sm font-medium text-gray-700"
             >
               {t("epicCreateDialog.name")}{" "}
-              <span className="text-red-500">
+              <span className="text-red-700 dark:text-red-300">
                 {t("epicCreateDialog.required")}
               </span>
             </label>
@@ -182,7 +183,7 @@ export function EpicCreateDialog({
               onChange={(event) => setName(event.target.value)}
               aria-invalid={error !== null && error !== "forbidden"}
               aria-describedby={error ? "epic-create-error" : undefined}
-              className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
+              className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm w-full"
               placeholder={t("epicCreateDialog.placeholder")}
               autoFocus
             />
@@ -200,13 +201,15 @@ export function EpicCreateDialog({
                     color: preset,
                   })}
                   aria-pressed={color === preset}
-                  className="size-6 rounded-full border-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
-                  style={{
-                    backgroundColor: preset,
-                    borderColor: color === preset ? "#1d4ed8" : "transparent",
-                  }}
+                  className="ui-focus ui-hit-target inline-flex size-6 items-center justify-center rounded-full"
                   onClick={() => setColor(preset)}
-                />
+                >
+                  <span
+                    aria-hidden
+                    className={`size-6 rounded-full border-2 ${color === preset ? "border-[var(--color-text)]" : "border-transparent"}`}
+                    style={{ backgroundColor: preset }}
+                  />
+                </button>
               ))}
             </div>
           </fieldset>
@@ -214,29 +217,25 @@ export function EpicCreateDialog({
             <p
               id="epic-create-error"
               role="alert"
-              className="text-sm text-red-700"
+              className="text-sm text-red-700 dark:text-red-300"
             >
               {t(`epicCreateDialog.errors.${error}`)}
             </p>
           ) : null}
           <div className="flex justify-end gap-2 pt-2">
-            <button
+            <Button
+              variant="secondary"
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
               {t("epicCreateDialog.cancel")}
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded border border-blue-600 bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
-            >
+            </Button>
+            <Button type="submit" disabled={submitting}>
               {submitting
                 ? t("epicCreateDialog.creating")
                 : t("epicCreateDialog.create")}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

@@ -76,6 +76,24 @@ describe("StoryDeleteConfirmDialog", () => {
     expect(screen.getByText("削除中...")).toBeDisabled();
   });
 
+  it("marks the delete action as danger and cancel as secondary", () => {
+    render(
+      <StoryDeleteConfirmDialog
+        isOpen={true}
+        storyTitle="Test"
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "キャンセル" })).toHaveClass(
+      "ui-button--secondary",
+    );
+    expect(screen.getByRole("button", { name: "削除する" })).toHaveClass(
+      "ui-button--danger",
+    );
+  });
+
   it("calls onCancel on Escape key when not deleting", () => {
     const onCancel = vi.fn();
     render(

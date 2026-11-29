@@ -7,6 +7,7 @@ import {
   STORY_MAP_TITLE_MAX,
 } from "../../shared/story-map-limits";
 import type { StoryMap } from "../types/story-map";
+import { Button } from "./ui/button";
 
 type Props = {
   projectId: string;
@@ -15,7 +16,7 @@ type Props = {
 };
 
 const inputClass =
-  "w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-900";
+  "ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm w-full text-gray-900";
 
 export function StoryMapCreateForm({ projectId, onCancel, onCreated }: Props) {
   const { t } = useTranslation();
@@ -76,32 +77,24 @@ export function StoryMapCreateForm({ projectId, onCancel, onCreated }: Props) {
           maxLength={STORY_MAP_GOAL_MAX}
           onChange={(event) => setGoal(event.target.value)}
         />
-        <span className="text-xs text-gray-500">
+        <span className="text-xs text-gray-600">
           {t("storyMapCreateForm.goalHint")}
         </span>
       </label>
       {error ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {error}
         </p>
       ) : null}
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-md border border-blue-600 bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700 disabled:opacity-60"
-        >
+        <Button type="submit" disabled={submitting}>
           {submitting
             ? t("storyMapCreateForm.submitting")
             : t("storyMapCreateForm.submit")}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-md border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
-        >
+        </Button>
+        <Button variant="secondary" type="button" onClick={onCancel}>
           {t("storyMapCreateForm.cancel")}
-        </button>
+        </Button>
       </div>
     </form>
   );

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useIssuePreviewToken } from "../hooks/use-artifact-queries";
 import { useAuthError } from "../contexts/auth-error-context";
 import { isAuthError, isHttpStatusError } from "../lib/api-error";
+import { Button } from "./ui/button";
 
 type ArtifactPreviewProps = {
   projectId: string;
@@ -77,13 +78,14 @@ export function ArtifactPreview({
           )}
         </p>
         {unavailable ? null : (
-          <button
+          <Button
+            variant="secondary"
+            className="mt-2"
             type="button"
-            className="mt-2 rounded border border-gray-300 px-3 py-1 text-sm"
             onClick={load}
           >
             {t("artifactScreens.preview.reload")}
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -93,13 +95,14 @@ export function ArtifactPreview({
     return (
       <div role="status" className="rounded border border-gray-200 p-4 text-sm">
         <p>{t("artifactScreens.preview.expired")}</p>
-        <button
+        <Button
+          variant="secondary"
+          className="mt-2"
           type="button"
-          className="mt-2 rounded border border-gray-300 px-3 py-1 text-sm"
           onClick={load}
         >
           {t("artifactScreens.preview.reload")}
-        </button>
+        </Button>
       </div>
     );
   }

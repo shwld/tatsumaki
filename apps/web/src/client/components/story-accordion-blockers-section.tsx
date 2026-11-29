@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Story } from "../types/story";
+import { Button } from "./ui/button";
 import {
   Command,
   CommandEmpty,
@@ -60,7 +61,7 @@ function BlockerStoryCombobox({
           type="button"
           id={id}
           disabled={disabled}
-          className="w-full min-w-0 truncate rounded border border-gray-300 bg-white px-2 py-1 text-left text-xs text-gray-900 hover:bg-gray-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+          className="ui-focus ui-hit-target w-full min-w-0 truncate rounded-md border border-gray-300 bg-white px-2 py-1 text-left text-sm text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:text-slate-100"
         >
           {selected ? selected.title : placeholder}
         </button>
@@ -75,7 +76,7 @@ function BlockerStoryCombobox({
             value={searchValue}
             onValueChange={onSearchValueChange}
             title={t("storyAccordion.blockers.searchHint")}
-            className="h-8 border-0 text-xs"
+            className="ui-hit-target h-8 border-0 text-sm"
           />
           <CommandList>
             <CommandEmpty className="py-2 text-xs">
@@ -90,7 +91,7 @@ function BlockerStoryCombobox({
                     onValueChange(s.id);
                     setOpen(false);
                   }}
-                  className="text-xs"
+                  className="ui-hit-target text-sm"
                 >
                   <span className="truncate">{s.title}</span>
                 </CommandItem>
@@ -119,10 +120,10 @@ export function StoryAccordionBlockersSection({
 }: StoryAccordionBlockersSectionProps) {
   const { t } = useTranslation();
   return (
-    <section aria-labelledby={`story-blockers-${storyId}`}>
+    <section className="mt-6" aria-labelledby={`story-blockers-${storyId}`}>
       <h4
         id={`story-blockers-${storyId}`}
-        className="text-xs font-semibold text-gray-700 dark:text-slate-200"
+        className="text-base font-semibold text-gray-700 dark:text-slate-200"
       >
         {t("storyAccordion.blockers.title")}
       </h4>
@@ -141,16 +142,18 @@ export function StoryAccordionBlockersSection({
                   <span className="truncate text-xs text-gray-800 dark:text-slate-100">
                     {relation.title}
                   </span>
-                  <button
+                  <Button
+                    variant="secondary"
+                    size="compact"
+                    className="shrink-0"
                     type="button"
-                    className="shrink-0 text-[10px] font-medium text-red-700 disabled:opacity-50"
                     disabled={isUpdatingBlockers}
                     onClick={() => {
                       void onUpdateBlocker("DELETE", "blockedBy", relation.id);
                     }}
                   >
                     {t("storyAccordion.blockers.remove")}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -172,9 +175,10 @@ export function StoryAccordionBlockersSection({
                 onSearchValueChange={onBlockerStorySearchChange}
               />
             </div>
-            <button
+            <Button
+              size="compact"
+              className="shrink-0"
               type="button"
-              className="shrink-0 rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white disabled:bg-gray-300 dark:bg-blue-500 dark:hover:bg-blue-400 dark:disabled:bg-slate-600"
               disabled={!selectedBlockingStoryId || isUpdatingBlockers}
               onClick={() => {
                 void onUpdateBlocker(
@@ -186,7 +190,7 @@ export function StoryAccordionBlockersSection({
               }}
             >
               {t("storyAccordion.blockers.add")}
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -204,16 +208,18 @@ export function StoryAccordionBlockersSection({
                   <span className="truncate text-xs text-gray-800 dark:text-slate-100">
                     {relation.title}
                   </span>
-                  <button
+                  <Button
+                    variant="secondary"
+                    size="compact"
+                    className="shrink-0"
                     type="button"
-                    className="shrink-0 text-[10px] font-medium text-red-700 disabled:opacity-50"
                     disabled={isUpdatingBlockers}
                     onClick={() => {
                       void onUpdateBlocker("DELETE", "blocks", relation.id);
                     }}
                   >
                     {t("storyAccordion.blockers.remove")}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -235,9 +241,10 @@ export function StoryAccordionBlockersSection({
                 onSearchValueChange={onBlockerStorySearchChange}
               />
             </div>
-            <button
+            <Button
+              size="compact"
+              className="shrink-0"
               type="button"
-              className="shrink-0 rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white disabled:bg-gray-300 dark:bg-blue-500 dark:hover:bg-blue-400 dark:disabled:bg-slate-600"
               disabled={!selectedBlockedStoryId || isUpdatingBlockers}
               onClick={() => {
                 void onUpdateBlocker("POST", "blocks", selectedBlockedStoryId);
@@ -245,7 +252,7 @@ export function StoryAccordionBlockersSection({
               }}
             >
               {t("storyAccordion.blockers.add")}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

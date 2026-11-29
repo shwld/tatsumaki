@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { ProjectPage } from "../components/project-page";
 import { StoryMapCreateForm } from "../components/story-map-create-form";
+import { Button } from "../components/ui/button";
 import { useAuthError } from "../contexts/auth-error-context";
 import {
   fetchStoryMaps,
@@ -69,17 +70,14 @@ export function ProjectStoryMapsScreen() {
       </p>
       <div className="mb-4 flex flex-wrap items-center gap-4">
         {canEdit ? (
-          <button
-            type="button"
-            className="rounded-md border border-blue-600 bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700"
-            onClick={() => setCreating(true)}
-          >
+          <Button type="button" onClick={() => setCreating(true)}>
             {t("projectStoryMapsScreen.create")}
-          </button>
+          </Button>
         ) : null}
-        <label className="flex items-center gap-2 text-sm text-gray-700">
+        <label className="ui-hit-target flex items-center gap-2 text-sm text-gray-700">
           <input
             type="checkbox"
+            className="ui-field ui-focus"
             checked={includeArchived}
             onChange={(event) => setIncludeArchived(event.target.checked)}
           />
@@ -94,20 +92,21 @@ export function ProjectStoryMapsScreen() {
         />
       ) : null}
       {actionError ? (
-        <p role="alert" className="mb-3 text-sm text-red-700">
+        <p role="alert" className="mb-3 text-sm text-red-700 dark:text-red-300">
           {actionError}
         </p>
       ) : null}
       {loadError ? (
-        <div role="alert" className="text-sm text-red-700">
+        <div role="alert" className="text-sm text-red-700 dark:text-red-300">
           <p>{t("projectStoryMapsScreen.loadError")}</p>
-          <button
+          <Button
+            variant="secondary"
+            className="mt-2"
             type="button"
-            className="mt-2 rounded-md border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
             onClick={reload}
           >
             {t("projectStoryMapsScreen.retry")}
-          </button>
+          </Button>
         </div>
       ) : !list ? (
         <p role="status" className="text-sm text-gray-600">
@@ -130,7 +129,7 @@ export function ProjectStoryMapsScreen() {
                   <div className="min-w-0">
                     <Link
                       to={projectStoryMapPath(projectId, map.id)}
-                      className="break-words font-medium text-blue-700 hover:underline"
+                      className="ui-link ui-focus ui-hit-target inline-block break-words font-medium"
                     >
                       {map.title}
                     </Link>
@@ -145,15 +144,16 @@ export function ProjectStoryMapsScreen() {
                     </p>
                   </div>
                   {canEdit ? (
-                    <button
+                    <Button
+                      variant="secondary"
+                      className="shrink-0"
                       type="button"
-                      className="shrink-0 rounded-md border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
                       onClick={() => void setArchived(map, !map.archivedAt)}
                     >
                       {map.archivedAt
                         ? t("projectStoryMapsScreen.restore")
                         : t("projectStoryMapsScreen.archive")}
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               </li>

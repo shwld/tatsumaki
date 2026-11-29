@@ -6,14 +6,12 @@ import { Link, useParams } from "react-router";
 
 import { ProjectPage } from "../components/project-page";
 import { StoryMapBoard } from "../components/story-map-board";
+import { Button, buttonClassName } from "../components/ui/button";
 import { useStoryMapDetail } from "../lib/use-story-map-detail";
 import {
   projectStoryMapEditPath,
   projectStoryMapsPath,
 } from "../lib/story-routes";
-
-const buttonClass =
-  "rounded-md border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-60";
 
 export function StoryMapEditScreen() {
   const readOnly = useProjectReadOnly();
@@ -31,7 +29,7 @@ export function StoryMapEditScreen() {
   const back = (
     <Link
       to={projectStoryMapsPath(projectId)}
-      className="mb-4 inline-block text-sm text-blue-700 underline"
+      className="ui-link ui-focus ui-hit-target mb-4 inline-flex items-center text-sm"
     >
       {t("storyMapEditScreen.back")}
     </Link>
@@ -41,15 +39,16 @@ export function StoryMapEditScreen() {
     return (
       <ProjectPage title={t("projectStoryMapsScreen.title")}>
         {back}
-        <div role="alert" className="text-sm text-red-700">
+        <div role="alert" className="text-sm text-red-700 dark:text-red-300">
           <p>{t("storyMapEditScreen.loadError")}</p>
-          <button
+          <Button
+            variant="secondary"
+            className="mt-2"
             type="button"
-            className={`mt-2 ${buttonClass}`}
             onClick={reload}
           >
             {t("storyMapEditScreen.retry")}
-          </button>
+          </Button>
         </div>
       </ProjectPage>
     );
@@ -72,7 +71,7 @@ export function StoryMapEditScreen() {
   return (
     <main className="flex min-h-0 flex-1 flex-col px-4 py-2">
       <div className="flex items-center gap-2">
-        <h1 className="min-w-0 truncate text-base font-semibold text-gray-900">
+        <h1 className="min-w-0 truncate text-xl font-semibold text-gray-900">
           {map.title}
         </h1>
         <p role="status" className="shrink-0 text-xs text-gray-600">
@@ -84,14 +83,19 @@ export function StoryMapEditScreen() {
         {canEdit ? (
           <Link
             to={projectStoryMapEditPath(projectId, mapId)}
-            className="shrink-0 rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-900"
+            className={buttonClassName(
+              { variant: "secondary", size: "compact" },
+              "shrink-0",
+            )}
           >
             {t("storyMapEditScreen.edit")}
           </Link>
         ) : null}
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
           type="button"
-          className="inline-flex size-7 shrink-0 items-center justify-center rounded text-gray-600 hover:bg-gray-100"
           aria-expanded={expanded}
           aria-controls="story-map-details"
           aria-label={
@@ -102,7 +106,7 @@ export function StoryMapEditScreen() {
           onClick={() => setExpanded((value) => !value)}
         >
           <Info className="size-4" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
 
       {expanded ? (
@@ -132,13 +136,13 @@ export function StoryMapEditScreen() {
       {message ? (
         <p
           role={message.kind === "error" ? "alert" : "status"}
-          className={`mt-1 text-sm ${message.kind === "error" ? "text-red-700" : "text-gray-700"}`}
+          className={`mt-1 text-sm ${message.kind === "error" ? "text-red-700 dark:text-red-300" : "text-gray-700"}`}
         >
           {message.text}
         </p>
       ) : null}
       {live.state.rejections.length > 0 ? (
-        <p role="alert" className="mt-1 text-xs text-red-700">
+        <p role="alert" className="mt-1 text-xs text-red-700 dark:text-red-300">
           {t("storyMapBoard.rejected")}{" "}
           {t(
             `storyMapBoard.rejectedBy.${live.state.rejections[live.state.rejections.length - 1]}`,
