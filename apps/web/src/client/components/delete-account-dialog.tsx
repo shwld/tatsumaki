@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Button } from "./ui/button";
 
 type DeleteAccountDialogProps = {
   isOpen: boolean;
@@ -106,7 +107,7 @@ export function DeleteAccountDialog({
       >
         <h2
           id="delete-account-title"
-          className="text-lg font-semibold text-gray-900"
+          className="text-base font-semibold text-gray-900"
         >
           アカウントを削除しますか？
         </h2>
@@ -131,7 +132,7 @@ export function DeleteAccountDialog({
               type="email"
               value={confirmEmail}
               onChange={(event) => setConfirmEmail(event.target.value)}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="ui-field ui-focus ui-hit-target w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
               placeholder={userEmail}
               disabled={isDeleting}
               autoComplete="off"
@@ -140,10 +141,12 @@ export function DeleteAccountDialog({
 
           {deleteState.status === "error" ? (
             <div className="space-y-1" role="alert">
-              <p className="text-sm text-red-600">{deleteState.message}</p>
+              <p className="text-sm text-red-700 dark:text-red-300">
+                {deleteState.message}
+              </p>
               {deleteState.soleOwnerProjects &&
               deleteState.soleOwnerProjects.length > 0 ? (
-                <ul className="list-disc pl-5 text-sm text-red-600">
+                <ul className="list-disc pl-5 text-sm text-red-700 dark:text-red-300">
                   {deleteState.soleOwnerProjects.map((p) => (
                     <li key={p.id}>{p.name}</li>
                   ))}
@@ -153,22 +156,23 @@ export function DeleteAccountDialog({
           ) : null}
 
           <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:justify-end">
-            <button
+            <Button
               ref={cancelButtonRef}
-              type="button"
-              className="w-full rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-400 sm:w-auto"
+              variant="secondary"
+              className="w-full sm:w-auto"
               onClick={onCancel}
               disabled={isDeleting}
             >
               キャンセル
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="danger"
+              className="w-full sm:w-auto"
               disabled={isDeleting || !isEmailMatch}
-              className="w-full rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-red-300 sm:w-auto"
             >
               {isDeleting ? "削除中..." : "アカウントを削除する"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

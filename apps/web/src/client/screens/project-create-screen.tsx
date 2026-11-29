@@ -155,13 +155,16 @@ export function ProjectCreateScreen() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-100 px-4 py-10">
-      <div className="mx-auto max-w-xl rounded-lg bg-white p-6 shadow-sm">
+    <main className="min-h-screen bg-gray-100 px-4 py-6">
+      <div className="mx-auto max-w-xl rounded-md border border-gray-200 bg-white p-4 sm:p-6">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold text-gray-900">
+          <h1 className="text-xl font-semibold text-gray-900">
             {t("projectCreateScreen.title")}
           </h1>
-          <Link className="text-sm font-medium text-blue-700" to="/projects">
+          <Link
+            className="ui-link ui-focus ui-hit-target inline-flex shrink-0 items-center justify-center text-sm font-medium"
+            to="/projects"
+          >
             {t("projectCreateScreen.projects")}
           </Link>
         </div>

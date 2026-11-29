@@ -3,10 +3,8 @@ import { useSearchParams } from "react-router";
 import { useOperationStart } from "../hooks/use-operation-start";
 import { useProjectOperations } from "../hooks/use-project-operations";
 import { ProjectAccessSummary } from "./project-access-summary";
-import {
-  OPERATION_BUTTON_CLASS,
-  ProjectOperationControls,
-} from "./project-operation-controls";
+import { ProjectOperationControls } from "./project-operation-controls";
+import { Button } from "./ui/button";
 
 export function OwnedProjectUsage() {
   const { t } = useTranslation();
@@ -25,47 +23,41 @@ export function OwnedProjectUsage() {
         <p className="text-sm text-gray-600">{t("projectUsage.loading")}</p>
       ) : state.status === "error" ? (
         <div className="space-y-2">
-          <p className="text-sm text-red-600" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             {t("projectUsage.error")}
           </p>
-          <button
-            type="button"
-            className={OPERATION_BUTTON_CLASS}
-            onClick={reload}
-          >
+          <Button variant="secondary" onClick={reload}>
             {t("projectUsage.retry")}
-          </button>
+          </Button>
         </div>
       ) : (
         <>
           {!state.list.operationsAvailable ? (
             <div className="space-y-2">
-              <p className="text-sm text-red-600" role="alert">
+              <p
+                className="text-sm text-red-700 dark:text-red-300"
+                role="alert"
+              >
                 {t("projectUsage.operationsUnavailable")}
               </p>
-              <button
-                type="button"
-                className={OPERATION_BUTTON_CLASS}
-                onClick={reload}
-              >
+              <Button variant="secondary" onClick={reload}>
                 {t("projectUsage.retry")}
-              </button>
+              </Button>
             </div>
           ) : null}
           {state.list.accountOperations.includes("manage") ? (
-            <button
-              type="button"
-              className={OPERATION_BUTTON_CLASS}
+            <Button
+              variant="secondary"
               disabled={account.pending}
               onClick={() =>
                 void account.start("/api/usage/account-operations/manage")
               }
             >
               {t("projectUsage.accountManage")}
-            </button>
+            </Button>
           ) : null}
           {account.failed ? (
-            <p className="text-sm text-red-600" role="alert">
+            <p className="text-sm text-red-700 dark:text-red-300" role="alert">
               {t("projectUsage.operationFailed")}
             </p>
           ) : null}

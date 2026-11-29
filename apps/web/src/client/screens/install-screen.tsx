@@ -17,7 +17,7 @@ function ExternalLink({ href, label }: { href: string; label: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="text-sm font-medium text-blue-700 hover:text-blue-800"
+      className="ui-link ui-focus ui-hit-target inline-flex items-center text-sm font-medium"
     >
       {label}
     </a>
@@ -28,9 +28,9 @@ export function InstallScreen() {
   const { t } = useTranslation();
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-4">
+    <main className="mx-auto max-w-3xl space-y-6 px-4 py-6">
       <header>
-        <h1 className="text-xl font-bold text-gray-900">
+        <h1 className="text-xl font-semibold text-gray-900">
           {t("installScreen.title")}
         </h1>
         <p className="mt-1 text-sm text-gray-600">{t("installScreen.intro")}</p>
@@ -64,7 +64,7 @@ tm --version`}</Code>
         <p className="text-sm text-gray-700">
           {t("installScreen.cli.confirm")}
         </p>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
           <ExternalLink
             href={RELEASES_URL}
             label={t("installScreen.cli.releases")}

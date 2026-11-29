@@ -51,7 +51,7 @@ export function ProjectUsageSection({ projectId }: { projectId: string }) {
         ) : null}
         {failed ? (
           <div className="space-y-2">
-            <p className="text-red-600" role="alert">
+            <p className="text-red-700 dark:text-red-300" role="alert">
               {t(
                 state.status === "ready"
                   ? "projectUsage.operationsUnavailable"

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PageTitle } from "./page-title";
+import { Button } from "./ui/button";
+import { useTheme } from "../hooks/use-theme";
 import { OnboardingScreen } from "../screens/onboarding-screen";
 import type { OnboardingState } from "../types/onboarding";
 
@@ -10,10 +12,25 @@ type GateState =
   | { kind: "onboarding"; state: OnboardingState }
   | { kind: "error" };
 
+function LoadError({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation();
+  useTheme();
+
+  return (
+    <div className="p-4 text-sm" role="alert">
+      <p className="text-red-700 dark:text-red-300">
+        {t("onboardingScreen.loadError")}
+      </p>
+      <Button variant="secondary" className="mt-2" onClick={onRetry}>
+        {t("onboardingScreen.retry")}
+      </Button>
+    </div>
+  );
+}
+
 // The server is the source of truth: until onboarding completes, every other
 // API answers 403 ONBOARDING_REQUIRED, so the gate only decides what to render.
 export function OnboardingGate({ children }: { children: ReactNode }) {
-  const { t } = useTranslation();
   const [gate, setGate] = useState<GateState>({ kind: "loading" });
 
   const load = useCallback(async (isCancelled: () => boolean) => {
@@ -52,19 +69,12 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   }
   if (gate.kind === "error") {
     return (
-      <div className="p-4 text-sm" role="alert">
-        <p className="text-red-600">{t("onboardingScreen.loadError")}</p>
-        <button
-          type="button"
-          className="mt-2 font-medium text-blue-700 hover:underline"
-          onClick={() => {
-            setGate({ kind: "loading" });
-            void load(() => false);
-          }}
-        >
-          {t("onboardingScreen.retry")}
-        </button>
-      </div>
+      <LoadError
+        onRetry={() => {
+          setGate({ kind: "loading" });
+          void load(() => false);
+        }}
+      />
     );
   }
   return null;

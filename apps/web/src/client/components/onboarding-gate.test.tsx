@@ -100,6 +100,48 @@ describe("OnboardingGate", () => {
   });
 });
 
+describe("OnboardingGate theme and terms", () => {
+  afterEach(() => {
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
+    document.documentElement.classList.remove("dark");
+  });
+
+  it("applies the stored theme outside the app layout", async () => {
+    localStorage.setItem("tatsumaki:theme-mode", "dark");
+    mockFetch(() => new Response("boom", { status: 500 }));
+    render(
+      <OnboardingGate>
+        <p>app</p>
+      </OnboardingGate>,
+    );
+    await screen.findByRole("alert");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("keeps the policy links outside the terms checkbox label", async () => {
+    mockFetch(() =>
+      Response.json({
+        completed: false,
+        email: null,
+        challenge: { kind: "disabled", siteKey: null },
+        termsUrl: "https://example.com/terms",
+        privacyUrl: "https://example.com/privacy",
+      }),
+    );
+    render(
+      <OnboardingGate>
+        <p>app</p>
+      </OnboardingGate>,
+    );
+    await screen.findByRole("checkbox");
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.closest("label")).toBeNull();
+    }
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+  });
+});
+
 describe("OnboardingGate retry", () => {
   it("retries loading the onboarding state after a failure", async () => {
     let calls = 0;

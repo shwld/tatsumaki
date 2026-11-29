@@ -5,6 +5,8 @@ import { useAuthError } from "../contexts/auth-error-context";
 import { isAuthError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
 import { Avatar } from "../components/avatar";
+import { ProjectSection } from "../components/project-section";
+import { Button, buttonClassName } from "../components/ui/button";
 import { UsageStatusSection } from "../components/usage-status-section";
 import { DeleteAccountDialog } from "../components/delete-account-dialog";
 
@@ -245,12 +247,12 @@ export function AccountScreen() {
   };
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
+    <main className="mx-auto max-w-3xl space-y-6 px-4 py-6">
       <header className="space-y-2">
-        <p className="text-sm font-medium uppercase tracking-[0.2em] text-gray-500">
+        <p className="text-xs font-medium uppercase tracking-[0.2em] text-gray-500">
           Account
         </p>
-        <h1 className="text-3xl font-semibold text-gray-900">アカウント情報</h1>
+        <h1 className="text-xl font-semibold text-gray-900">アカウント情報</h1>
         <p className="text-sm text-gray-600">
           表示名と連絡先メールアドレスを更新できます。
         </p>
@@ -260,7 +262,7 @@ export function AccountScreen() {
         <p className="text-sm text-gray-600">読み込み中...</p>
       ) : (
         <>
-          <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-4 rounded-md border border-gray-200 bg-white p-4">
             {account ? (
               <Avatar
                 displayName={account.displayName}
@@ -276,23 +278,29 @@ export function AccountScreen() {
               <p className="text-xs text-gray-500">
                 JPEG、PNG、GIF、WebP（最大5MB）。未設定時はGravatarまたはイニシャルが表示されます。
               </p>
-              <label
-                htmlFor="avatar-upload"
-                className="inline-block cursor-pointer rounded-md bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-200"
-              >
-                {isUploadingAvatar ? "アップロード中..." : "画像を変更"}
-              </label>
               <input
                 id="avatar-upload"
                 ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/gif,image/webp"
-                className="sr-only"
+                className="peer sr-only"
                 onChange={handleAvatarChange}
                 disabled={isUploadingAvatar}
               />
+              <label
+                htmlFor="avatar-upload"
+                className={buttonClassName(
+                  { variant: "secondary" },
+                  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--color-focus) peer-disabled:pointer-events-none peer-disabled:border-transparent peer-disabled:bg-(--color-disabled) peer-disabled:text-(--color-on-disabled)",
+                )}
+              >
+                {isUploadingAvatar ? "アップロード中..." : "画像を変更"}
+              </label>
               {avatarError ? (
-                <p className="text-sm text-red-600" role="alert">
+                <p
+                  className="text-sm text-red-700 dark:text-red-300"
+                  role="alert"
+                >
                   {avatarError}
                 </p>
               ) : null}
@@ -300,7 +308,7 @@ export function AccountScreen() {
           </div>
 
           <form
-            className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
+            className="space-y-4 rounded-md border border-gray-200 bg-white p-4"
             onSubmit={handleSubmit}
           >
             <div className="space-y-2">
@@ -314,12 +322,14 @@ export function AccountScreen() {
                 id="display-name"
                 value={displayName}
                 onChange={(event) => setDisplayName(event.target.value)}
-                className={`w-full rounded-md border px-3 py-2 text-sm ${
+                className={`ui-field ui-focus ui-hit-target w-full rounded-md border px-3 py-2 text-sm ${
                   errors.displayName ? "border-red-500" : "border-gray-300"
                 }`}
               />
               {errors.displayName ? (
-                <p className="text-sm text-red-600">{errors.displayName}</p>
+                <p className="text-sm text-red-700 dark:text-red-300">
+                  {errors.displayName}
+                </p>
               ) : null}
             </div>
 
@@ -335,26 +345,31 @@ export function AccountScreen() {
                 type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className={`w-full rounded-md border px-3 py-2 text-sm ${
+                className={`ui-field ui-focus ui-hit-target w-full rounded-md border px-3 py-2 text-sm ${
                   errors.email ? "border-red-500" : "border-gray-300"
                 }`}
               />
               {errors.email ? (
-                <p className="text-sm text-red-600">{errors.email}</p>
+                <p className="text-sm text-red-700 dark:text-red-300">
+                  {errors.email}
+                </p>
               ) : null}
             </div>
 
             {requestError ? (
-              <p className="text-sm text-red-600" role="alert">
+              <p
+                className="text-sm text-red-700 dark:text-red-300"
+                role="alert"
+              >
                 {requestError}
               </p>
             ) : null}
 
             <section className="space-y-2 rounded-md border border-gray-200 bg-gray-50 p-4">
-              <h2 className="text-sm font-semibold text-gray-900">
+              <h2 className="text-base font-semibold text-gray-900">
                 パスワードとサインイン情報
               </h2>
-              <p className="text-xs leading-5 text-gray-600">
+              <p className="text-xs text-gray-600">
                 tatsumaki では Cloudflare Access
                 を利用しています。パスワードのリセットや変更は Access
                 側の認証フローで実行してください。
@@ -362,13 +377,13 @@ export function AccountScreen() {
               <div className="flex flex-wrap gap-2">
                 <a
                   href="/cdn-cgi/access/login"
-                  className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100"
+                  className={buttonClassName({ variant: "secondary" })}
                 >
                   パスワードリセットを開始
                 </a>
                 <a
                   href="/cdn-cgi/access/logout"
-                  className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100"
+                  className={buttonClassName({ variant: "secondary" })}
                 >
                   再認証して変更
                 </a>
@@ -380,30 +395,28 @@ export function AccountScreen() {
               <p>更新は再読み込み後も保持されます。</p>
             </div>
 
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
-            >
+            <Button type="submit" disabled={isSaving}>
               {isSaving ? "保存中..." : "保存する"}
-            </button>
+            </Button>
           </form>
 
           <form
-            className="space-y-5 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
+            className="space-y-4 rounded-md border border-gray-200 bg-white p-4"
             onSubmit={handleNotificationSubmit}
           >
             <div className="space-y-1">
-              <h2 className="text-lg font-semibold text-gray-900">通知設定</h2>
+              <h2 className="text-base font-semibold text-gray-900">
+                通知設定
+              </h2>
               <p className="text-sm text-gray-600">
                 メール通知の頻度と対象を調整できます。
               </p>
             </div>
 
-            <label className="flex items-center gap-2 text-sm text-gray-900">
+            <label className="ui-hit-target flex items-center gap-3 text-sm text-gray-900">
               <input
                 type="checkbox"
-                className="h-4 w-4"
+                className="ui-field ui-focus size-4"
                 checked={notificationSettings?.emailEnabled ?? false}
                 onChange={(event) =>
                   setNotificationSettings((current) =>
@@ -440,7 +453,7 @@ export function AccountScreen() {
                       : current,
                   )
                 }
-                className={`w-full rounded-md border px-3 py-2 text-sm ${
+                className={`ui-field ui-focus ui-hit-target w-full rounded-md border px-3 py-2 text-sm ${
                   notificationErrors.targetScope
                     ? "border-red-500"
                     : "border-gray-300"
@@ -450,7 +463,7 @@ export function AccountScreen() {
                 <option value="all_stories">全ストーリー</option>
               </select>
               {notificationErrors.targetScope ? (
-                <p className="text-sm text-red-600">
+                <p className="text-sm text-red-700 dark:text-red-300">
                   {notificationErrors.targetScope}
                 </p>
               ) : null}
@@ -460,10 +473,10 @@ export function AccountScreen() {
               <legend className="px-1 text-sm font-medium text-gray-900">
                 通知トリガー
               </legend>
-              <label className="flex items-center gap-2 text-sm text-gray-900">
+              <label className="ui-hit-target flex items-center gap-3 text-sm text-gray-900">
                 <input
                   type="checkbox"
-                  className="h-4 w-4"
+                  className="ui-field ui-focus size-4"
                   checked={notificationSettings?.notifyOnStatusChanged ?? false}
                   onChange={(event) =>
                     setNotificationSettings((current) =>
@@ -478,10 +491,10 @@ export function AccountScreen() {
                 />
                 ステータス変更
               </label>
-              <label className="flex items-center gap-2 text-sm text-gray-900">
+              <label className="ui-hit-target flex items-center gap-3 text-sm text-gray-900">
                 <input
                   type="checkbox"
-                  className="h-4 w-4"
+                  className="ui-field ui-focus size-4"
                   checked={notificationSettings?.notifyOnComment ?? false}
                   onChange={(event) =>
                     setNotificationSettings((current) =>
@@ -496,10 +509,10 @@ export function AccountScreen() {
                 />
                 コメント
               </label>
-              <label className="flex items-center gap-2 text-sm text-gray-900">
+              <label className="ui-hit-target flex items-center gap-3 text-sm text-gray-900">
                 <input
                   type="checkbox"
-                  className="h-4 w-4"
+                  className="ui-field ui-focus size-4"
                   checked={notificationSettings?.notifyOnEstimate ?? false}
                   onChange={(event) =>
                     setNotificationSettings((current) =>
@@ -517,36 +530,35 @@ export function AccountScreen() {
             </fieldset>
 
             {notificationRequestError ? (
-              <p className="text-sm text-red-600" role="alert">
+              <p
+                className="text-sm text-red-700 dark:text-red-300"
+                role="alert"
+              >
                 {notificationRequestError}
               </p>
             ) : null}
 
-            <button
+            <Button
               type="submit"
               disabled={isSavingNotifications || !notificationSettings}
-              className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSavingNotifications ? "保存中..." : "通知設定を保存する"}
-            </button>
+            </Button>
           </form>
           <UsageStatusSection />
 
-          <section className="space-y-4 rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
-            <div className="space-y-1">
-              <h2 className="text-lg font-semibold text-red-700">危険な操作</h2>
-              <p className="text-sm text-gray-600">
-                アカウントを削除すると、個人データが削除されます。過去の活動履歴上の表示名は記録として残ります。この操作は取り消せません。
-              </p>
-            </div>
-            <button
-              type="button"
-              className="rounded-md border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+          <ProjectSection title="危険な操作" tone="danger">
+            <p className="mt-1 text-sm text-gray-600">
+              アカウントを削除すると、個人データが削除されます。過去の活動履歴上の表示名は記録として残ります。この操作は取り消せません。
+            </p>
+            <Button
+              variant="danger"
+              className="mt-4"
               onClick={() => setIsDeleteDialogOpen(true)}
             >
               アカウントを削除する
-            </button>
-          </section>
+            </Button>
+          </ProjectSection>
 
           {account ? (
             <DeleteAccountDialog

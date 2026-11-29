@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { FieldErrors } from "../types/form";
+import { Button } from "./ui/button";
 
 type ProjectCreateFormProps = {
   name: string;
@@ -47,10 +48,8 @@ export function ProjectCreateForm({
         <input
           ref={nameInputRef}
           id="projectName"
-          className={`w-full rounded-md border px-3 py-2 text-sm text-gray-900 outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 ${
-            hasNameError
-              ? "border-red-500 ring-red-500"
-              : "border-gray-300 ring-blue-500"
+          className={`ui-field ui-focus ui-hit-target w-full rounded-md border px-3 py-2 text-sm ${
+            hasNameError ? "border-red-500" : "border-gray-300"
           }`}
           name="projectName"
           value={name}
@@ -62,7 +61,7 @@ export function ProjectCreateForm({
         {nameError ? (
           <p
             id="projectName-error"
-            className="mt-1 text-sm text-red-600"
+            className="mt-1 text-sm text-red-700 dark:text-red-300"
             role="alert"
           >
             {nameError}
@@ -71,13 +70,13 @@ export function ProjectCreateForm({
       </div>
 
       {requestError ? (
-        <p className="text-sm text-red-600" role="alert">
+        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
           {requestError}
         </p>
       ) : null}
 
-      <button
-        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300 sm:w-auto"
+      <Button
+        className="w-full gap-2 sm:w-auto"
         type="submit"
         disabled={isSubmitting}
         aria-disabled={isSubmitting}
@@ -85,7 +84,7 @@ export function ProjectCreateForm({
         {isSubmitting ? (
           <>
             <span
-              className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+              className="size-4 animate-spin rounded-full border-2 border-current/30 border-t-current"
               aria-hidden="true"
             />
             <span>{t("projectCreateForm.creating")}</span>
@@ -93,7 +92,7 @@ export function ProjectCreateForm({
         ) : (
           t("projectCreateForm.create")
         )}
-      </button>
+      </Button>
     </form>
   );
 }
