@@ -54,7 +54,7 @@ function MetaForm({
   };
 
   return (
-    <form onSubmit={submit} className="mb-6 max-w-xl space-y-3">
+    <form onSubmit={submit} className="mb-6 space-y-3">
       <label className="block text-sm text-gray-700">
         {t("storyMapEditScreen.titleLabel")}
         <input

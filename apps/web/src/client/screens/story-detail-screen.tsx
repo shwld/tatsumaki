@@ -120,7 +120,7 @@ export function StoryDetailScreen() {
       ) : null}
 
       {!isLoading && loadedStory ? (
-        <div className="max-w-2xl rounded-lg border border-gray-200 bg-white">
+        <div className="rounded-lg border border-gray-200 bg-white">
           <StoryAccordionDetail story={loadedStory} />
         </div>
       ) : null}

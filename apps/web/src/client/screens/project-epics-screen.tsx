@@ -126,7 +126,7 @@ export function ProjectEpicsScreen() {
   );
 
   return (
-    <ProjectPage title={t("projectEpicsScreen.title")}>
+    <ProjectPage title={t("projectEpicsScreen.title")} width="full">
       <p className="mb-4 max-w-3xl text-sm text-gray-600">
         {t("projectEpicsScreen.description")}
       </p>
@@ -515,7 +515,7 @@ function EpicDetail({
     [t("projectEpicDetailScreen.counts.blocked"), stories.blocked],
   ];
   return (
-    <div className="max-w-3xl space-y-6 text-sm text-gray-800">
+    <div className="space-y-6 text-sm text-gray-800">
       <section>
         <h2 className="mb-2 text-base font-semibold">
           {t("projectEpicDetailScreen.progress")}

@@ -399,13 +399,21 @@ export function ProjectSettingsScreen() {
 
   if (isLoading) {
     return (
-      <p className="p-4 text-gray-500">{t("projectSettingsScreen.loading")}</p>
+      <ProjectPage title={t("projectSettingsScreen.title")}>
+        <p className="text-sm text-gray-600" role="status">
+          {t("projectSettingsScreen.loading")}
+        </p>
+      </ProjectPage>
     );
   }
 
   if (loadFailed && !project) {
     return (
-      <p className="p-4 text-red-600">{t("projectSettingsScreen.loadError")}</p>
+      <ProjectPage title={t("projectSettingsScreen.title")}>
+        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+          {t("projectSettingsScreen.loadError")}
+        </p>
+      </ProjectPage>
     );
   }
 

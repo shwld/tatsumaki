@@ -1,12 +1,12 @@
 import { type ReactNode, useId } from "react";
+import { CONTENT_WIDTH_CLASS, type ContentWidth } from "./content-width";
 
 type ProjectSectionTone = "default" | "notice" | "danger";
-type ProjectSectionWidth = "readable" | "full";
 
 type ProjectSectionProps = {
   title: string;
   tone?: ProjectSectionTone;
-  width?: ProjectSectionWidth;
+  width?: ContentWidth;
   children: ReactNode;
 };
 
@@ -22,11 +22,6 @@ const TITLE_CLASS: Record<ProjectSectionTone, string> = {
   danger: "text-red-900 dark:text-red-200",
 };
 
-const WIDTH_CLASS: Record<ProjectSectionWidth, string> = {
-  readable: "max-w-3xl",
-  full: "",
-};
-
 export function ProjectSection({
   title,
   tone = "default",
@@ -37,7 +32,7 @@ export function ProjectSection({
   return (
     <section
       aria-labelledby={headingId}
-      className={`mt-6 rounded-md border p-4 ${TONE_CLASS[tone]} ${WIDTH_CLASS[width]}`.trimEnd()}
+      className={`mt-6 rounded-md border p-4 ${TONE_CLASS[tone]} ${CONTENT_WIDTH_CLASS[width]}`.trimEnd()}
     >
       <h2
         id={headingId}

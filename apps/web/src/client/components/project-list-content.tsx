@@ -30,7 +30,7 @@ export function ProjectListContent({
 
   if (error) {
     return onRetry ? (
-      <div className="max-w-3xl">
+      <div>
         <ErrorRetry message={error} onRetry={onRetry} />
       </div>
     ) : (
@@ -42,7 +42,7 @@ export function ProjectListContent({
 
   if (projects.length === 0) {
     return (
-      <div className="max-w-3xl rounded-md border border-dashed border-gray-300 p-4 text-center sm:p-6">
+      <div className="rounded-md border border-dashed border-gray-300 p-4 text-center sm:p-6">
         <h2 className="text-base font-semibold text-gray-900">
           {t("projectListContent.empty.title")}
         </h2>
@@ -60,7 +60,7 @@ export function ProjectListContent({
   }
 
   return (
-    <ul className="max-w-3xl space-y-3">
+    <ul className="space-y-3">
       {projects.map((project) => (
         <ProjectListItem key={project.id} project={project} />
       ))}

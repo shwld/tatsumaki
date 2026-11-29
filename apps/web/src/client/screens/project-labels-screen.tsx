@@ -192,7 +192,7 @@ export function ProjectLabelsScreen() {
 
   return (
     <ProjectPage title={t("projectLabelsScreen.title")}>
-      <p className="mb-6 max-w-3xl text-sm text-gray-600">
+      <p className="mb-6 text-sm text-gray-600">
         {t("projectLabelsScreen.description")}
       </p>
       {loadError ? (
