@@ -2187,7 +2187,7 @@ export function StoryMultiPanelScreen() {
                         <DropdownMenuCheckboxItem
                           key={panel}
                           checked={visibility[panel]}
-                          className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
+                          className="text-xs"
                           onCheckedChange={(checked) => {
                             const on = checked === true;
                             if (on !== visibility[panel]) togglePanel(panel);
@@ -2200,7 +2200,7 @@ export function StoryMultiPanelScreen() {
                       <DropdownMenuSeparator />
                       <DropdownMenuCheckboxItem
                         checked={showLabels}
-                        className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
+                        className="text-xs"
                         onCheckedChange={() => toggleShowLabels()}
                         data-testid="panel-toggle-labels"
                       >
@@ -2208,7 +2208,7 @@ export function StoryMultiPanelScreen() {
                       </DropdownMenuCheckboxItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
-                        className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
+                        className="text-xs"
                         onSelect={() => {
                           toggleCurrentBacklogMode();
                         }}
@@ -2607,7 +2607,7 @@ export function StoryMultiPanelScreen() {
                               <DropdownMenuCheckboxItem
                                 key={panel}
                                 checked={visibility[panel]}
-                                className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
+                                className="text-xs"
                                 onCheckedChange={(checked) => {
                                   const on = checked === true;
                                   if (on !== visibility[panel])
@@ -2622,7 +2622,7 @@ export function StoryMultiPanelScreen() {
                             <DropdownMenuSeparator />
                             <DropdownMenuCheckboxItem
                               checked={showLabels}
-                              className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
+                              className="text-xs"
                               onCheckedChange={() => {
                                 toggleShowLabels();
                                 setMobileMenuOpen(false);
@@ -2633,7 +2633,7 @@ export function StoryMultiPanelScreen() {
                             </DropdownMenuCheckboxItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
-                              className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
+                              className="text-xs"
                               onSelect={() => {
                                 toggleCurrentBacklogMode();
                                 setMobileMenuOpen(false);
@@ -2649,7 +2649,7 @@ export function StoryMultiPanelScreen() {
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
-                              className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
+                              className="text-xs"
                               onSelect={() => {
                                 setShowSearchBar((v) => !v);
                                 setMobileMenuOpen(false);

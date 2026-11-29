@@ -96,7 +96,7 @@ function ProjectNavContent({
             {items.map((item) => (
               <DropdownMenuItem
                 key={item.to}
-                className="ui-link ui-nav-link ui-focus ui-hit-target outline-offset-[-2px]"
+                className="ui-link ui-nav-link"
                 asChild
               >
                 <Link

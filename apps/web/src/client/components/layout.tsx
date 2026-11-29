@@ -368,22 +368,13 @@ function LayoutContent({ children }: LayoutProps) {
                         </DropdownMenuRadioItem>
                       </DropdownMenuRadioGroup>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="ui-link ui-focus ui-hit-target outline-offset-[-2px]"
-                        asChild
-                      >
+                      <DropdownMenuItem className="ui-link" asChild>
                         <Link to="/account">{t("layout.menu.account")}</Link>
                       </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="ui-link ui-focus ui-hit-target outline-offset-[-2px]"
-                        asChild
-                      >
+                      <DropdownMenuItem className="ui-link" asChild>
                         <Link to="/install">{t("layout.menu.install")}</Link>
                       </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="ui-link ui-focus ui-hit-target outline-offset-[-2px]"
-                        asChild
-                      >
+                      <DropdownMenuItem className="ui-link" asChild>
                         <a href="/cdn-cgi/access/logout">
                           {t("layout.menu.logout")}
                         </a>
