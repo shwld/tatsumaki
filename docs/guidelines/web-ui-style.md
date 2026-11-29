@@ -25,5 +25,6 @@ Tatsumaki #495 で合意した基準。Stories ボード、プロジェクト画
 ## 寸法と文字
 
 - 標準ボタンは最小高さ 36px、左右の余白は 16px、角丸は 6px。Stories カード内の状態変更は最小高さ 28px、左右 8px、角丸 6px。
+- Stories パネルヘッダーの追加ボタンは、各パネルの高さを揃えられるよう、塗りのないコンパクトなテキストで表示する。
 - タッチでは操作領域を 44×44px 以上にし、隣の操作と重ならないようにする。[W3C の操作領域の解説](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
 - ページ見出しは 20px、セクション見出しは 16px、本文は 14px、補助文は 12px、セクション間隔は 24px を基準とする。[プロジェクト画面の配置基準](project-page-layout.md)
