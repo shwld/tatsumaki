@@ -7,6 +7,56 @@ import {
   themeVariants,
 } from "./helpers";
 
+for (const hasTouch of [false, true]) {
+  test.describe(`Stories panel headers (${hasTouch ? "touch" : "mouse"})`, () => {
+    test.use({ hasTouch });
+
+    test("align Done with Current + Backlog and Icebox", async ({ page }) => {
+      await mockAuthMe(page);
+      await mockStoriesList(page);
+      await page.addInitScript(() => {
+        localStorage.setItem(
+          "tatsumaki:panel-visibility",
+          JSON.stringify({
+            Done: true,
+            Current: true,
+            Backlog: true,
+            Icebox: true,
+          }),
+        );
+        localStorage.setItem(
+          "tatsumaki:current-backlog-view-mode:github|user",
+          JSON.stringify({ mode: "combined" }),
+        );
+      });
+
+      await page.goto("/projects/project-1");
+      const panels = ["Done", "CurrentBacklogCombined", "Icebox"];
+      const headers = panels.map((panel) =>
+        page.getByTestId(`panel-${panel}`).locator(":scope > header"),
+      );
+      const heights = await Promise.all(
+        headers.map(async (header) => (await header.boundingBox())?.height),
+      );
+      expect(heights).toEqual(Array(3).fill(hasTouch ? 45 : 37));
+
+      const addStory = headers[1].getByRole("button", {
+        name: "+ ストーリーを追加",
+      });
+      await expect(addStory).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      if (hasTouch) {
+        const target = (await addStory.boundingBox())!;
+        expect(target.height).toBeGreaterThanOrEqual(44);
+        expect(target.width).toBeGreaterThanOrEqual(44);
+      }
+      await addStory.press("Enter");
+      await expect(
+        page.getByRole("dialog", { name: "新規ストーリー作成" }),
+      ).toBeVisible();
+    });
+  });
+}
+
 test("header stays recoverable when overflow is smaller than the header", async ({
   page,
 }) => {

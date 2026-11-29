@@ -1802,9 +1802,13 @@ export function StoryMultiPanelScreen() {
             }}
           >
             <PopoverTrigger asChild>
-              <Button disabled={readOnly || createSubmitting}>
+              <button
+                type="button"
+                className="ui-focus ui-hit-target text-xs font-medium text-[var(--color-link)] enabled:cursor-pointer enabled:hover:text-[var(--color-link-hover)] enabled:hover:underline disabled:cursor-not-allowed disabled:text-[var(--color-on-disabled)]"
+                disabled={readOnly || createSubmitting}
+              >
                 {t("storyMultiPanelScreen.create.button")}
-              </Button>
+              </button>
             </PopoverTrigger>
             <PopoverContent
               align="end"
