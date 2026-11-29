@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
+import { Button, buttonClassName } from "./ui/button";
 
 type PermissionDeniedProps = {
   message?: string;
@@ -29,12 +30,12 @@ export function PermissionDenied({
   const resolvedBackLabel = backLabel ?? t("permissionDenied.backToProjects");
 
   return (
-    <main className="min-h-screen bg-gray-100 px-4 py-10">
+    <main className="min-h-screen bg-gray-100 px-4 py-6">
       <div className="mx-auto max-w-lg rounded-2xl bg-white p-6 shadow-sm sm:p-8">
         <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
           {t("permissionDenied.status")}
         </span>
-        <h1 className="mt-4 text-2xl font-bold text-gray-900">
+        <h1 className="mt-4 text-xl font-semibold text-gray-900">
           {t("permissionDenied.title")}
         </h1>
         <p className="mt-3 text-sm leading-6 text-gray-700">
@@ -53,17 +54,16 @@ export function PermissionDenied({
         </div>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           {onRetry ? (
-            <button
-              type="button"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-blue-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto"
-              onClick={onRetry}
-            >
+            <Button className="w-full sm:w-auto" onClick={onRetry}>
               {resolvedRetryLabel}
-            </button>
+            </Button>
           ) : null}
           <Link
             to={backTo}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2 sm:w-auto"
+            className={buttonClassName(
+              { variant: "secondary" },
+              "w-full sm:w-auto",
+            )}
           >
             {resolvedBackLabel}
           </Link>

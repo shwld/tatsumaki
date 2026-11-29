@@ -113,7 +113,7 @@ describe("ProjectListScreen", () => {
     expect(screen.queryByText(/session has expired/i)).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "プロジェクト一覧を再読み込み" }),
-    ).toHaveClass("w-full", "min-h-11");
+    ).toHaveClass("w-full", "ui-button");
 
     fireEvent.click(
       screen.getByRole("button", { name: "プロジェクト一覧を再読み込み" }),

@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { PermissionDenied } from "../components/permission-denied";
 import { ProjectSection } from "../components/project-section";
 import { ProjectPage } from "../components/project-page";
+import { Button } from "../components/ui/button";
 import { useAuthError } from "../contexts/auth-error-context";
 import { isAuthError, isForbiddenError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
@@ -183,7 +184,7 @@ export function ProjectApiKeysScreen() {
     <ProjectPage title="APIキー管理">
       <div className="space-y-6">
         {requestError ? (
-          <p className="mt-3 text-sm text-red-600" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             {requestError}
           </p>
         ) : null}
@@ -200,7 +201,10 @@ export function ProjectApiKeysScreen() {
         ) : null}
 
         <ProjectSection title="新しいキーを発行">
-          <form className="mt-3 flex gap-2" onSubmit={handleIssueApiKey}>
+          <form
+            className="mt-3 flex flex-wrap gap-2"
+            onSubmit={handleIssueApiKey}
+          >
             <label className="sr-only" htmlFor="api-key-name">
               キー名
             </label>
@@ -210,15 +214,11 @@ export function ProjectApiKeysScreen() {
               value={newKeyName}
               onChange={(event) => setNewKeyName(event.target.value)}
               placeholder="例: CLI Integration"
-              className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm min-w-0 flex-1"
             />
-            <button
-              type="submit"
-              disabled={isIssuing}
-              className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-            >
+            <Button type="submit" disabled={isIssuing}>
               {isIssuing ? "発行中..." : "発行"}
-            </button>
+            </Button>
           </form>
         </ProjectSection>
 
@@ -239,7 +239,7 @@ export function ProjectApiKeysScreen() {
                   className="rounded-md border border-gray-200 p-3 text-sm"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="min-w-0 break-words">
                       <p className="font-medium text-gray-900">{key.name}</p>
                       <p className="mt-1 text-gray-600">
                         prefix: {key.keyPrefix}
@@ -258,14 +258,14 @@ export function ProjectApiKeysScreen() {
                           : "未使用"}
                       </p>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="danger"
+                      className="shrink-0"
                       onClick={() => handleRevokeApiKey(key.id)}
                       disabled={revokingKeyId === key.id}
-                      className="rounded-md border border-red-300 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
                     >
                       {revokingKeyId === key.id ? "失効中..." : "失効"}
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}

@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { MarkdownPreview } from "./markdown-preview";
 import { RichTextEditor } from "./rich-text-editor";
+import { Button } from "./ui/button";
 import {
   disableEpic,
   enableEpic,
@@ -212,7 +213,7 @@ export function LabelPlanRow({
   };
 
   const inputClass =
-    "mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50";
+    "ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm mt-1 block w-full";
   const periodError = errorText("period");
   const notSet = (
     <span className="text-gray-500">
@@ -248,12 +249,16 @@ export function LabelPlanRow({
               aria-label={`${t("projectLabelsScreen.planning.toggle")}: ${label.name}`}
               disabled={isBusy}
               onClick={() => void handleToggle()}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50 ${enabled ? "bg-blue-600" : "bg-gray-300"}`}
+              className="ui-focus ui-hit-target inline-flex shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span
                 aria-hidden
-                className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-5" : "translate-x-0.5"}`}
-              />
+                className={`inline-flex h-6 w-11 items-center rounded-full transition-colors ${enabled ? "bg-[var(--color-primary)]" : "bg-[var(--color-secondary-border)]"}`}
+              >
+                <span
+                  className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-5" : "translate-x-0.5"}`}
+                />
+              </span>
             </button>
           ) : null}
           <span className="text-xs text-gray-600">
@@ -263,16 +268,15 @@ export function LabelPlanRow({
               : t("projectLabelsScreen.planning.off")}
           </span>
           {canEdit ? (
-            <button
-              type="button"
+            <Button
+              variant="danger"
               onClick={onDelete}
               aria-label={t("projectLabelsScreen.delete.actionFor", {
                 name: label.name,
               })}
-              className="rounded-md border border-gray-300 px-3 py-1 text-xs font-medium text-red-700 hover:bg-gray-50"
             >
               {t("projectLabelsScreen.delete.action")}
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -302,7 +306,10 @@ export function LabelPlanRow({
               minHeightClassName="min-h-24"
             />
             {errorText("description") ? (
-              <p role="alert" className="mt-1 text-xs text-red-700">
+              <p
+                role="alert"
+                className="mt-1 text-xs text-red-700 dark:text-red-300"
+              >
                 {errorText("description")}
               </p>
             ) : null}
@@ -316,10 +323,11 @@ export function LabelPlanRow({
                 {members.map((member) => (
                   <label
                     key={member.id}
-                    className="flex items-center gap-2 text-sm text-gray-900"
+                    className="ui-hit-target flex items-center gap-2 text-sm text-gray-900"
                   >
                     <input
                       type="checkbox"
+                      className="ui-field ui-focus"
                       checked={draft.ownerIds.includes(member.id)}
                       onChange={(e) =>
                         field("ownerIds")(
@@ -390,7 +398,7 @@ export function LabelPlanRow({
             </div>
           </div>
           {periodError ? (
-            <p role="alert" className="text-xs text-red-700">
+            <p role="alert" className="text-xs text-red-700 dark:text-red-300">
               {periodError}
             </p>
           ) : null}
@@ -398,41 +406,40 @@ export function LabelPlanRow({
           {notice.kind === "conflict" ? (
             <div
               role="alert"
-              className="rounded-md bg-amber-50 p-3 text-sm text-amber-900"
+              className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
             >
               <p>{t("projectLabelsScreen.form.conflict")}</p>
-              <button
-                type="button"
-                className="mt-2 rounded-md border border-amber-300 px-3 py-1 text-xs font-medium hover:bg-amber-100 disabled:opacity-50"
+              <Button
+                variant="secondary"
+                className="mt-2"
                 onClick={() => void handleRefresh()}
                 disabled={isBusy}
               >
                 {t("projectLabelsScreen.form.refresh")}
-              </button>
+              </Button>
             </div>
           ) : null}
           {notice.kind === "error" ? (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-red-700 dark:text-red-300">
               {notice.message}
             </p>
           ) : null}
           {notice.kind === "saved" || notice.kind === "refreshed" ? (
-            <p role="status" className="text-sm text-green-700">
+            <p
+              role="status"
+              className="text-sm text-green-700 dark:text-green-300"
+            >
               {notice.kind === "saved"
                 ? t("projectLabelsScreen.form.saved")
                 : t("projectLabelsScreen.form.refreshed")}
             </p>
           ) : null}
 
-          <button
-            type="submit"
-            disabled={isBusy}
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
-          >
+          <Button type="submit" disabled={isBusy}>
             {isBusy
               ? t("projectLabelsScreen.form.saving")
               : t("projectLabelsScreen.form.save")}
-          </button>
+          </Button>
         </form>
       ) : null}
 
@@ -481,7 +488,7 @@ export function LabelPlanRow({
       ) : null}
 
       {notice.kind === "error" && !(enabled && canEdit) ? (
-        <p role="alert" className="mt-2 text-sm text-red-700">
+        <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
           {notice.message}
         </p>
       ) : null}

@@ -5,6 +5,7 @@ import { ActorLabel } from "../components/actor-label";
 import { PermissionDenied } from "../components/permission-denied";
 import { ProjectPage } from "../components/project-page";
 import { ProjectSection } from "../components/project-section";
+import { buttonClassName } from "../components/ui/button";
 import { MEMBER_ROLES, useProjectMembers } from "../hooks/use-project-members";
 import { isAuthError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
@@ -81,7 +82,7 @@ export function ProjectMembersScreen() {
         projectId && canManageRoles ? (
           <Link
             to={projectInvitationsPath(projectId)}
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
+            className={buttonClassName()}
           >
             {t("projectMembersScreen.manageInvitations")}
           </Link>
@@ -90,13 +91,13 @@ export function ProjectMembersScreen() {
     >
       <div className="space-y-6">
         {isLoading ? (
-          <p className="mt-5 text-gray-600">
+          <p className="text-sm text-gray-600">
             {t("projectMembersScreen.loading")}
           </p>
         ) : null}
 
         {requestError ? (
-          <p className="mt-3 text-sm text-red-600" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             {requestError}
           </p>
         ) : null}
@@ -129,7 +130,7 @@ export function ProjectMembersScreen() {
                     </div>
 
                     <select
-                      className="rounded-md border border-gray-300 px-2 py-1 text-sm"
+                      className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm"
                       aria-label={t("projectMembersScreen.members.roleOf")}
                       value={member.role}
                       onChange={(event) => {

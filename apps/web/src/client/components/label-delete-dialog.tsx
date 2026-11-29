@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { LabelDeletionImpact } from "../types/epic";
+import { Button } from "./ui/button";
 
 type LabelDeleteDialogProps = {
   labelName: string;
@@ -51,7 +52,7 @@ export function LabelDeleteDialog({
       >
         <h2
           id="delete-label-title"
-          className="text-lg font-semibold text-gray-900"
+          className="text-base font-semibold text-gray-900"
         >
           {t("projectLabelsScreen.delete.title", { name: labelName })}
         </h2>
@@ -80,40 +81,36 @@ export function LabelDeleteDialog({
           </div>
         ) : null}
         {error ? (
-          <p role="alert" className="mt-3 text-sm text-red-700">
+          <p
+            role="alert"
+            className="mt-3 text-sm text-red-700 dark:text-red-300"
+          >
             {error}
           </p>
         ) : null}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <button
+          <Button
             ref={cancelRef}
-            type="button"
-            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-400"
+            variant="secondary"
             onClick={onCancel}
             disabled={isBusy}
           >
             {t("projectLabelsScreen.delete.cancel")}
-          </button>
+          </Button>
           {epic?.enabled ? (
-            <button
-              type="button"
-              className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-400"
-              onClick={onTurnOff}
-              disabled={isBusy}
-            >
+            <Button variant="secondary" onClick={onTurnOff} disabled={isBusy}>
               {t("projectLabelsScreen.delete.turnOff")}
-            </button>
+            </Button>
           ) : null}
-          <button
-            type="button"
-            className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-red-300"
+          <Button
+            variant="danger"
             onClick={onConfirm}
             disabled={isBusy || !impact}
           >
             {isBusy
               ? t("projectLabelsScreen.delete.deleting")
               : t("projectLabelsScreen.delete.confirm")}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

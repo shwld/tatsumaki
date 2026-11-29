@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { ActorLabel } from "../components/actor-label";
 import { ProjectPage } from "../components/project-page";
+import { Button } from "../components/ui/button";
 import { useProjectBootstrap } from "../hooks/use-project-bootstrap";
 import { useProjectHistory } from "../hooks/use-project-history";
 import { userIdsEqual } from "../lib/user-ids-equal";
@@ -108,7 +109,7 @@ function HistoryEntryRow({ entry, projectId, members }: HistoryEntryRowProps) {
   const member = members.find((m) => userIdsEqual(m.id, entry.actorUserId));
 
   return (
-    <tr className="border-b border-gray-100 hover:bg-gray-50">
+    <tr className="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-800">
       <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-500">
         {formatDate(entry.createdAt, i18n.language)}
       </td>
@@ -126,7 +127,7 @@ function HistoryEntryRow({ entry, projectId, members }: HistoryEntryRowProps) {
         {entry.action !== "deleted" && entry.storyId != null ? (
           <a
             href={projectStoryEditPath(projectId, entry.storyId)}
-            className="font-medium text-blue-700 hover:underline"
+            className="ui-link ui-focus ui-hit-target inline-flex items-center font-medium"
           >
             {storyTitle}
           </a>
@@ -152,17 +153,17 @@ export function ProjectHistoryScreen() {
   return (
     <ProjectPage title={t("projectHistoryScreen.title")}>
       {error && (
-        <p className="mb-4 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
+        <p className="mb-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
           {error}
         </p>
       )}
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-gray-600">
           {t("projectHistoryScreen.loading")}
         </p>
       ) : history.length === 0 ? (
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-gray-600">
           {t("projectHistoryScreen.empty")}
         </p>
       ) : (
@@ -201,9 +202,8 @@ export function ProjectHistoryScreen() {
             </table>
           </div>
           {hasMore ? (
-            <button
-              type="button"
-              className="text-sm font-medium text-blue-700 hover:text-blue-900 disabled:text-gray-400"
+            <Button
+              variant="secondary"
               disabled={isLoadingMore}
               onClick={() => {
                 loadMore();
@@ -212,7 +212,7 @@ export function ProjectHistoryScreen() {
               {isLoadingMore
                 ? t("projectHistoryScreen.loading")
                 : t("projectHistoryScreen.loadMore")}
-            </button>
+            </Button>
           ) : null}
         </div>
       )}
