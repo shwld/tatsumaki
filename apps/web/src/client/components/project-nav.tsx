@@ -37,7 +37,7 @@ function ProjectNavContent({
 }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const breakpoint = useBreakpoint();
+  const breakpoint = useBreakpoint(1280);
   const [open, setOpen] = useState(false);
 
   const storiesPath = projectStoriesPath(projectId);
@@ -138,7 +138,7 @@ function ProjectNavContent({
           key={item.to}
           to={item.to}
           aria-current={item.current ? "page" : undefined}
-          className="ui-link ui-nav-link ui-focus ui-hit-target inline-flex shrink-0 items-center rounded-sm px-1 text-sm font-medium outline-offset-[-2px]"
+          className="ui-link ui-nav-link ui-focus ui-hit-target inline-flex shrink-0 items-center rounded-sm px-1 text-sm outline-offset-[-2px]"
         >
           {item.label}
         </Link>

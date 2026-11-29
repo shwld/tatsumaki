@@ -72,8 +72,8 @@ it("is not rendered outside project routes", () => {
   ).toBeNull();
 });
 
-it("collapses into a dropdown below the lg breakpoint", async () => {
-  setWidth(800);
+it("keeps the header compact at the desktop board breakpoint", async () => {
+  setWidth(1024);
   setup("/projects/p1/members");
   expect(screen.queryByRole("link", { name: "Stories" })).toBeNull();
   await userEvent.click(screen.getByTestId("project-nav-toggle"));

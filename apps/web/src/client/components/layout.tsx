@@ -200,7 +200,7 @@ function LayoutContent({ children }: LayoutProps) {
                 <Tornado className="size-5" aria-hidden="true" />
               </Link>
               <ProjectNav />
-              <div ref={setToolbarHost} className="min-w-0 flex-1" />
+              <div ref={setToolbarHost} className="min-w-max flex-1" />
               {!isLoading && user ? (
                 <div className="relative ml-auto flex shrink-0 items-center gap-2">
                   <Popover

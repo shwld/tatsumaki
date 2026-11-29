@@ -233,6 +233,10 @@ body {
     color: var(--color-link-hover);
   }
 
+  .ui-nav-link {
+    font-weight: 500;
+  }
+
   .ui-nav-link[aria-current="page"] {
     color: var(--color-text);
     font-weight: 600;
