@@ -84,7 +84,7 @@ describe("Story Map screens", () => {
     ).toBeTruthy();
     expect(screen.getByText("Reach the first story")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Story Map を作成" }),
+      screen.getByRole("button", { name: "ストーリーマップを作成" }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "アーカイブ" })).toBeTruthy();
   });
@@ -95,7 +95,7 @@ describe("Story Map screens", () => {
 
     await screen.findByRole("link", { name: "Onboarding" });
     expect(
-      screen.queryByRole("button", { name: "Story Map を作成" }),
+      screen.queryByRole("button", { name: "ストーリーマップを作成" }),
     ).toBeNull();
     expect(screen.queryByRole("button", { name: "アーカイブ" })).toBeNull();
   });
@@ -103,13 +103,15 @@ describe("Story Map screens", () => {
   it("shows the empty state and a retryable load failure", async () => {
     mockFetch(() => [200, { storyMaps: [], role: "owner" }]);
     const first = renderAt("/projects/p1/story-maps");
-    expect(await screen.findByText("Story Map がありません。")).toBeTruthy();
+    expect(
+      await screen.findByText("ストーリーマップがありません。"),
+    ).toBeTruthy();
     first.unmount();
 
     mockFetch(() => [500, { error: "boom" }]);
     renderAt("/projects/p1/story-maps");
     expect(
-      await screen.findByText("Story Map の読み込みに失敗しました"),
+      await screen.findByText("ストーリーマップの読み込みに失敗しました"),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "再読み込み" })).toBeTruthy();
   });
@@ -137,7 +139,7 @@ describe("Story Map screens", () => {
     mockFetch(() => [200, { storyMaps: [], role: "owner" }]);
     renderAt("/projects/p1/story-maps");
     fireEvent.click(
-      await screen.findByRole("button", { name: "Story Map を作成" }),
+      await screen.findByRole("button", { name: "ストーリーマップを作成" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
     expect(await screen.findByText("タイトルを入力してください")).toBeTruthy();

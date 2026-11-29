@@ -219,7 +219,7 @@ for (const theme of themeVariants) {
     await mockArtifactApi(page, { detailStatus: 404 });
 
     await page.goto("/projects/project-1/artifacts/art-1");
-    await expect(page.getByText(/Artifact が見つかりません/)).toBeVisible();
+    await expect(page.getByText(/成果物が見つかりません/)).toBeVisible();
     await expect(page).toHaveScreenshot(
       resolveSnapshotName("artifact-detail-not-found.png", theme),
     );

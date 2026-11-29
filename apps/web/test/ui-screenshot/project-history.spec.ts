@@ -64,7 +64,7 @@ for (const theme of themeVariants) {
 
     await page.goto("/projects/project-1/history");
     await expect(
-      page.getByRole("heading", { name: "Project History" }),
+      page.getByRole("heading", { name: "プロジェクト履歴" }),
     ).toBeVisible();
     await expect(
       page.getByRole("columnheader", { name: "日時" }),

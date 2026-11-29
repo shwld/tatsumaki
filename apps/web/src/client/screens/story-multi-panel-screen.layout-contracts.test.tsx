@@ -37,7 +37,7 @@ describe("StoryMultiPanelScreen layout contracts", () => {
     expect(
       screen.getByTestId("mobile-sub-header-menu-toggle"),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Project History")).not.toBeInTheDocument();
+    expect(screen.queryByText("プロジェクト履歴")).not.toBeInTheDocument();
   });
 
   describe("medium screens", () => {

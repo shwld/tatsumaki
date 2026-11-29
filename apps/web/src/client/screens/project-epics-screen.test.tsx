@@ -154,8 +154,12 @@ describe("ProjectEpicsScreen", () => {
     expect(screen.getAllByText("story 未登録").length).toBeGreaterThan(0);
     expect(screen.getByText("期間未設定")).toBeInTheDocument();
     expect(screen.getByText(/someday/)).toBeInTheDocument();
-    expect(screen.getByText("表示期間より前の Epic: 1 件")).toBeInTheDocument();
-    expect(screen.getByText("表示期間より後の Epic: 1 件")).toBeInTheDocument();
+    expect(
+      screen.getByText("表示期間より前のエピック: 1 件"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("表示期間より後のエピック: 1 件"),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/\boff\b/)).not.toBeInTheDocument();
   });
 
@@ -193,7 +197,7 @@ describe("ProjectEpicsScreen", () => {
     renderAt(`/projects/${PROJECT_ID}/epics`);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Epic の読み込みに失敗しました",
+      "エピックの読み込みに失敗しました",
     );
   });
   it("keeps a very short epic bar tied to its dates and labels it beside the bar", async () => {
@@ -257,7 +261,7 @@ describe("ProjectEpicDetailScreen", () => {
     expect(screen.getByText("4/8 pt（50%）")).toBeInTheDocument();
     expect(screen.getByText("集計対象外の story: 1 件")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "この Label の Stories を開く" }),
+      screen.getByRole("link", { name: "この Label のストーリーを開く" }),
     ).toHaveAttribute("href", `/projects/${PROJECT_ID}?labelIds=label-growth`);
   });
 
@@ -402,7 +406,9 @@ describe("Epic creation", () => {
 
   async function openDialog(name: string) {
     renderAt(`/projects/${PROJECT_ID}/epics`);
-    fireEvent.click(await screen.findByRole("button", { name: "Epic を作成" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "エピックを作成" }),
+    );
     fireEvent.change(screen.getByLabelText(/名前/), {
       target: { value: name },
     });
@@ -459,7 +465,7 @@ describe("Epic creation", () => {
     submit();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "同じ名前の Epic が既にあります",
+      "同じ名前のエピックが既にあります",
     );
     expect(calls.some((c) => c.url.endsWith("/epic/enable"))).toBe(false);
   });
@@ -526,7 +532,7 @@ describe("Epics screens language", () => {
   });
 
   it.each([
-    ["ja", "Epics に戻る", "期間未設定", "story 未登録"],
+    ["ja", "エピックに戻る", "期間未設定", "story 未登録"],
     ["en", "Back to Epics", "No period set", "No stories"],
   ] as const)("renders the list and detail in %s without raw keys", async (language, back, unscheduled, noStories) => {
     await i18n.changeLanguage(language);

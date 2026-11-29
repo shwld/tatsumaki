@@ -1,16 +1,16 @@
 export const projectEpicsScreenJa = {
   projectEpicsScreen: {
-    title: "Epics",
+    title: "エピック",
     description:
       "戦略・計画管理が ON の Label を、計画期間の横棒で並べます。塗りは story の完了率です。期間や順番を変えても story の優先順位・iteration・状態は変わりません。",
-    loading: "Epic を読み込み中...",
-    loadError: "Epic の読み込みに失敗しました",
+    loading: "エピックを読み込み中...",
+    loadError: "エピックの読み込みに失敗しました",
     retry: "再読み込み",
-    create: "Epic を作成",
+    create: "エピックを作成",
     empty:
-      "Epic がありません。Epic を作成するか、Label 設定で戦略・計画管理を ON にすると表示されます。",
+      "エピックがありません。エピックを作成するか、Label 設定で戦略・計画管理を ON にすると表示されます。",
     openLabels: "Label 設定を開く",
-    timelineLabel: "Epic の計画期間",
+    timelineLabel: "エピックの計画期間",
     prev: "前の月へ",
     next: "次の月へ",
     today: "今月へ",
@@ -23,20 +23,21 @@ export const projectEpicsScreenJa = {
     overdue: "計画終了日超過",
     noStories: "story 未登録",
     outside: {
-      before: "表示期間より前の Epic: {{count}} 件",
-      after: "表示期間より後の Epic: {{count}} 件",
+      before: "表示期間より前のエピック: {{count}} 件",
+      after: "表示期間より後のエピック: {{count}} 件",
       move: "移動",
     },
     unscheduled: {
       title: "期間未設定",
-      hint: "計画期間が未設定の Epic です。Label 設定で開始日と終了日を入力すると横棒に表示されます。",
-      empty: "期間未設定の Epic はありません",
+      hint: "計画期間が未設定のエピックです。Label 設定で開始日と終了日を入力すると横棒に表示されます。",
+      empty: "期間未設定のエピックはありません",
     },
   },
   projectEpicDetailScreen: {
-    back: "Epics に戻る",
-    loading: "Epic を読み込み中...",
-    loadError: "Epic を読み込めませんでした。計画管理が OFF の可能性があります",
+    back: "エピックに戻る",
+    loading: "エピックを読み込み中...",
+    loadError:
+      "エピックを読み込めませんでした。計画管理が OFF の可能性があります",
     retry: "再読み込み",
     description: "計画（目的・成功条件）",
     outcome: "成果状態",
@@ -72,7 +73,7 @@ export const projectEpicsScreenJa = {
     pointsNone:
       "ポイントの集計対象がありません（見積り済みの feature が無い、またはポイントが 0）",
     pointsExcluded: "集計対象外の story: {{count}} 件",
-    openStories: "この Label の Stories を開く",
+    openStories: "この Label のストーリーを開く",
     editPlan: "計画を編集",
   },
 } as const;

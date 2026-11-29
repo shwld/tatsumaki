@@ -51,10 +51,10 @@ export const storyMultiPanelScreenJa = {
     },
     panelMenu: {
       settingsLabel: "パネル表示・結合設定",
-      panels: "Panels",
+      panels: "パネル",
       showLabels: "ラベルを表示",
-      combineCurrentBacklog: "Combine current & backlog",
-      splitCurrentBacklog: "Split current & backlog",
+      combineCurrentBacklog: "Current と Backlog を結合",
+      splitCurrentBacklog: "Current と Backlog を分割",
       advancedSearch: "高度な検索",
       mobileMenu: "モバイルメニュー",
       openAdvancedSearch: "高度な検索を開く",

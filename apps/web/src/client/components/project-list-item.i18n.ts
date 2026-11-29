@@ -6,7 +6,7 @@ export const projectListItemJa = {
     members: "メンバー管理",
     settings: "設定",
     velocity: "ベロシティ",
-    artifacts: "Artifacts",
+    artifacts: "成果物",
     actionsLabel: "{{name}} の操作",
   },
 } as const;

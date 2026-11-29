@@ -101,10 +101,12 @@ test("story map: create, edit, archive and restore", async ({ page }) => {
   await mockStoryMapApi(page, "owner");
 
   await page.goto("/projects/project-1/story-maps");
-  await expect(page.getByRole("heading", { name: "Story Map" })).toBeVisible();
-  await expect(page.getByText("Story Map がありません。")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "ストーリーマップ" }),
+  ).toBeVisible();
+  await expect(page.getByText("ストーリーマップがありません。")).toBeVisible();
 
-  await page.getByRole("button", { name: "Story Map を作成" }).click();
+  await page.getByRole("button", { name: "ストーリーマップを作成" }).click();
   await page.getByLabel("タイトル").fill("オンボーディング");
   await page.getByLabel("達成目的").fill("初回 story まで到達する");
   await page.getByRole("button", { name: "作成", exact: true }).click();
@@ -131,7 +133,7 @@ test("story map: create, edit, archive and restore", async ({ page }) => {
   ).toBeVisible();
 
   await page.goto("/projects/project-1/story-maps");
-  await expect(page.getByText("Story Map がありません。")).toBeVisible();
+  await expect(page.getByText("ストーリーマップがありません。")).toBeVisible();
   await page.getByLabel("アーカイブ済みも表示").check();
   await expect(page.getByText("アーカイブ済み", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "復元" }).click();
@@ -155,7 +157,7 @@ test("story map: viewer sees no edit controls", async ({ page }) => {
   await page.goto("/projects/project-1/story-maps");
   await expect(page.getByRole("link", { name: "共有マップ" })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Story Map を作成" }),
+    page.getByRole("button", { name: "ストーリーマップを作成" }),
   ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "アーカイブ" })).toHaveCount(0);
 

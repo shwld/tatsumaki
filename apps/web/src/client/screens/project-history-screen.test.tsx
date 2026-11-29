@@ -57,7 +57,7 @@ describe("ProjectHistoryScreen", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Project History" }),
+        screen.getByRole("heading", { name: "プロジェクト履歴" }),
       ).toBeInTheDocument();
     });
   });

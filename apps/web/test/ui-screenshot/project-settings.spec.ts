@@ -259,7 +259,7 @@ for (const theme of themeVariants) {
     );
 
     await page.goto("/projects/project-1/epics");
-    await expect(page.getByRole("heading", { name: "Epics" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "エピック" })).toBeVisible();
     await expect(
       page.getByRole("link", { name: /growth: 2026-06-01/ }),
     ).toBeVisible();
