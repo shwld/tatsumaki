@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { EpicCreateDialog } from "../components/epic-create-dialog";
 import { MarkdownPreview } from "../components/markdown-preview";
 import { ProjectPage } from "../components/project-page";
+import { Button, buttonClassName } from "../components/ui/button";
 import { useAuthError } from "../contexts/auth-error-context";
 import {
   layoutTimeline,
@@ -78,15 +79,16 @@ function ErrorRetry({
   onRetry: () => void;
 }) {
   return (
-    <div role="alert" className="text-sm text-red-700">
+    <div role="alert" className="text-sm text-red-700 dark:text-red-300">
       <p>{message}</p>
-      <button
+      <Button
+        variant="secondary"
+        className="mt-2"
         type="button"
-        className="mt-2 rounded-md border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
         onClick={onRetry}
       >
         {retryLabel}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -128,13 +130,9 @@ export function ProjectEpicsScreen() {
       <p className="mb-4 max-w-3xl text-sm text-gray-600">
         {t("projectEpicsScreen.description")}
       </p>
-      <button
-        type="button"
-        className="mb-4 rounded-md border border-blue-600 bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700"
-        onClick={() => setCreating(true)}
-      >
+      <Button className="mb-4" type="button" onClick={() => setCreating(true)}>
         {t("projectEpicsScreen.create")}
-      </button>
+      </Button>
       {creating ? (
         <EpicCreateDialog
           projectId={projectId}
@@ -160,7 +158,7 @@ export function ProjectEpicsScreen() {
           <p>{t("projectEpicsScreen.empty")}</p>
           <Link
             to={projectLabelsPath(projectId)}
-            className="mt-2 inline-block text-blue-700 underline"
+            className="ui-link ui-focus ui-hit-target mt-2 inline-flex items-center"
           >
             {t("projectEpicsScreen.openLabels")}
           </Link>
@@ -168,27 +166,27 @@ export function ProjectEpicsScreen() {
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <button
+            <Button
+              variant="secondary"
               type="button"
-              className="rounded-md border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50"
               onClick={() => setWindowStart((value) => value - 1)}
             >
               {t("projectEpicsScreen.prev")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="secondary"
               type="button"
-              className="rounded-md border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50"
               onClick={() => setWindowStart((value) => value + 1)}
             >
               {t("projectEpicsScreen.next")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="secondary"
               type="button"
-              className="rounded-md border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50"
               onClick={() => setWindowStart(currentMonth() - 1)}
             >
               {t("projectEpicsScreen.today")}
-            </button>
+            </Button>
             <span className="text-sm text-gray-600">
               {t("projectEpicsScreen.range", {
                 from: formatMonth(months[0] ?? windowStart),
@@ -203,9 +201,10 @@ export function ProjectEpicsScreen() {
                 {t("projectEpicsScreen.outside.before", {
                   count: layout.before.length,
                 })}
-                <button
+                <Button
+                  variant="secondary"
+                  size="compact"
                   type="button"
-                  className="rounded border border-gray-300 px-2 py-0.5 text-xs hover:bg-gray-50"
                   onClick={() => {
                     const target = jumpTarget(nearestBefore, "end");
                     if (target !== null)
@@ -213,7 +212,7 @@ export function ProjectEpicsScreen() {
                   }}
                 >
                   {t("projectEpicsScreen.outside.move")}
-                </button>
+                </Button>
               </p>
             ) : null}
             {layout.after.length > 0 ? (
@@ -221,16 +220,17 @@ export function ProjectEpicsScreen() {
                 {t("projectEpicsScreen.outside.after", {
                   count: layout.after.length,
                 })}
-                <button
+                <Button
+                  variant="secondary"
+                  size="compact"
                   type="button"
-                  className="rounded border border-gray-300 px-2 py-0.5 text-xs hover:bg-gray-50"
                   onClick={() => {
                     const target = jumpTarget(nearestAfter, "start");
                     if (target !== null) setWindowStart(target);
                   }}
                 >
                   {t("projectEpicsScreen.outside.move")}
-                </button>
+                </Button>
               </p>
             ) : null}
           </div>
@@ -263,7 +263,7 @@ export function ProjectEpicsScreen() {
               {t("projectEpicsScreen.unscheduled.hint")}
             </p>
             {layout.unscheduled.length === 0 ? (
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-gray-600">
                 {t("projectEpicsScreen.unscheduled.empty")}
               </p>
             ) : (
@@ -311,7 +311,7 @@ function EpicLink({
   return (
     <Link
       to={projectEpicPath(projectId, item.epic.labelId)}
-      className="inline-flex flex-wrap items-center gap-2 rounded-md border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50"
+      className="ui-focus ui-hit-target inline-flex flex-wrap items-center gap-2 rounded-md border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50"
     >
       <span
         aria-hidden
@@ -358,7 +358,7 @@ function TimelineRow({
     </>
   );
   return (
-    <li className="relative h-9">
+    <li className="relative h-9 any-pointer-coarse:h-11">
       <Link
         to={projectEpicPath(projectId, epic.labelId)}
         aria-label={t("projectEpicsScreen.barLabel", {
@@ -374,7 +374,7 @@ function TimelineRow({
         ]
           .filter(Boolean)
           .join(" / ")}
-        className={`absolute inset-y-0 flex items-center overflow-hidden border border-gray-400 bg-gray-100 text-xs text-gray-900 hover:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+        className={`ui-focus ui-hit-target absolute inset-y-0 flex items-center overflow-hidden border border-gray-400 bg-gray-100 text-xs text-gray-900 hover:border-[var(--color-link)] ${
           bar.clippedStart ? "" : "rounded-l-md"
         } ${bar.clippedEnd ? "" : "rounded-r-md"} ${
           progress.overdue ? "border-red-600" : ""
@@ -473,7 +473,7 @@ export function ProjectEpicDetailScreen() {
     <ProjectPage title={item?.epic.labelName ?? t("projectEpicsScreen.title")}>
       <Link
         to={projectEpicsPath(projectId)}
-        className="mb-4 inline-block text-sm text-blue-700 underline"
+        className="ui-link ui-focus ui-hit-target mb-4 inline-flex items-center text-sm"
       >
         {t("projectEpicDetailScreen.back")}
       </Link>
@@ -515,9 +515,9 @@ function EpicDetail({
     [t("projectEpicDetailScreen.counts.blocked"), stories.blocked],
   ];
   return (
-    <div className="max-w-3xl space-y-5 text-sm text-gray-800">
+    <div className="max-w-3xl space-y-6 text-sm text-gray-800">
       <section>
-        <h2 className="mb-1 font-semibold">
+        <h2 className="mb-2 text-base font-semibold">
           {t("projectEpicDetailScreen.progress")}
         </h2>
         <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -558,7 +558,7 @@ function EpicDetail({
       </section>
 
       <section>
-        <h2 className="mb-1 font-semibold">
+        <h2 className="mb-2 text-base font-semibold">
           {t("projectEpicDetailScreen.breakdown")}
         </h2>
         <dl className="grid grid-cols-[auto_auto] justify-start gap-x-6 gap-y-0.5">
@@ -572,7 +572,7 @@ function EpicDetail({
       </section>
 
       <section>
-        <h2 className="mb-1 font-semibold">
+        <h2 className="mb-2 text-base font-semibold">
           {t("projectEpicDetailScreen.points")}
         </h2>
         <p>
@@ -595,7 +595,7 @@ function EpicDetail({
 
       <section className="space-y-3">
         <div>
-          <h2 className="font-semibold">
+          <h2 className="text-base font-semibold">
             {t("projectEpicDetailScreen.description")}
           </h2>
           {epic.description.trim() === "" ? (
@@ -605,13 +605,13 @@ function EpicDetail({
           )}
         </div>
         <div>
-          <h2 className="font-semibold">
+          <h2 className="text-base font-semibold">
             {t("projectEpicDetailScreen.outcome")}
           </h2>
           <p>{t(`projectEpicDetailScreen.outcomes.${epic.outcomeStatus}`)}</p>
         </div>
         <div>
-          <h2 className="font-semibold">
+          <h2 className="text-base font-semibold">
             {t("projectEpicDetailScreen.owner")}
           </h2>
           <p>
@@ -621,7 +621,7 @@ function EpicDetail({
           </p>
         </div>
         <div>
-          <h2 className="font-semibold">
+          <h2 className="text-base font-semibold">
             {t("projectEpicDetailScreen.period")}
           </h2>
           <p>
@@ -635,13 +635,13 @@ function EpicDetail({
       <div className="flex flex-wrap gap-3">
         <Link
           to={projectStoriesByLabelPath(projectId, epic.labelId)}
-          className="rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
+          className={buttonClassName()}
         >
           {t("projectEpicDetailScreen.openStories")}
         </Link>
         <Link
           to={projectLabelsPath(projectId)}
-          className="rounded-md border border-gray-300 px-4 py-2 hover:bg-gray-50"
+          className={buttonClassName({ variant: "secondary" })}
         >
           {t("projectEpicDetailScreen.editPlan")}
         </Link>

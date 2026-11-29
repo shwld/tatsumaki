@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { useProjectLabelMutations } from "../hooks/use-project-label-mutations";
 import type { ProjectLabel } from "../types/project-label";
+import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { UNKNOWN_LABEL_COLOR } from "./story-label-chips";
 
@@ -68,8 +69,7 @@ export function LabelMultiSelect({
   );
 
   const handleRemoveChip = useCallback(
-    (labelId: string, event: React.MouseEvent) => {
-      event.stopPropagation();
+    (labelId: string) => {
       onSelectedLabelIdsChange(selectedLabelIds.filter((id) => id !== labelId));
     },
     [selectedLabelIds, onSelectedLabelIdsChange],
@@ -139,56 +139,60 @@ export function LabelMultiSelect({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={disabled}
-          className="min-h-7 min-w-0 flex-1 rounded border border-gray-200 bg-white px-2 py-0.5 text-left hover:bg-gray-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:hover:bg-slate-800"
-        >
-          {selectedLabelIds.length === 0 ? (
-            <span className="text-xs text-gray-400">
-              {t("storyAccordion.labels.select")}
-            </span>
-          ) : (
-            <div className="flex flex-wrap items-center gap-1">
-              {visibleChips.map((labelId) => {
-                const meta = projectLabels.find((pl) => pl.id === labelId);
-                const name = meta?.name ?? labelId;
-                return (
-                  <span
-                    key={labelId}
-                    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium text-white"
-                    style={{
-                      backgroundColor: meta?.color ?? UNKNOWN_LABEL_COLOR,
-                    }}
-                  >
-                    {name}
-                    {!disabled && (
-                      <button
-                        type="button"
-                        className="ml-0.5 opacity-70 hover:opacity-100"
-                        onClick={(e) => handleRemoveChip(labelId, e)}
-                        aria-label={t("storyAccordion.labels.remove", { name })}
-                      >
-                        <X className="h-2.5 w-2.5" />
-                      </button>
-                    )}
-                  </span>
-                );
-              })}
-              {extraCount > 0 && (
-                <span className="inline-flex items-center rounded-full bg-gray-300 px-1.5 py-0.5 text-[10px] font-medium text-gray-700 dark:bg-slate-600 dark:text-slate-200">
-                  +{extraCount}
-                </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+        {visibleChips.map((labelId) => {
+          const meta = projectLabels.find((pl) => pl.id === labelId);
+          const name = meta?.name ?? labelId;
+          return (
+            <span
+              key={labelId}
+              className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-medium text-white"
+              style={{
+                backgroundColor: meta?.color ?? UNKNOWN_LABEL_COLOR,
+              }}
+            >
+              {name}
+              {!disabled && (
+                <button
+                  type="button"
+                  className="ui-focus ui-hit-target inline-flex size-6 items-center justify-center rounded-full"
+                  onClick={() => handleRemoveChip(labelId)}
+                  aria-label={t("storyAccordion.labels.remove", { name })}
+                >
+                  <X className="h-3 w-3" />
+                </button>
               )}
-            </div>
-          )}
-        </button>
-      </PopoverTrigger>
+            </span>
+          );
+        })}
+        {extraCount > 0 && (
+          <span className="inline-flex items-center rounded-full bg-gray-300 px-1.5 py-0.5 text-xs font-medium text-gray-700 dark:bg-slate-600 dark:text-slate-200">
+            +{extraCount}
+          </span>
+        )}
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={
+              selectedLabelIds.length === 0
+                ? undefined
+                : t("storyAccordion.labels.select")
+            }
+            className="ui-focus ui-hit-target flex min-h-7 min-w-24 flex-1 items-center any-pointer-coarse:min-h-11 rounded-md border border-gray-300 bg-white px-2 py-0.5 text-left text-xs text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600"
+          >
+            {selectedLabelIds.length === 0 ? (
+              t("storyAccordion.labels.select")
+            ) : (
+              <Pencil className="h-3 w-3" aria-hidden="true" />
+            )}
+          </button>
+        </PopoverTrigger>
+      </div>
       <PopoverContent className="w-72 p-2" align="start">
         <div className="max-h-64 overflow-y-auto">
           {projectLabels.length === 0 && (
-            <p className="px-1 py-1 text-xs text-gray-400">
+            <p className="px-1 py-1 text-xs text-gray-500">
               {t("storyAccordion.labels.empty")}
             </p>
           )}
@@ -199,7 +203,7 @@ export function LabelMultiSelect({
                 className="mb-1 space-y-1 rounded border border-gray-200 p-2 dark:border-slate-600"
               >
                 <input
-                  className="w-full rounded border border-gray-200 px-2 py-0.5 text-xs dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                  className="ui-field ui-focus ui-hit-target w-full rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-slate-600 dark:text-slate-100"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   placeholder={t("storyAccordion.labels.name")}
@@ -210,34 +214,37 @@ export function LabelMultiSelect({
                     <button
                       key={color}
                       type="button"
-                      className="h-4 w-4 rounded-full border-2 transition-transform hover:scale-110"
-                      style={{
-                        backgroundColor: color,
-                        borderColor:
-                          editColor === color ? "#1d4ed8" : "transparent",
-                      }}
+                      className="ui-focus ui-hit-target inline-flex size-6 items-center justify-center rounded-full"
                       onClick={() => setEditColor(color)}
                       aria-label={color}
-                    />
+                      aria-pressed={editColor === color}
+                    >
+                      <span
+                        aria-hidden
+                        className={`size-4 rounded-full border-2 ${editColor === color ? "border-[var(--color-text)]" : "border-transparent"}`}
+                        style={{ backgroundColor: color }}
+                      />
+                    </button>
                   ))}
                 </div>
                 <div className="flex justify-end gap-1">
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="compact"
                     type="button"
-                    className="rounded px-2 py-0.5 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700"
                     onClick={() => setEditingLabelId(null)}
                     disabled={isSubmitting}
                   >
                     {t("storyAccordion.labels.cancel")}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    size="compact"
                     type="button"
-                    className="rounded bg-blue-600 px-2 py-0.5 text-xs text-white disabled:opacity-60"
                     onClick={() => void handleSaveEdit(label)}
                     disabled={isSubmitting || !editName.trim()}
                   >
                     {t("storyAccordion.labels.save")}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -247,7 +254,7 @@ export function LabelMultiSelect({
               >
                 <button
                   type="button"
-                  className="flex flex-1 items-center gap-1.5 text-left"
+                  className="ui-focus ui-hit-target flex flex-1 items-center gap-1.5 rounded text-left"
                   onClick={() => handleToggle(label.id)}
                   disabled={disabled || isSubmitting}
                 >
@@ -259,13 +266,14 @@ export function LabelMultiSelect({
                     {label.name}
                   </span>
                   {selectedLabelIds.includes(label.id) && (
-                    <Check className="h-3 w-3 shrink-0 text-blue-600" />
+                    <Check className="h-3 w-3 shrink-0 text-[var(--color-link)]" />
                   )}
                 </button>
-                <div className="flex shrink-0 items-center gap-0.5 opacity-0 group-hover:opacity-100">
-                  <button
+                <div className="flex shrink-0 items-center gap-0.5 opacity-0 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+                  <Button
+                    variant="ghost"
+                    size="compact"
                     type="button"
-                    className="rounded p-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-600 dark:hover:bg-slate-700"
                     onClick={() => handleStartEdit(label)}
                     disabled={disabled || isSubmitting}
                     aria-label={t("storyAccordion.labels.edit", {
@@ -273,10 +281,11 @@ export function LabelMultiSelect({
                     })}
                   >
                     <Pencil className="h-3 w-3" />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="compact"
                     type="button"
-                    className="rounded p-0.5 text-gray-400 hover:bg-gray-200 hover:text-red-600 dark:hover:bg-slate-700"
                     onClick={() => void handleDelete(label)}
                     disabled={disabled || isSubmitting}
                     aria-label={t("storyAccordion.labels.delete", {
@@ -284,7 +293,7 @@ export function LabelMultiSelect({
                     })}
                   >
                     <Trash2 className="h-3 w-3" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             ),
@@ -292,7 +301,7 @@ export function LabelMultiSelect({
           {unknownLabelIds.length > 0 && (
             <>
               <hr className="my-1 border-gray-100 dark:border-slate-700" />
-              <p className="px-1 py-0.5 text-[10px] text-gray-400">
+              <p className="px-1 py-0.5 text-xs text-gray-500">
                 {t("storyAccordion.labels.undefined")}
               </p>
               {unknownLabelIds.map((labelId) => (
@@ -304,7 +313,7 @@ export function LabelMultiSelect({
                   <span className="flex-1 truncate text-xs text-gray-500 dark:text-slate-400">
                     {labelId}
                   </span>
-                  <Check className="h-3 w-3 shrink-0 text-blue-600" />
+                  <Check className="h-3 w-3 shrink-0 text-[var(--color-link)]" />
                 </div>
               ))}
             </>
@@ -314,11 +323,11 @@ export function LabelMultiSelect({
         <hr className="my-2 border-gray-100 dark:border-slate-700" />
 
         <div className="space-y-1.5">
-          <p className="text-[10px] font-medium text-gray-500 dark:text-slate-400">
+          <p className="text-xs font-medium text-gray-500 dark:text-slate-400">
             {t("storyAccordion.labels.addNew")}
           </p>
           <input
-            className="w-full rounded border border-gray-200 px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            className="ui-field ui-focus ui-hit-target w-full rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-slate-600 dark:text-slate-100"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder={t("storyAccordion.labels.name")}
@@ -335,31 +344,35 @@ export function LabelMultiSelect({
               <button
                 key={color}
                 type="button"
-                className="h-4 w-4 rounded-full border-2 transition-transform hover:scale-110"
-                style={{
-                  backgroundColor: color,
-                  borderColor: newColor === color ? "#1d4ed8" : "transparent",
-                }}
+                className="ui-focus ui-hit-target inline-flex size-6 items-center justify-center rounded-full"
                 onClick={() => setNewColor(color)}
                 aria-label={color}
-              />
+                aria-pressed={newColor === color}
+              >
+                <span
+                  aria-hidden
+                  className={`size-4 rounded-full border-2 ${newColor === color ? "border-[var(--color-text)]" : "border-transparent"}`}
+                  style={{ backgroundColor: color }}
+                />
+              </button>
             ))}
           </div>
           {error && (
-            <p className="text-[10px] text-red-600" role="alert">
+            <p className="text-xs text-red-700 dark:text-red-300" role="alert">
               {error}
             </p>
           )}
-          <button
+          <Button
+            size="compact"
+            className="w-full"
             type="button"
-            className="w-full rounded bg-blue-600 px-2 py-1 text-xs text-white disabled:opacity-60"
             onClick={() => void handleCreate()}
             disabled={isSubmitting || !newName.trim()}
           >
             {isSubmitting
               ? t("storyAccordion.labels.processing")
               : t("storyAccordion.labels.add")}
-          </button>
+          </Button>
         </div>
       </PopoverContent>
     </Popover>

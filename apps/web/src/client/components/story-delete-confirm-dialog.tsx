@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "./ui/button";
 
 type StoryDeleteConfirmDialogProps = {
   isOpen: boolean;
@@ -55,7 +56,7 @@ export function StoryDeleteConfirmDialog({
       >
         <h2
           id="delete-story-title"
-          className="text-lg font-semibold text-gray-900"
+          className="text-base font-semibold text-gray-900"
         >
           {t("storyDeleteConfirmDialog.title")}
         </h2>
@@ -66,25 +67,27 @@ export function StoryDeleteConfirmDialog({
           {t("storyDeleteConfirmDialog.description", { title: storyTitle })}
         </p>
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <button
+          <Button
+            variant="secondary"
+            className="w-full sm:w-auto"
             ref={cancelButtonRef}
             type="button"
-            className="w-full rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-400 sm:w-auto"
             onClick={onCancel}
             disabled={isDeleting}
           >
             {t("storyDeleteConfirmDialog.cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="danger"
+            className="w-full sm:w-auto"
             type="button"
-            className="w-full rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-red-300 sm:w-auto"
             onClick={onConfirm}
             disabled={isDeleting}
           >
             {isDeleting
               ? t("storyDeleteConfirmDialog.deleting")
               : t("storyDeleteConfirmDialog.delete")}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

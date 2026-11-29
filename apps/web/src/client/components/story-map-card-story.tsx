@@ -10,13 +10,12 @@ import {
   searchStoriesForCard,
   type StoryMapStoryCandidate,
 } from "../lib/story-maps-api";
+import { Button } from "./ui/button";
 
 type Send = (command: unknown) => void;
 
-const buttonClass =
-  "rounded border border-gray-300 px-1.5 py-0.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50";
 const inputClass =
-  "w-full rounded border border-gray-300 px-2 py-1 text-sm text-gray-900";
+  "ui-field ui-focus ui-hit-target w-full rounded-md border border-gray-300 px-2 py-1 text-sm text-gray-900";
 
 type StoryLinkPickerProps = {
   projectId: string;
@@ -67,20 +66,21 @@ export function StoryLinkPicker({
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <button
+        <Button
+          variant="secondary"
+          size="compact"
           type="submit"
-          className={buttonClass}
           disabled={state.kind === "searching"}
         >
           {t("storyMapBoard.linkSearch")}
-        </button>
+        </Button>
       </form>
       <div aria-live="polite">
         {state.kind === "searching" ? (
           <p>{t("storyMapBoard.linkSearching")}</p>
         ) : null}
         {state.kind === "failed" ? (
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="text-red-700 dark:text-red-300">
             {t("storyMapBoard.linkSearchFailed")}
           </p>
         ) : null}
@@ -106,9 +106,10 @@ export function StoryLinkPicker({
                   {t("storyMapBoard.linkPlaced")}
                 </span>
               ) : (
-                <button
+                <Button
+                  variant="secondary"
+                  size="compact"
                   type="button"
-                  className={buttonClass}
                   disabled={story.id === card.storyId}
                   aria-label={`${t("storyMapBoard.linkChoose")}: #${story.number} ${story.title}`}
                   onClick={() => {
@@ -121,7 +122,7 @@ export function StoryLinkPicker({
                   }}
                 >
                   {t("storyMapBoard.linkChoose")}
-                </button>
+                </Button>
               )}
             </li>
           ))}
@@ -237,13 +238,13 @@ export function StoryCreatePanel({
           </option>
         </select>
       </label>
-      <button
+      <Button
+        size="compact"
         type="submit"
-        className={buttonClass}
         disabled={submitted || title.trim() === ""}
       >
         {t("storyMapBoard.createStorySubmit")}
-      </button>
+      </Button>
     </form>
   );
 }

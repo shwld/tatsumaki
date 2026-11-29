@@ -106,11 +106,14 @@ export function StoryDetailScreen() {
   return (
     <ProjectPage title="ストーリー詳細">
       {isLoading ? (
-        <p className="text-gray-600">ストーリーを読み込み中です...</p>
+        <p className="text-sm text-gray-600">ストーリーを読み込み中です...</p>
       ) : null}
 
       {!isLoading && requestError && !loadedStory ? (
-        <div className="space-y-1 text-sm text-red-600" role="status">
+        <div
+          className="space-y-1 text-sm text-red-700 dark:text-red-300"
+          role="status"
+        >
           {isNotFound ? <p>404 Not Found</p> : null}
           <p>{requestError}</p>
         </div>

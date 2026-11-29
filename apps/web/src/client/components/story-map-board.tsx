@@ -29,19 +29,16 @@ import {
 } from "../lib/story-map-dnd";
 import { projectStoryDetailPath } from "../lib/story-routes";
 import { StoryCreatePanel, StoryLinkPicker } from "./story-map-card-story";
+import { Button } from "./ui/button";
 
 type Send = (command: unknown) => void;
 
 const byPosition = <T extends { position: number; id: string }>(a: T, b: T) =>
   a.position - b.position || a.id.localeCompare(b.id);
 
-const buttonClass =
-  "rounded border border-gray-300 px-1.5 py-0.5 text-xs text-gray-700 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800";
 const inputClass =
-  "w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100";
-const dangerButtonClass = `${buttonClass} border-red-400 text-red-700 dark:border-red-500 dark:text-red-300`;
-const ghostAddClass =
-  "rounded border border-dashed border-gray-300 px-1.5 py-0.5 text-xs text-gray-600 hover:border-gray-400 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800";
+  "ui-field ui-focus ui-hit-target w-full rounded-md border border-gray-300 px-2 py-1 text-sm text-gray-900 dark:border-slate-600 dark:text-slate-100";
+const ghostAddClass = "border-dashed border-gray-300 dark:border-slate-600";
 /** Controls stay in the tab order but only show on hover/focus where a pointer exists. */
 const revealClass =
   "[@media(hover:hover)]:opacity-0 group-hover/header:opacity-100 group-focus-within/header:opacity-100 focus-within:opacity-100";
@@ -97,14 +94,16 @@ function InlineAdd({
   const { t } = useTranslation();
   if (!open) {
     return (
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="compact"
         className={ghostAddClass}
+        type="button"
         onClick={() => setOpen(true)}
       >
         <span aria-hidden="true">+ </span>
         {label}
-      </button>
+      </Button>
     );
   }
   const submit = (event: FormEvent) => {
@@ -127,9 +126,9 @@ function InlineAdd({
           if (event.key === "Escape") setOpen(false);
         }}
       />
-      <button type="submit" className={buttonClass}>
+      <Button variant="primary" size="compact" type="submit">
         {t("storyMapBoard.add")}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -177,9 +176,9 @@ function HeaderControls({
             if (event.key === "Escape") setMode("idle");
           }}
         />
-        <button type="submit" className={buttonClass}>
+        <Button variant="primary" size="compact" type="submit">
           {t("storyMapBoard.save")}
-        </button>
+        </Button>
       </form>
     );
   }
@@ -194,32 +193,35 @@ function HeaderControls({
           {deleteImpact ? ` ${deleteImpact}` : ""}
         </p>
         <div className="flex gap-1">
-          <button
+          <Button
+            variant="danger"
+            size="compact"
             type="button"
-            className={dangerButtonClass}
             onClick={() => {
               onDelete();
               setMode("idle");
             }}
           >
             {t("storyMapBoard.delete")}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="secondary"
+            size="compact"
             type="button"
-            className={buttonClass}
             onClick={() => setMode("idle")}
           >
             {t("storyMapBoard.cancel")}
-          </button>
+          </Button>
         </div>
       </div>
     );
   }
   return (
     <div className={`mt-1 flex flex-wrap gap-1 ${revealClass}`}>
-      <button
+      <Button
+        variant="secondary"
+        size="compact"
         type="button"
-        className={buttonClass}
         aria-label={`${t("storyMapBoard.rename")}: ${title}`}
         onClick={() => {
           setDraft(title);
@@ -227,33 +229,36 @@ function HeaderControls({
         }}
       >
         {t("storyMapBoard.rename")}
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="secondary"
+        size="compact"
         type="button"
-        className={buttonClass}
         disabled={!canMovePrev}
         aria-label={`${t("storyMapBoard.movePrev")}: ${title}`}
         onClick={() => onMove(-1)}
       >
         ←
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="secondary"
+        size="compact"
         type="button"
-        className={buttonClass}
         disabled={!canMoveNext}
         aria-label={`${t("storyMapBoard.moveNext")}: ${title}`}
         onClick={() => onMove(1)}
       >
         →
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="secondary"
+        size="compact"
         type="button"
-        className={buttonClass}
         aria-label={`${t("storyMapBoard.delete")}: ${title}`}
         onClick={() => setMode("delete")}
       >
         {t("storyMapBoard.delete")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -344,31 +349,33 @@ function CardMenu({
             onChange={(event) => setNote(event.target.value)}
           />
         </label>
-        <button type="submit" className={buttonClass}>
+        <Button variant="primary" size="compact" type="submit">
           {t("storyMapBoard.save")}
-        </button>
+        </Button>
       </form>
       <div className="space-y-1">
         <div className="flex flex-wrap gap-1">
-          <button
+          <Button
+            variant="secondary"
+            size="compact"
             type="button"
-            className={buttonClass}
             aria-expanded={panel === "link"}
             onClick={() => setPanel(panel === "link" ? null : "link")}
           >
             {card.storyId === null
               ? t("storyMapBoard.linkStory")
               : t("storyMapBoard.relinkStory")}
-          </button>
+          </Button>
           {card.storyId === null ? (
-            <button
+            <Button
+              variant="secondary"
+              size="compact"
               type="button"
-              className={buttonClass}
               aria-expanded={panel === "create"}
               onClick={() => setPanel(panel === "create" ? null : "create")}
             >
               {t("storyMapBoard.createStory")}
-            </button>
+            </Button>
           ) : null}
         </div>
         {panel === "link" ? (
@@ -449,14 +456,15 @@ function CardMenu({
             ))}
           </select>
         </label>
-        <button type="submit" className={buttonClass}>
+        <Button variant="secondary" size="compact" type="submit">
           {t("storyMapBoard.move")}
-        </button>
+        </Button>
       </form>
       <div className="flex gap-1">
-        <button
+        <Button
+          variant="danger"
+          size="compact"
           type="button"
-          className={dangerButtonClass}
           onClick={() => {
             if (!confirmDelete) return setConfirmDelete(true);
             send({ type: "deleteCard", cardId: card.id });
@@ -466,10 +474,10 @@ function CardMenu({
           {confirmDelete
             ? t("storyMapBoard.deleteCardConfirm")
             : t("storyMapBoard.delete")}
-        </button>
-        <button type="button" className={buttonClass} onClick={onClose}>
+        </Button>
+        <Button variant="ghost" size="compact" type="button" onClick={onClose}>
           {t("storyMapBoard.cancel")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -775,7 +783,7 @@ export function StoryMapBoard({
                     key={activity.id}
                     scope="colgroup"
                     colSpan={Math.max(tasks.length, 1)}
-                    className={`group/header min-w-48 border-b border-r border-t-4 border-gray-300 border-t-blue-500 bg-gray-100 p-2 text-left align-top dark:border-slate-700 dark:border-t-blue-400 ${indicatorClass(indicator, dropKey("activity", activity.id), "x")}`}
+                    className={`group/header min-w-52 any-pointer-coarse:min-w-64 border-b border-r border-t-4 border-gray-300 border-t-blue-500 bg-gray-100 p-2 text-left align-top dark:border-slate-700 dark:border-t-blue-400 ${indicatorClass(indicator, dropKey("activity", activity.id), "x")}`}
                     {...dropOnActivity(activity)}
                   >
                     <div
@@ -823,7 +831,7 @@ export function StoryMapBoard({
                 );
               })}
               {editable ? (
-                <th className="min-w-48 border-b border-gray-300 bg-gray-100 p-2 text-left align-top dark:border-slate-700">
+                <th className="min-w-52 any-pointer-coarse:min-w-64 border-b border-gray-300 bg-gray-100 p-2 text-left align-top dark:border-slate-700">
                   <InlineAdd
                     label={t("storyMapBoard.addActivity")}
                     onAdd={(title) =>
@@ -875,7 +883,7 @@ export function StoryMapBoard({
                   <th
                     key={task.id}
                     scope="col"
-                    className={`group/header min-w-48 border-b border-r border-t-2 border-gray-300 border-t-indigo-400 bg-gray-50 p-2 text-left align-top dark:border-slate-700 dark:border-t-indigo-300 ${indicatorClass(indicator, dropKey("task", task.id), "x")}`}
+                    className={`group/header min-w-52 any-pointer-coarse:min-w-64 border-b border-r border-t-2 border-gray-300 border-t-indigo-400 bg-gray-50 p-2 text-left align-top dark:border-slate-700 dark:border-t-indigo-300 ${indicatorClass(indicator, dropKey("task", task.id), "x")}`}
                     {...dropOnTask(task)}
                   >
                     <div
@@ -1038,7 +1046,7 @@ export function StoryMapBoard({
                                     : undefined
                                 }
                                 onKeyDown={(event) => onCardKey(event, card)}
-                                className="break-words rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                                className="ui-focus break-words rounded"
                               >
                                 {card.storyState === "missing" ? (
                                   <>
@@ -1052,7 +1060,7 @@ export function StoryMapBoard({
                                 ) : card.story ? (
                                   <>
                                     <Link
-                                      className="font-medium text-blue-700 underline dark:text-blue-300"
+                                      className="ui-link ui-focus ui-hit-target block font-medium"
                                       aria-label={t("storyMapBoard.openStory", {
                                         number: card.story.number,
                                       })}
@@ -1103,14 +1111,16 @@ export function StoryMapBoard({
                                     onClose={() => setMenuCardId(null)}
                                   />
                                 ) : (
-                                  <button
+                                  <Button
+                                    variant="secondary"
+                                    size="compact"
                                     type="button"
-                                    className={`mt-1 ${buttonClass} ${cardRevealClass}`}
+                                    className={`mt-1 ${cardRevealClass}`}
                                     aria-label={`${t("storyMapBoard.cardMenu")}: ${card.story ? `#${card.story.number}` : (card.ideaTitle ?? t("storyMapBoard.storyCard"))}`}
                                     onClick={() => setMenuCardId(card.id)}
                                   >
                                     {t("storyMapBoard.cardMenu")}
-                                  </button>
+                                  </Button>
                                 )
                               ) : null}
                             </li>

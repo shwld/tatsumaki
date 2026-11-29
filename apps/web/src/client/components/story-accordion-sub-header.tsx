@@ -10,6 +10,7 @@ import type { Story } from "../types/story";
 import { useMemberDisplayName } from "../hooks/use-member-display-name";
 import { canArchiveStory } from "../../domain/entities/story";
 import { Avatar } from "./avatar";
+import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 type StoryAccordionSubHeaderProps = {
@@ -72,7 +73,7 @@ function StoryAccordionSubHeaderComponent({
           <button
             type="button"
             title={t("storyAccordion.subHeader.changeOwners")}
-            className="flex items-center gap-1 rounded px-1 py-0.5 hover:bg-gray-100"
+            className="ui-focus ui-hit-target flex items-center justify-center gap-1 rounded px-1 py-0.5 hover:bg-gray-100"
           >
             {owners.length > 0 ? (
               <span className="flex -space-x-1">
@@ -86,13 +87,13 @@ function StoryAccordionSubHeaderComponent({
                   />
                 ))}
                 {owners.length > 3 && (
-                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-[10px] font-medium text-gray-600">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-xs font-medium text-gray-600">
                     +{owners.length - 3}
                   </span>
                 )}
               </span>
             ) : (
-              <Users className="h-4 w-4 text-gray-400" />
+              <Users className="h-4 w-4 text-gray-500" />
             )}
           </button>
         </PopoverTrigger>
@@ -111,7 +112,7 @@ function StoryAccordionSubHeaderComponent({
                 return (
                   <label
                     key={member.id}
-                    className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-gray-700 hover:bg-gray-100"
+                    className="ui-hit-target flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-gray-700 hover:bg-gray-100"
                   >
                     <input
                       type="checkbox"
@@ -120,7 +121,7 @@ function StoryAccordionSubHeaderComponent({
                       onChange={(e) =>
                         void handleOwnerToggle(member.id, e.target.checked)
                       }
-                      className="h-3.5 w-3.5"
+                      className="ui-field ui-focus h-3.5 w-3.5"
                     />
                     <Avatar
                       displayName={memberName(member)}
@@ -143,7 +144,7 @@ function StoryAccordionSubHeaderComponent({
           <button
             type="button"
             title={t("storyAccordion.subHeader.changeRequester")}
-            className="flex items-center gap-1 rounded px-1 py-0.5 hover:bg-gray-100"
+            className="ui-focus ui-hit-target flex items-center justify-center gap-1 rounded px-1 py-0.5 hover:bg-gray-100"
           >
             {requester ? (
               <Avatar
@@ -153,7 +154,7 @@ function StoryAccordionSubHeaderComponent({
                 size="sm"
               />
             ) : (
-              <UserCircle className="h-4 w-4 text-gray-400" />
+              <UserCircle className="h-4 w-4 text-gray-500" />
             )}
           </button>
         </PopoverTrigger>
@@ -162,14 +163,14 @@ function StoryAccordionSubHeaderComponent({
             {t("storyAccordion.subHeader.requester")}
           </p>
           <div className="space-y-1">
-            <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-gray-700 hover:bg-gray-100">
+            <label className="ui-hit-target flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-gray-700 hover:bg-gray-100">
               <input
                 type="radio"
                 name={`requester-${story.id}`}
                 checked={story.requesterId === null}
                 disabled={isSaving || readOnly}
                 onChange={() => void handleRequesterChange(null)}
-                className="h-3.5 w-3.5"
+                className="ui-field ui-focus h-3.5 w-3.5"
               />
               <span className="text-gray-500">
                 {t("storyAccordion.subHeader.unset")}
@@ -178,7 +179,7 @@ function StoryAccordionSubHeaderComponent({
             {memberOptions.map((member) => (
               <label
                 key={member.id}
-                className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-gray-700 hover:bg-gray-100"
+                className="ui-hit-target flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs text-gray-700 hover:bg-gray-100"
               >
                 <input
                   type="radio"
@@ -186,7 +187,7 @@ function StoryAccordionSubHeaderComponent({
                   checked={story.requesterId === member.id}
                   disabled={isSaving || readOnly}
                   onChange={() => void handleRequesterChange(member.id)}
-                  className="h-3.5 w-3.5"
+                  className="ui-field ui-focus h-3.5 w-3.5"
                 />
                 <Avatar
                   displayName={memberName(member)}
@@ -201,16 +202,20 @@ function StoryAccordionSubHeaderComponent({
         </PopoverContent>
       </Popover>
 
-      <button
+      <Button
+        variant="ghost"
+        size="compact"
         type="button"
         title={t("storyAccordion.subHeader.openPlanningPoker")}
-        className="rounded p-1 text-gray-400 hover:bg-blue-50 hover:text-blue-600"
         onClick={() => onOpenPoker?.(story.id)}
       >
         <Dice5 className="h-3.5 w-3.5" />
-      </button>
+      </Button>
 
-      <button
+      <Button
+        variant="ghost"
+        size="compact"
+        className="ml-auto"
         type="button"
         title={
           canArchiveStory(story.status)
@@ -218,7 +223,6 @@ function StoryAccordionSubHeaderComponent({
             : t("storyAccordion.subHeader.archiveUnavailable")
         }
         disabled={!canArchiveStory(story.status) || readOnly}
-        className="ml-auto rounded p-1 text-gray-400 hover:text-gray-700 disabled:opacity-40"
         onClick={() => {
           void changeArchive(true)
             .then(() =>
@@ -240,19 +244,20 @@ function StoryAccordionSubHeaderComponent({
         }}
       >
         <Archive className="h-3.5 w-3.5" />
-      </button>
+      </Button>
 
       {/* Delete button */}
       {onDelete ? (
-        <button
+        <Button
+          variant="ghost"
+          size="compact"
           type="button"
           title={t("storyAccordion.subHeader.deleteStory")}
-          className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:text-gray-300"
           disabled={isDeleting || readOnly}
           onClick={() => onDelete(story)}
         >
           <Trash2 className="h-3.5 w-3.5" />
-        </button>
+        </Button>
       ) : null}
     </div>
   );

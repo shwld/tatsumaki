@@ -6,6 +6,7 @@ import {
 } from "../lib/story-timeline-ui";
 import { projectStoryAttachmentContentApiPath } from "../lib/story-routes";
 import type { StoryAttachment } from "../types/story";
+import { Button } from "./ui/button";
 
 export type StoryAccordionAttachmentsSectionProps = {
   storyId: string;
@@ -38,10 +39,10 @@ export function StoryAccordionAttachmentsSection({
 }: StoryAccordionAttachmentsSectionProps) {
   const { t } = useTranslation();
   return (
-    <section aria-labelledby={`story-attachments-${storyId}`}>
+    <section className="mt-6" aria-labelledby={`story-attachments-${storyId}`}>
       <h4
         id={`story-attachments-${storyId}`}
-        className="text-xs font-semibold text-gray-700 dark:text-slate-200"
+        className="text-base font-semibold text-gray-700 dark:text-slate-200"
       >
         {t("storyAccordion.attachments.title")}
       </h4>
@@ -53,16 +54,17 @@ export function StoryAccordionAttachmentsSection({
       >
         <input
           id={`story-attachment-${storyId}`}
-          className="mt-1 block w-full text-xs"
+          className="ui-focus ui-hit-target mt-1 block w-full text-xs"
           type="file"
           disabled={readOnly}
           onChange={(event) => {
             onAttachmentFileChange(event.target.files?.[0] ?? null);
           }}
         />
-        <button
+        <Button
+          size="compact"
+          className="mt-2"
           type="submit"
-          className="mt-2 rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white disabled:bg-gray-300 dark:bg-blue-500 dark:hover:bg-blue-400 dark:disabled:bg-slate-600"
           disabled={
             !selectedAttachmentFile || isUploadingAttachment || readOnly
           }
@@ -70,10 +72,10 @@ export function StoryAccordionAttachmentsSection({
           {isUploadingAttachment
             ? t("storyAccordion.attachments.uploading")
             : t("storyAccordion.attachments.upload")}
-        </button>
+        </Button>
       </form>
       {attachmentsError ? (
-        <p className="mt-2 text-xs text-red-600" role="alert">
+        <p className="mt-2 text-xs text-red-700 dark:text-red-300" role="alert">
           {attachmentsError}
         </p>
       ) : null}
@@ -104,7 +106,7 @@ export function StoryAccordionAttachmentsSection({
                   <span className="text-xs font-medium text-gray-900 dark:text-slate-100">
                     {attachment.fileName}
                   </span>
-                  <span className="text-[10px] text-gray-500 dark:text-slate-400">
+                  <span className="text-xs text-gray-500 dark:text-slate-400">
                     {formatAttachmentFileSize(attachment.fileSize)}
                   </span>
                 </div>
@@ -119,13 +121,14 @@ export function StoryAccordionAttachmentsSection({
                 <div className="mt-2 flex gap-2">
                   <a
                     href={`${contentPath}?download=1`}
-                    className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
+                    className="ui-link ui-focus ui-hit-target inline-flex items-center text-xs font-medium"
                   >
                     {t("storyAccordion.attachments.download")}
                   </a>
-                  <button
+                  <Button
+                    variant="danger"
+                    size="compact"
                     type="button"
-                    className="text-xs font-medium text-red-700 disabled:opacity-50"
                     disabled={
                       deletingAttachmentId === attachment.id || readOnly
                     }
@@ -136,7 +139,7 @@ export function StoryAccordionAttachmentsSection({
                     {deletingAttachmentId === attachment.id
                       ? t("storyAccordion.attachments.deleting")
                       : t("storyAccordion.attachments.delete")}
-                  </button>
+                  </Button>
                 </div>
               </li>
             );

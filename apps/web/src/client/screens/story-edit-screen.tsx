@@ -268,11 +268,11 @@ export function StoryEditScreen() {
       </p>
 
       {isLoading ? (
-        <p className="text-gray-600">{t("storyEditScreen.loading")}</p>
+        <p className="text-sm text-gray-600">{t("storyEditScreen.loading")}</p>
       ) : null}
 
       {!isLoading && displayLoadError && !loadedStory ? (
-        <p className="text-sm text-red-600" role="alert">
+        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
           {displayLoadError}
         </p>
       ) : null}

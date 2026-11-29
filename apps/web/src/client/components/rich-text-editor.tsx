@@ -196,7 +196,7 @@ export function RichTextEditor({
   uploadPastedImage,
 }: RichTextEditorProps) {
   const typographyClassName =
-    "prose prose-sm max-w-none prose-headings:text-[var(--color-text)] prose-p:text-[var(--color-text)] prose-strong:text-[var(--color-text)] prose-li:text-[var(--color-text)] prose-code:text-[var(--color-text)] [&_pre_code]:text-slate-100 prose-blockquote:text-[var(--color-text)] prose-a:text-blue-600 dark:prose-invert [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_img]:inline [&_img]:max-h-56 [&_img]:w-auto [&_img]:rounded-md [&_img]:border [&_img]:border-gray-200 [&_img]:object-contain [&_img]:align-text-bottom";
+    "prose prose-sm max-w-none prose-headings:text-[var(--color-text)] prose-p:text-[var(--color-text)] prose-strong:text-[var(--color-text)] prose-li:text-[var(--color-text)] prose-code:text-[var(--color-text)] [&_pre_code]:text-slate-100 prose-blockquote:text-[var(--color-text)] prose-a:text-[var(--color-link)] dark:prose-invert [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_img]:inline [&_img]:max-h-56 [&_img]:w-auto [&_img]:rounded-md [&_img]:border [&_img]:border-gray-200 [&_img]:object-contain [&_img]:align-text-bottom";
 
   const editorRef = useRef<TiptapEditor | null>(null);
   const mentionCandidatesRef = useRef(mentionCandidates);
@@ -280,7 +280,7 @@ export function RichTextEditor({
     contentType: "markdown",
     editorProps: {
       attributes: {
-        class: `${minHeightClassName} ${typographyClassName} rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 outline-none ring-blue-500 focus:ring-2`,
+        class: `${minHeightClassName} ${typographyClassName} ui-field ui-focus rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900`,
         id: id ?? "",
         role: "textbox",
         "aria-multiline": "true",
@@ -319,7 +319,7 @@ export function RichTextEditor({
       >
         <EditorContent editor={editor} />
         {!value.trim() ? (
-          <p className="pointer-events-none absolute left-3 top-2 text-sm text-gray-400">
+          <p className="pointer-events-none absolute left-3 top-2 text-sm text-gray-500">
             {placeholder}
           </p>
         ) : null}

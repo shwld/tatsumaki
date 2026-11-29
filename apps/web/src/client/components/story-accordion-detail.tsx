@@ -51,6 +51,7 @@ import type {
 import { DEFAULT_STORY_POINTS as FALLBACK_STORY_POINTS } from "../types/story";
 import { EditableMarkdown } from "./editable-markdown";
 import { LabelMultiSelect } from "./label-multi-select";
+import { Button } from "./ui/button";
 import { MarkdownPreview } from "./markdown-preview";
 import { RichTextEditor } from "./rich-text-editor";
 import { StoryAccordionAttachmentsSection } from "./story-accordion-attachments-section";
@@ -58,6 +59,9 @@ import { StoryAccordionBlockersSection } from "./story-accordion-blockers-sectio
 import type { ProjectMemberProfile } from "../types/project";
 import { useProjectReadOnly } from "../contexts/project-usage-context";
 import { ActorLabel } from "./actor-label";
+
+const fieldClass =
+  "ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-2 py-1 text-sm text-gray-900 dark:border-slate-600 dark:text-slate-100";
 
 function sameStringArray(a: string[], b: string[]) {
   if (a.length !== b.length) return false;
@@ -735,7 +739,7 @@ function StoryAccordionDetailComponent({
 
   if (timelineError) {
     return (
-      <div className="px-3 py-4 text-center text-xs text-red-500">
+      <div className="px-3 py-4 text-center text-xs text-red-700 dark:text-red-300">
         {timelineError}
       </div>
     );
@@ -750,9 +754,10 @@ function StoryAccordionDetailComponent({
       <div className="space-y-3 px-3 pb-3 pt-2">
         <div className="flex items-center justify-between rounded border bg-gray-50 p-2 text-sm">
           <span>{t("storyAccordion.detail.archived")}</span>
-          <button
+          <Button
+            variant="secondary"
+            size="compact"
             type="button"
-            className="underline disabled:opacity-50"
             disabled={readOnly}
             onClick={() => {
               void restoreStory(false).catch(() =>
@@ -761,7 +766,7 @@ function StoryAccordionDetailComponent({
             }}
           >
             {t("storyAccordion.detail.restore")}
-          </button>
+          </Button>
         </div>
         <p className="font-medium">{resolvedStory.title}</p>
         <p className="text-sm">
@@ -804,12 +809,14 @@ function StoryAccordionDetailComponent({
           )}
         </p>
         <MarkdownPreview content={resolvedStory.description} />
-        <h4>{t("storyAccordion.attachments.title")}</h4>
+        <h4 className="text-base font-semibold">
+          {t("storyAccordion.attachments.title")}
+        </h4>
         <ul>
           {attachments.map((attachment) => (
             <li key={attachment.id}>
               <a
-                className="underline"
+                className="ui-link ui-focus ui-hit-target inline-flex items-center"
                 href={projectStoryAttachmentContentApiPath(
                   story.projectId,
                   String(story.storyNumber),
@@ -821,7 +828,9 @@ function StoryAccordionDetailComponent({
             </li>
           ))}
         </ul>
-        <h4>{t("storyAccordion.blockers.title")}</h4>
+        <h4 className="text-base font-semibold">
+          {t("storyAccordion.blockers.title")}
+        </h4>
         <p className="text-sm">
           {t("storyAccordion.blockers.blockingThisStory")}:{" "}
           {(resolvedStory.blockingStories ?? [])
@@ -834,7 +843,9 @@ function StoryAccordionDetailComponent({
             .map((item) => `#${item.storyNumber} ${item.title}`)
             .join(", ") || "—"}
         </p>
-        <h4>{t("storyAccordion.timeline.title")}</h4>
+        <h4 className="text-base font-semibold">
+          {t("storyAccordion.timeline.title")}
+        </h4>
         <ul>
           {timeline.map((entry) => (
             <li key={entry.id}>
@@ -884,22 +895,22 @@ function StoryAccordionDetailComponent({
             value={titleDraft}
             disabled={locked}
             onChange={(event) => setTitleDraft(event.target.value)}
-            className="min-w-0 flex-1 rounded border border-gray-200 bg-white px-2 py-1 text-sm text-gray-800 focus:border-blue-300 focus:outline-none focus:ring-1 focus:ring-blue-400 disabled:opacity-70 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-400"
+            className={`min-w-0 flex-1 ${fieldClass}`}
           />
-          <button
+          <Button
+            size="compact"
             type="submit"
             disabled={
               locked ||
               titleDraft.trim().length === 0 ||
               titleDraft.trim() === resolvedStory.title
             }
-            className="rounded bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {t("storyAccordion.detail.save")}
-          </button>
+          </Button>
         </div>
         {titleError ? (
-          <p className="text-xs text-red-600" role="alert">
+          <p className="text-xs text-red-700 dark:text-red-300" role="alert">
             {titleError}
           </p>
         ) : null}
@@ -914,7 +925,7 @@ function StoryAccordionDetailComponent({
         </label>
         <select
           id={`story-status-${story.id}`}
-          className="min-w-0 flex-1 rounded border border-gray-200 bg-white px-2 py-0.5 text-xs text-gray-700 focus:border-blue-300 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-400"
+          className={`min-w-0 flex-1 ${fieldClass}`}
           value={resolvedStory.status}
           disabled={locked}
           onChange={(event) => {
@@ -951,7 +962,7 @@ function StoryAccordionDetailComponent({
           <input
             id={`story-release-date-${story.id}`}
             type="date"
-            className="min-w-0 rounded border border-gray-200 bg-white px-2 py-0.5 text-xs text-gray-700 focus:border-blue-300 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+            className={`min-w-0 ${fieldClass}`}
             value={releaseDateDraft}
             disabled={locked}
             onChange={(event) => setReleaseDateDraft(event.target.value)}
@@ -959,9 +970,10 @@ function StoryAccordionDetailComponent({
               if (event.key === "Enter") commitReleaseDate();
             }}
           />
-          <button
+          <Button
+            variant="secondary"
+            size="compact"
             type="button"
-            className="rounded border border-gray-200 px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"
             disabled={locked || !resolvedStory.releaseDate}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
@@ -970,7 +982,7 @@ function StoryAccordionDetailComponent({
             }}
           >
             {t("storyAccordion.detail.clearReleaseDate")}
-          </button>
+          </Button>
         </div>
       ) : null}
 
@@ -988,7 +1000,7 @@ function StoryAccordionDetailComponent({
       </div>
 
       {labelsError ? (
-        <p className="text-xs text-red-600" role="alert">
+        <p className="text-xs text-red-700 dark:text-red-300" role="alert">
           {labelsError}
         </p>
       ) : null}
@@ -1003,7 +1015,7 @@ function StoryAccordionDetailComponent({
           </label>
           <select
             id={`story-point-${story.id}`}
-            className="min-w-0 flex-1 rounded border border-gray-200 bg-white px-2 py-0.5 text-xs text-gray-700 focus:border-blue-300 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-400"
+            className={`min-w-0 flex-1 ${fieldClass}`}
             value={
               resolvedStory.storyPoint == null ? "" : resolvedStory.storyPoint
             }
@@ -1026,7 +1038,7 @@ function StoryAccordionDetailComponent({
       ) : null}
 
       {storyPointError ? (
-        <p className="text-xs text-red-600" role="alert">
+        <p className="text-xs text-red-700 dark:text-red-300" role="alert">
           {storyPointError}
         </p>
       ) : null}
@@ -1044,7 +1056,7 @@ function StoryAccordionDetailComponent({
           disabled={readOnly}
         />
         {isStoryDetailLoading ? (
-          <p className="mt-1 text-xs text-gray-400 dark:text-slate-400">
+          <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
             {t("storyAccordion.detail.detailLoading")}
           </p>
         ) : null}
@@ -1080,25 +1092,26 @@ function StoryAccordionDetailComponent({
         onUpdateBlocker={updateBlocker}
       />
 
-      <section aria-labelledby={`story-timeline-${story.id}`}>
+      <section className="mt-6" aria-labelledby={`story-timeline-${story.id}`}>
         <div className="flex items-center justify-between gap-2">
           <h4
             id={`story-timeline-${story.id}`}
-            className="text-xs font-semibold text-gray-700 dark:text-slate-200"
+            className="text-base font-semibold text-gray-700 dark:text-slate-200"
           >
             {t("storyAccordion.timeline.title")}
           </h4>
           {isTimelineLoading && !isTimelineLoadingMore ? (
-            <span className="text-[10px] text-gray-500">
+            <span className="text-xs text-gray-500">
               {t("storyAccordion.timeline.updating")}
             </span>
           ) : null}
         </div>
         {hasMoreTimeline ? (
           <div className="mt-1">
-            <button
+            <Button
+              variant="secondary"
+              size="compact"
               type="button"
-              className="text-[11px] font-medium text-blue-700 hover:text-blue-900 disabled:text-gray-400"
               disabled={isTimelineLoadingMore}
               onClick={() => {
                 loadMoreTimeline();
@@ -1107,7 +1120,7 @@ function StoryAccordionDetailComponent({
               {isTimelineLoadingMore
                 ? t("storyAccordion.timeline.loading")
                 : t("storyAccordion.timeline.loadMore")}
-            </button>
+            </Button>
           </div>
         ) : null}
         {timeline.length === 0 && !isTimelineLoading ? (
@@ -1138,7 +1151,7 @@ function StoryAccordionDetailComponent({
                               actorName={entry.actorName}
                             />
                           </span>
-                          <span className="shrink-0 text-[10px] text-gray-400 dark:text-slate-500">
+                          <span className="shrink-0 text-xs text-gray-500 dark:text-slate-400">
                             {new Date(entry.createdAt).toLocaleTimeString(
                               locale,
                               { hour: "2-digit", minute: "2-digit" },
@@ -1201,15 +1214,15 @@ function StoryAccordionDetailComponent({
             uploadPastedImage={uploadPastedImageToStory}
           />
           <div className="mt-1 flex justify-end">
-            <button
+            <Button
+              size="compact"
               type="submit"
-              className="rounded bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-700 dark:bg-blue-500 dark:hover:bg-blue-400 dark:disabled:bg-slate-600 dark:disabled:text-slate-200"
               disabled={!commentBody.trim() || isSubmittingComment || readOnly}
             >
               {isSubmittingComment
                 ? t("storyAccordion.timeline.posting")
                 : t("storyAccordion.timeline.post")}
-            </button>
+            </Button>
           </div>
         </form>
       </section>
@@ -1228,15 +1241,17 @@ function CollapsibleTimelineContent({ children }: { children: ReactNode }) {
           <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-[var(--color-surface)] to-transparent" />
         )}
       </div>
-      <button
+      <Button
+        variant="ghost"
+        size="compact"
+        className="mt-1"
         type="button"
-        className="mt-1 text-[10px] font-medium text-blue-700 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
         onClick={() => setExpanded((v) => !v)}
       >
         {expanded
           ? t("storyAccordion.timeline.collapse")
           : t("storyAccordion.timeline.expand")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -1290,7 +1305,7 @@ const CommentItem = memo(function CommentItem({
             actorName={comment.actorName}
           />
         </span>
-        <span className="shrink-0 text-[10px] text-gray-400 dark:text-slate-500">
+        <span className="shrink-0 text-xs text-gray-500 dark:text-slate-400">
           {new Date(comment.createdAt).toLocaleTimeString(locale, {
             hour: "2-digit",
             minute: "2-digit",
@@ -1321,32 +1336,35 @@ const CommentItem = memo(function CommentItem({
       {canMutateComment ? (
         <div className="mt-2 flex justify-end gap-2">
           {editing ? (
-            <button
+            <Button
+              variant="ghost"
+              size="compact"
               type="button"
-              className="text-xs text-gray-600 hover:text-gray-800 dark:text-slate-300 dark:hover:text-slate-100"
               onClick={() => setEditing(false)}
             >
               {t("storyAccordion.timeline.close")}
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
+              variant="secondary"
+              size="compact"
               type="button"
-              className="text-xs text-blue-700 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
               onClick={() => setEditing(true)}
             >
               {t("storyAccordion.timeline.edit")}
-            </button>
+            </Button>
           )}
-          <button
+          <Button
+            variant="danger"
+            size="compact"
             type="button"
-            className="text-xs text-red-600 hover:text-red-800 disabled:cursor-not-allowed disabled:text-red-300"
             onClick={onDelete}
             disabled={isDeleting}
           >
             {isDeleting
               ? t("storyAccordion.timeline.deleting")
               : t("storyAccordion.timeline.delete")}
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>

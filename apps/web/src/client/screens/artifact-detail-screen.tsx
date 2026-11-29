@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ActorLabel } from "../components/actor-label";
 import { ArtifactPreview } from "../components/artifact-preview";
 import { ProjectPage } from "../components/project-page";
+import { Button } from "../components/ui/button";
 import { useAuthError } from "../contexts/auth-error-context";
 import {
   useArtifactDetail,
@@ -69,7 +70,7 @@ export function ArtifactDetailScreen() {
         <p role="alert" className="text-sm text-gray-700">
           {t("artifactScreens.detail.notFound")}{" "}
           <Link
-            className="font-medium text-blue-700"
+            className="ui-link ui-focus ui-hit-target inline-block font-medium"
             to={projectArtifactsPath(projectId)}
           >
             {t("artifactScreens.breadcrumb")}
@@ -82,18 +83,19 @@ export function ArtifactDetailScreen() {
   if (detail.isError || versions.isError || !detail.data || !versions.data) {
     return (
       <ProjectPage title={t("artifactScreens.list.title")}>
-        <div role="alert" className="text-sm text-red-700">
+        <div role="alert" className="text-sm text-red-700 dark:text-red-300">
           <p>{t("artifactScreens.detail.loadError")}</p>
-          <button
+          <Button
+            variant="secondary"
+            className="mt-2"
             type="button"
-            className="mt-2 rounded border border-gray-300 px-3 py-1 text-gray-900"
             onClick={() => {
               void detail.refetch();
               void versions.refetch();
             }}
           >
             {t("artifactScreens.detail.retry")}
-          </button>
+          </Button>
         </div>
       </ProjectPage>
     );
@@ -132,7 +134,7 @@ export function ArtifactDetailScreen() {
   return (
     <main className="flex min-h-0 flex-1 flex-col px-4 py-2">
       <div className="flex items-center gap-2">
-        <h1 className="min-w-0 truncate text-base font-semibold text-gray-900">
+        <h1 className="min-w-0 truncate text-xl font-semibold text-gray-900">
           {artifact.title}
         </h1>
         {artifact.archivedAt ? (
@@ -143,9 +145,11 @@ export function ArtifactDetailScreen() {
             {t("artifactScreens.detail.archived")}
           </p>
         ) : null}
-        <button
+        <Button
+          variant="secondary"
+          size="compact"
+          className="shrink-0"
           type="button"
-          className="shrink-0 rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-900"
           disabled={setArchived.isPending}
           onClick={() =>
             setArchived.mutate(
@@ -163,10 +167,12 @@ export function ArtifactDetailScreen() {
               ? "artifactScreens.detail.restoreAction"
               : "artifactScreens.detail.archiveAction",
           )}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
           type="button"
-          className="inline-flex size-7 shrink-0 items-center justify-center rounded text-gray-600 hover:bg-gray-100"
           aria-expanded={expanded}
           aria-controls="artifact-details"
           aria-label={
@@ -177,11 +183,11 @@ export function ArtifactDetailScreen() {
           onClick={() => setExpanded((value) => !value)}
         >
           <Info className="size-4" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
 
       {setArchived.isError ? (
-        <p role="alert" className="mt-1 text-sm text-red-700">
+        <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-300">
           {t(
             isHttpStatusError(setArchived.error) &&
               setArchived.error.status === 403
@@ -197,7 +203,7 @@ export function ArtifactDetailScreen() {
             <span>{t("artifactScreens.detail.versionLabel")}</span>
             <select
               id="artifact-version"
-              className="rounded border border-gray-300 px-2 py-1 text-gray-900"
+              className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-gray-900"
               value={shown?.version ?? ""}
               disabled={selectable.length === 0}
               onChange={(event) =>
@@ -257,7 +263,7 @@ export function ArtifactDetailScreen() {
         <p role="status" className="mt-3 text-sm text-gray-700">
           {t("artifactScreens.detail.notLatest")}{" "}
           <Link
-            className="font-medium text-blue-700"
+            className="ui-link ui-focus ui-hit-target inline-block font-medium"
             to={artifactPath(projectId, artifactId)}
           >
             {t("artifactScreens.detail.openLatest", { version: latest })}

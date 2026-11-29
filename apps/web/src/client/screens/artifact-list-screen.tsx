@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ProjectPage } from "../components/project-page";
+import { Button, buttonClassName } from "../components/ui/button";
 import { useAuthError } from "../contexts/auth-error-context";
 import {
   useArtifactList,
@@ -38,11 +39,10 @@ export function ArtifactListScreen() {
             type="button"
             role="tab"
             aria-selected={showArchived === archived}
-            className={`rounded border px-3 py-1 text-sm ${
-              showArchived === archived
-                ? "border-blue-700 text-blue-700"
-                : "border-gray-300 text-gray-700"
-            }`}
+            className={buttonClassName(
+              { variant: "ghost" },
+              "aria-selected:font-semibold aria-selected:underline aria-selected:underline-offset-4",
+            )}
             onClick={() => {
               setArchived.reset();
               setSearchParams(archived ? { archived: "true" } : {});
@@ -61,7 +61,7 @@ export function ArtifactListScreen() {
           {t("artifactScreens.list.loading")}
         </p>
       ) : query.isError ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {t("artifactScreens.list.loadError")}
         </p>
       ) : query.data.artifacts.length === 0 ? (
@@ -75,12 +75,18 @@ export function ArtifactListScreen() {
       ) : (
         <>
           {setPinned.isError ? (
-            <p role="alert" className="mb-2 text-sm text-red-700">
+            <p
+              role="alert"
+              className="mb-2 text-sm text-red-700 dark:text-red-300"
+            >
               {t("artifactScreens.list.pinError")}
             </p>
           ) : null}
           {setArchived.isError ? (
-            <p role="alert" className="mb-2 text-sm text-red-700">
+            <p
+              role="alert"
+              className="mb-2 text-sm text-red-700 dark:text-red-300"
+            >
               {t(
                 archiveForbidden
                   ? "artifactScreens.list.archiveForbidden"
@@ -105,9 +111,14 @@ export function ArtifactListScreen() {
                       { title: artifact.title },
                     )}
                     disabled={setPinned.isPending}
-                    className={`mt-0.5 text-lg leading-none ${
-                      artifact.pinned ? "text-amber-600" : "text-gray-400"
-                    }`}
+                    className={buttonClassName(
+                      { variant: "ghost", size: "icon" },
+                      `shrink-0 text-lg ${
+                        artifact.pinned
+                          ? "enabled:text-amber-700 dark:enabled:text-amber-300"
+                          : "enabled:text-[var(--color-muted)]"
+                      }`,
+                    )}
                     onClick={() =>
                       setPinned.mutate({
                         artifactId: artifact.id,
@@ -120,7 +131,7 @@ export function ArtifactListScreen() {
                 )}
                 <div className="min-w-0">
                   <Link
-                    className="font-medium text-blue-700"
+                    className="ui-link ui-focus ui-hit-target inline-block break-words font-medium"
                     to={artifactPath(projectId, artifact.id)}
                   >
                     {artifact.title}
@@ -139,9 +150,10 @@ export function ArtifactListScreen() {
                     })}
                   </p>
                 </div>
-                <button
+                <Button
+                  variant="secondary"
+                  className="ml-auto shrink-0"
                   type="button"
-                  className="ml-auto shrink-0 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
                   aria-label={t(
                     showArchived
                       ? "artifactScreens.list.restore"
@@ -161,7 +173,7 @@ export function ArtifactListScreen() {
                       ? "artifactScreens.detail.restoreAction"
                       : "artifactScreens.detail.archiveAction",
                   )}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
