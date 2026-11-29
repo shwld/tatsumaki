@@ -16,6 +16,7 @@ describe("ProjectSection", () => {
       "font-semibold",
     );
     expect(screen.getByRole("region", { name: "Keys" })).toHaveClass(
+      "mx-auto",
       "max-w-3xl",
       "rounded-md",
       "border",

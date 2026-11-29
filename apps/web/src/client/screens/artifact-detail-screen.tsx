@@ -52,7 +52,7 @@ export function ArtifactDetailScreen() {
   if (detail.isPending || versions.isPending) {
     if (!detail.isError && !versions.isError) {
       return (
-        <ProjectPage title={t("artifactScreens.list.title")}>
+        <ProjectPage title={t("artifactScreens.list.title")} width="full">
           <p role="status" className="text-sm text-gray-600">
             {t("artifactScreens.detail.loading")}
           </p>
@@ -66,7 +66,7 @@ export function ArtifactDetailScreen() {
   );
   if (notFound || (versionParam && !VERSION_PATTERN.test(versionParam))) {
     return (
-      <ProjectPage title={t("artifactScreens.list.title")}>
+      <ProjectPage title={t("artifactScreens.list.title")} width="full">
         <p role="alert" className="text-sm text-gray-700">
           {t("artifactScreens.detail.notFound")}{" "}
           <Link
@@ -82,7 +82,7 @@ export function ArtifactDetailScreen() {
 
   if (detail.isError || versions.isError || !detail.data || !versions.data) {
     return (
-      <ProjectPage title={t("artifactScreens.list.title")}>
+      <ProjectPage title={t("artifactScreens.list.title")} width="full">
         <div role="alert" className="text-sm text-red-700 dark:text-red-300">
           <p>{t("artifactScreens.detail.loadError")}</p>
           <Button
@@ -118,7 +118,7 @@ export function ArtifactDetailScreen() {
 
   if (versionParam && !shown) {
     return (
-      <ProjectPage title={t("artifactScreens.list.title")}>
+      <ProjectPage title={t("artifactScreens.list.title")} width="full">
         <p role="alert" className="text-sm text-gray-700">
           {t("artifactScreens.detail.notFound")}
         </p>

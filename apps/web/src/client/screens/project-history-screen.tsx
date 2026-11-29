@@ -151,7 +151,7 @@ export function ProjectHistoryScreen() {
   const members = bootstrap?.memberOptions ?? [];
 
   return (
-    <ProjectPage title={t("projectHistoryScreen.title")}>
+    <ProjectPage title={t("projectHistoryScreen.title")} width="full">
       {error && (
         <p className="mb-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
           {error}

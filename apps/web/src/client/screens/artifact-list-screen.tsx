@@ -94,7 +94,7 @@ export function ArtifactListScreen() {
               )}
             </p>
           ) : null}
-          <ul className="max-w-3xl space-y-2">
+          <ul className="space-y-2">
             {query.data.artifacts.map((artifact) => (
               <li
                 key={artifact.id}

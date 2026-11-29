@@ -37,7 +37,7 @@ export function StoryMapEditScreen() {
 
   if (loadError) {
     return (
-      <ProjectPage title={t("projectStoryMapsScreen.title")}>
+      <ProjectPage title={t("projectStoryMapsScreen.title")} width="full">
         {back}
         <div role="alert" className="text-sm text-red-700 dark:text-red-300">
           <p>{t("storyMapEditScreen.loadError")}</p>
@@ -55,7 +55,7 @@ export function StoryMapEditScreen() {
   }
   if (!detail) {
     return (
-      <ProjectPage title={t("projectStoryMapsScreen.title")}>
+      <ProjectPage title={t("projectStoryMapsScreen.title")} width="full">
         {back}
         <p role="status" className="text-sm text-gray-600">
           {t("storyMapEditScreen.loading")}

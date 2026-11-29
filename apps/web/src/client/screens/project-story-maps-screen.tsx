@@ -65,7 +65,7 @@ export function ProjectStoryMapsScreen() {
 
   return (
     <ProjectPage title={t("projectStoryMapsScreen.title")}>
-      <p className="mb-4 max-w-3xl text-sm text-gray-600">
+      <p className="mb-4 text-sm text-gray-600">
         {t("projectStoryMapsScreen.description")}
       </p>
       <div className="mb-4 flex flex-wrap items-center gap-4">
@@ -118,7 +118,7 @@ export function ProjectStoryMapsScreen() {
           {canEdit ? <p>{t("projectStoryMapsScreen.emptyCanCreate")}</p> : null}
         </div>
       ) : (
-        <ul className="max-w-3xl space-y-3">
+        <ul className="space-y-3">
           {list.storyMaps.map((map) => {
             return (
               <li

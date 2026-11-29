@@ -190,6 +190,7 @@ export function ProjectVelocityScreen() {
   return (
     <ProjectPage
       title={t("projectVelocityScreen.title")}
+      width="full"
       actions={
         projectId ? (
           <Link
