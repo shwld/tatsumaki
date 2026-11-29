@@ -37,7 +37,7 @@ describe("ProjectListContent", () => {
     });
     expect(createProjectLink).toHaveAttribute("href", "/projects/new");
     expect(createProjectLink).toHaveClass("w-full");
-    expect(createProjectLink).toHaveClass("min-h-11");
+    expect(createProjectLink).toHaveClass("ui-button");
   });
 
   it("renders project list when loaded", () => {
@@ -78,8 +78,14 @@ describe("ProjectListContent", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText("Alpha")).toBeInTheDocument();
-    expect(screen.getByText("Beta")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Alpha" })).toHaveAttribute(
+      "href",
+      "/projects/01",
+    );
+    expect(screen.getByRole("link", { name: "Beta" })).toHaveAttribute(
+      "href",
+      "/projects/02",
+    );
     expect(
       screen.getByText("スプリント期間: 14日間（2週間）"),
     ).toBeInTheDocument();

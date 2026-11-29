@@ -1,7 +1,7 @@
 # Project Page Layout
 
 ## 目的
-`/projects/:projectId/*` 配下の画面で、ヘッダ（Layout + ProjectNav）直下の枠・見出しを統一する。
+プロジェクト一覧（`/projects`）と `/projects/:projectId/*` 配下の画面で、ヘッダ（Layout + ProjectNav）直下の枠・見出しを統一する。
 
 ## 基準レイアウト
 

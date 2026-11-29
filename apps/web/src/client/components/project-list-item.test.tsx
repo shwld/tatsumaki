@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { ProjectListItem } from "./project-list-item";
 
@@ -32,31 +32,52 @@ describe("ProjectListItem", () => {
     expect(screen.getByText(/14日間/)).toBeInTheDocument();
   });
 
-  it("renders navigation links", () => {
+  it("opens the board from the project name", () => {
     render(
       <MemoryRouter>
         <ProjectListItem project={project} />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText("メンバー管理")).toBeInTheDocument();
-    expect(screen.getByText("設定")).toBeInTheDocument();
-    expect(screen.getByText("ストーリー")).toBeInTheDocument();
-    expect(screen.getByText("ベロシティ")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Artifacts" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Test Project" })).toHaveAttribute(
       "href",
-      "/projects/p1/artifacts",
+      "/projects/p1",
     );
   });
 
-  it("shows user role when present", () => {
+  it("groups the secondary actions with their destinations", () => {
     render(
       <MemoryRouter>
         <ProjectListItem project={project} />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/owner/)).toBeInTheDocument();
+    const actions = within(
+      screen.getByRole("group", { name: "Test Project の操作" }),
+    ).getAllByRole("link");
+
+    expect(
+      actions.map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["メンバー管理", "/projects/p1/members"],
+      ["設定", "/projects/p1/settings"],
+      ["ベロシティ", "/projects/p1/velocity"],
+      ["Artifacts", "/projects/p1/artifacts"],
+    ]);
+  });
+
+  it.each([
+    ["owner", "オーナー"],
+    ["member", "メンバー"],
+    ["viewer", "閲覧者"],
+  ] as const)("shows the translated %s role", (role, label) => {
+    render(
+      <MemoryRouter>
+        <ProjectListItem project={{ ...project, currentUserRole: role }} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText(`あなたの役割: ${label}`)).toBeInTheDocument();
   });
 
   it("hides role when absent", () => {
