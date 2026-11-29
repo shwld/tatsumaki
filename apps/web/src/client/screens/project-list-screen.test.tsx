@@ -117,6 +117,9 @@ describe("ProjectListScreen", () => {
     expect(screen.queryByText(/session has expired/i)).not.toBeInTheDocument();
     expect(screen.getAllByRole("main")).toHaveLength(1);
     expect(
+      screen.getByRole("region", { name: "権限が不足しています" }),
+    ).toBeInTheDocument();
+    expect(
       screen.getByRole("heading", { level: 1, name: "プロジェクト" }),
     ).toBeInTheDocument();
     expect(

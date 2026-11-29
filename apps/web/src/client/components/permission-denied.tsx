@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
+import { ProjectSection } from "./project-section";
 import { Button, buttonClassName } from "./ui/button";
 
 type PermissionDeniedProps = {
@@ -32,17 +33,13 @@ export function PermissionDenied({
   const resolvedRetryLabel = retryLabel ?? t("permissionDenied.retry");
   const resolvedBackLabel = backLabel ?? t("permissionDenied.backToProjects");
 
-  const Heading = layout === "page" ? "h1" : "h2";
-  const content = (
+  const status = (
+    <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+      {t("permissionDenied.status")}
+    </span>
+  );
+  const details = (
     <>
-      <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-        {t("permissionDenied.status")}
-      </span>
-      <Heading
-        className={`mt-4 font-semibold text-gray-900 ${layout === "page" ? "text-xl" : "text-base"}`}
-      >
-        {t("permissionDenied.title")}
-      </Heading>
       <p className="mt-3 text-sm leading-6 text-gray-700">{resolvedMessage}</p>
       <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
         <p className="text-sm font-semibold text-amber-900">
@@ -76,16 +73,21 @@ export function PermissionDenied({
 
   if (layout === "section") {
     return (
-      <section className="max-w-3xl rounded-md border border-gray-200 p-4">
-        {content}
-      </section>
+      <ProjectSection title={t("permissionDenied.title")}>
+        <div className="mt-3">{status}</div>
+        {details}
+      </ProjectSection>
     );
   }
 
   return (
     <main className="min-h-screen bg-gray-100 px-4 py-6">
       <div className="mx-auto max-w-lg rounded-2xl bg-white p-6 shadow-sm sm:p-8">
-        {content}
+        {status}
+        <h1 className="mt-4 text-xl font-semibold text-gray-900">
+          {t("permissionDenied.title")}
+        </h1>
+        {details}
       </div>
     </main>
   );
