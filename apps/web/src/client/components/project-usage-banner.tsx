@@ -4,10 +4,8 @@ import { useSearchParams } from "react-router";
 import type { ProjectUsageView } from "../contexts/project-usage-context";
 import { useProjectOperations } from "../hooks/use-project-operations";
 import { formatDeadline } from "../lib/format-deadline";
-import {
-  OPERATION_BUTTON_CLASS,
-  ProjectOperationControls,
-} from "./project-operation-controls";
+import { ProjectOperationControls } from "./project-operation-controls";
+import { Button } from "./ui/button";
 
 const SETTLE_POLL_INTERVAL_MS = 5_000;
 const SETTLE_POLL_LIMIT = 24;
@@ -82,13 +80,9 @@ export function ProjectUsageBanner({ usage }: { usage: ProjectUsageView }) {
     body = (
       <>
         <p>{t("projectUsage.banner.unknown")}</p>
-        <button
-          type="button"
-          className={OPERATION_BUTTON_CLASS}
-          onClick={usage.refresh}
-        >
+        <Button variant="secondary" onClick={usage.refresh}>
           {t("projectUsage.banner.retry")}
-        </button>
+        </Button>
       </>
     );
   }
@@ -113,13 +107,9 @@ function OwnerOperations({ projectId }: { projectId: string }) {
     return (
       <>
         <p>{t("projectUsage.operationsUnavailable")}</p>
-        <button
-          type="button"
-          className={OPERATION_BUTTON_CLASS}
-          onClick={reload}
-        >
+        <Button variant="secondary" onClick={reload}>
           {t("projectUsage.retry")}
-        </button>
+        </Button>
       </>
     );
   }

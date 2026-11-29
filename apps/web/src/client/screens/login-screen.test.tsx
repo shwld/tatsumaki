@@ -16,6 +16,15 @@ describe("LoginScreen", () => {
     expect(link).toHaveAttribute("href", "/cdn-cgi/access/login");
   });
 
+  it("applies the stored theme outside the app layout", () => {
+    localStorage.setItem("tatsumaki:theme-mode", "dark");
+    render(<LoginScreen />);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
+    document.documentElement.classList.remove("dark");
+  });
+
   it("shows sign-in prompt", () => {
     render(<LoginScreen />);
     expect(screen.getByText(/サインイン/)).toBeInTheDocument();

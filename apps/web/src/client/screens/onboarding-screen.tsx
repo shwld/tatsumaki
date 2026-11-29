@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { TurnstileWidget } from "../components/turnstile-widget";
+import { Button } from "../components/ui/button";
+import { useTheme } from "../hooks/use-theme";
 import { SUPPORTED_LANGUAGES } from "../i18n/config";
 import type { OnboardingState } from "../types/onboarding";
 
@@ -16,6 +18,7 @@ export function OnboardingScreen({
   onCompleted,
 }: OnboardingScreenProps) {
   const { t, i18n } = useTranslation();
+  useTheme();
   const [widgetAttempt, setWidgetAttempt] = useState(0);
   const [widgetFailed, setWidgetFailed] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -75,23 +78,20 @@ export function OnboardingScreen({
     <main className="mx-auto w-full max-w-md px-4 py-10">
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-lg border border-gray-200 bg-white p-6 shadow-sm"
+        className="space-y-4 rounded-md border border-gray-200 bg-white p-4 sm:p-6"
       >
-        <div className="flex justify-end gap-3 text-xs">
+        <div className="flex justify-end gap-2">
           {SUPPORTED_LANGUAGES.map((language) => (
-            <button
+            <Button
               key={language}
-              type="button"
+              variant="ghost"
+              size="compact"
               aria-pressed={i18n.language === language}
-              className={
-                i18n.language === language
-                  ? "font-semibold text-gray-900"
-                  : "text-blue-700 hover:underline"
-              }
+              className="aria-pressed:font-semibold aria-pressed:underline aria-pressed:underline-offset-2"
               onClick={() => void i18n.changeLanguage(language)}
             >
               {language === "ja" ? "日本語" : "English"}
-            </button>
+            </Button>
           ))}
         </div>
         <h1 className="text-xl font-semibold text-gray-900">
@@ -117,75 +117,70 @@ export function OnboardingScreen({
         ) : null}
         {widgetFailed ? (
           <div className="space-y-2" role="alert">
-            <p className="text-sm text-red-600">
+            <p className="text-sm text-red-700 dark:text-red-300">
               {t("onboardingScreen.widgetError")}
             </p>
-            <button
-              type="button"
-              className="text-sm font-medium text-blue-700 hover:underline"
+            <Button
+              variant="secondary"
               onClick={() => {
                 setWidgetFailed(false);
                 setWidgetAttempt((attempt) => attempt + 1);
               }}
             >
               {t("onboardingScreen.widgetRetry")}
-            </button>
+            </Button>
           </div>
         ) : null}
-        <label className="flex items-start gap-2 text-sm text-gray-800">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={acceptedTerms}
-            onChange={(event) => setAcceptedTerms(event.target.checked)}
-          />
-          <span>
-            {t("onboardingScreen.terms")}
-            {state.termsUrl || state.privacyUrl ? (
-              <span className="ml-2 inline-flex gap-3">
-                {state.termsUrl ? (
-                  <a
-                    href={state.termsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-700 hover:underline"
-                  >
-                    {t("onboardingScreen.termsLink")}
-                  </a>
-                ) : null}
-                {state.privacyUrl ? (
-                  <a
-                    href={state.privacyUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-700 hover:underline"
-                  >
-                    {t("onboardingScreen.privacyLink")}
-                  </a>
-                ) : null}
-              </span>
-            ) : null}
-          </span>
-        </label>
+        <div>
+          <label className="ui-hit-target flex items-center gap-3 text-sm text-gray-800">
+            <input
+              type="checkbox"
+              className="ui-field ui-focus size-4 shrink-0"
+              checked={acceptedTerms}
+              onChange={(event) => setAcceptedTerms(event.target.checked)}
+            />
+            <span>{t("onboardingScreen.terms")}</span>
+          </label>
+          {state.termsUrl || state.privacyUrl ? (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pl-7 text-sm">
+              {state.termsUrl ? (
+                <a
+                  href={state.termsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ui-link ui-focus ui-hit-target inline-flex items-center"
+                >
+                  {t("onboardingScreen.termsLink")}
+                </a>
+              ) : null}
+              {state.privacyUrl ? (
+                <a
+                  href={state.privacyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ui-link ui-focus ui-hit-target inline-flex items-center"
+                >
+                  {t("onboardingScreen.privacyLink")}
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
         {challengeUnavailable ? (
-          <p className="text-sm text-red-600" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             {t("onboardingScreen.unavailable")}
           </p>
         ) : null}
         {error ? (
-          <p className="text-sm text-red-600" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             {error}
           </p>
         ) : null}
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="w-full rounded-md bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button type="submit" className="w-full" disabled={!canSubmit}>
           {submitting
             ? t("onboardingScreen.submitting")
             : t("onboardingScreen.submit")}
-        </button>
+        </Button>
       </form>
     </main>
   );

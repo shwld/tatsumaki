@@ -1,9 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useOperationStart } from "../hooks/use-operation-start";
+import { Button } from "./ui/button";
 import type { OwnedProjectUsage } from "../../application/usecases/list-owned-project-usage";
-
-export const OPERATION_BUTTON_CLASS =
-  "inline-flex min-h-11 items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Shows only the operations that were offered, plus the provider's notice. */
 export function ProjectOperationControls({
@@ -23,7 +21,7 @@ export function ProjectOperationControls({
       {project.notice ? (
         <p>
           <a
-            className="underline"
+            className="ui-link ui-focus ui-hit-target inline-flex items-center"
             href={project.notice.url}
             rel="noreferrer noopener"
           >
@@ -34,10 +32,9 @@ export function ProjectOperationControls({
       {project.operations.length > 0 ? (
         <div className="flex flex-wrap gap-2 pt-1">
           {project.operations.map((operation) => (
-            <button
+            <Button
               key={operation}
-              type="button"
-              className={OPERATION_BUTTON_CLASS}
+              variant="secondary"
               disabled={pending}
               aria-label={t("projectUsage.operationFor", {
                 name: project.projectName,
@@ -51,12 +48,12 @@ export function ProjectOperationControls({
               }
             >
               {t(`projectUsage.operation.${operation}`)}
-            </button>
+            </Button>
           ))}
         </div>
       ) : null}
       {failed ? (
-        <p className="text-red-600" role="alert">
+        <p className="text-red-700 dark:text-red-300" role="alert">
           {t("projectUsage.operationFailed")}
         </p>
       ) : null}
