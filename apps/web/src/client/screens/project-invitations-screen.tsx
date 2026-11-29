@@ -311,7 +311,7 @@ export function ProjectInvitationsScreen() {
                     return (
                       <li
                         key={invitation.id}
-                        className="rounded-md border border-gray-100 bg-gray-50 p-3"
+                        className="rounded-md border border-gray-100 bg-gray-50 p-3 dark:border-gray-800"
                       >
                         <p className="break-all text-sm text-gray-900">
                           {t("projectInvitationsScreen.list.target", {
