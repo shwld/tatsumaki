@@ -350,6 +350,64 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
+  it.each([
+    { layout: "wide", width: 1280, toggle: "panel-actions-toggle" },
+    { layout: "narrow", width: 500, toggle: "mobile-sub-header-menu-toggle" },
+  ])("translates the $layout panel menu while it stays open", async ({
+    width,
+    toggle,
+  }) => {
+    vi.stubGlobal("fetch", createStoryMultiPanelFetchMock());
+    Object.defineProperty(window, "innerWidth", {
+      value: width,
+      writable: true,
+      configurable: true,
+    });
+    window.dispatchEvent(new Event("resize"));
+    renderStoryMultiPanel();
+
+    expect(await screen.findByText("Backlog story")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId(toggle));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByText("パネル")).toBeInTheDocument();
+    expect(
+      within(menu).getByRole("menuitem", {
+        name: "Current と Backlog を結合",
+      }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+
+    expect(within(menu).getByText("Panels")).toBeInTheDocument();
+    expect(
+      within(menu).getByRole("menuitem", {
+        name: "Combine current & backlog",
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(menu).getByRole("menuitem", {
+        name: "Combine current & backlog",
+      }),
+    );
+    expect(
+      await screen.findByTestId("panel-CurrentBacklogCombined"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId(toggle));
+    expect(
+      screen.getByRole("menuitem", { name: "Split current & backlog" }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      await i18n.changeLanguage("ja");
+    });
+    expect(
+      screen.getByRole("menuitem", { name: "Current と Backlog を分割" }),
+    ).toBeInTheDocument();
+  });
+
   it("toggles Current/Backlog combined mode and persists it", async () => {
     vi.stubGlobal("fetch", createStoryMultiPanelFetchMock());
     renderStoryMultiPanel();
@@ -358,7 +416,7 @@ describe("StoryMultiPanelScreen UI contracts", () => {
 
     await userEvent.click(screen.getByTestId("panel-actions-toggle"));
     fireEvent.click(
-      screen.getByRole("menuitem", { name: "Combine current & backlog" }),
+      screen.getByRole("menuitem", { name: "Current と Backlog を結合" }),
     );
 
     expect(

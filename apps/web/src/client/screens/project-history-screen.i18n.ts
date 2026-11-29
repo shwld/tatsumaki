@@ -1,6 +1,6 @@
 export const projectHistoryScreenJa = {
   projectHistoryScreen: {
-    title: "Project History",
+    title: "プロジェクト履歴",
     loading: "読み込み中...",
     loadError: "プロジェクト履歴の取得に失敗しました",
     empty: "まだ操作履歴がありません。",

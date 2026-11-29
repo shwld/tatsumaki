@@ -1,9 +1,11 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "./layout";
 import { resetProjectNameCacheForTests } from "../contexts/project-name-context";
+import { i18n } from "../i18n/config";
 
 function setWidth(width: number) {
   Object.defineProperty(window, "innerWidth", {
@@ -35,7 +37,60 @@ beforeEach(() => {
   resetProjectNameCacheForTests();
   setWidth(1280);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await i18n.changeLanguage("ja");
+});
+
+const destinations = [
+  ["ストーリー", "Stories", "/projects/p1"],
+  ["ベロシティ", "Velocity", "/projects/p1/velocity"],
+  ["エピック", "Epics", "/projects/p1/epics"],
+  ["ストーリーマップ", "Story Map", "/projects/p1/story-maps"],
+  ["プロジェクト履歴", "Project History", "/projects/p1/history"],
+  ["成果物", "Artifacts", "/projects/p1/artifacts"],
+  ["メンバー", "Members", "/projects/p1/members"],
+  ["設定", "Settings", "/projects/p1/settings"],
+] as const;
+
+describe.each([
+  { layout: "wide", width: 1280, role: "link" },
+  { layout: "narrow", width: 1024, role: "menuitem" },
+] as const)("$layout project menu language", ({ layout, width, role }) => {
+  it("follows a language switch for visible and accessible names", async () => {
+    setWidth(width);
+    setup("/projects/p1/history");
+    if (layout === "narrow") {
+      await userEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    }
+    for (const [ja, , href] of destinations) {
+      expect(screen.getByRole(role, { name: ja })).toHaveAttribute(
+        "href",
+        href,
+      );
+    }
+
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+
+    for (const [, en, href] of destinations) {
+      expect(screen.getByRole(role, { name: en })).toHaveAttribute(
+        "href",
+        href,
+      );
+    }
+    expect(screen.getByRole(role, { name: "Project History" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    if (layout === "narrow") {
+      expect(screen.getByTestId("project-nav-toggle")).toHaveAccessibleName(
+        "Menu",
+      );
+    }
+  });
+});
 
 it("shows the same menu with project name on non-stories project screens and marks the current page", async () => {
   setup("/projects/p1/history");
@@ -44,14 +99,13 @@ it("shows the same menu with project name on non-stories project screens and mar
   await waitFor(() =>
     expect(screen.getByTestId("project-nav-name")).toHaveTextContent("Alpha"),
   );
-  expect(screen.getByRole("link", { name: "Stories" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "ストーリー" })).toHaveAttribute(
     "href",
     "/projects/p1",
   );
-  expect(screen.getByRole("link", { name: "Project History" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  expect(
+    screen.getByRole("link", { name: "プロジェクト履歴" }),
+  ).toHaveAttribute("aria-current", "page");
   expect(screen.getByRole("link", { name: "設定" })).not.toHaveAttribute(
     "aria-current",
   );
@@ -59,7 +113,7 @@ it("shows the same menu with project name on non-stories project screens and mar
 
 it("marks Stories as current on story detail screens", () => {
   setup("/projects/p1/stories/12");
-  expect(screen.getByRole("link", { name: "Stories" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "ストーリー" })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -75,10 +129,10 @@ it("is not rendered outside project routes", () => {
 it("keeps the header compact at the desktop board breakpoint", async () => {
   setWidth(1024);
   setup("/projects/p1/members");
-  expect(screen.queryByRole("link", { name: "Stories" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "ストーリー" })).toBeNull();
   await userEvent.click(screen.getByTestId("project-nav-toggle"));
   expect(
-    await screen.findByRole("menuitem", { name: "Stories" }),
+    await screen.findByRole("menuitem", { name: "ストーリー" }),
   ).toBeInTheDocument();
   expect(screen.getByRole("menuitem", { name: "メンバー" })).toHaveAttribute(
     "aria-current",

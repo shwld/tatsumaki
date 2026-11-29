@@ -1,10 +1,10 @@
 export const pageTitleJa = {
   pageTitle: {
     projectInvitation: "プロジェクト招待",
-    epicDetail: "Epic 詳細",
-    storyMapEdit: "Story Map を編集",
+    epicDetail: "エピック詳細",
+    storyMapEdit: "ストーリーマップを編集",
     apiKeys: "APIキー管理",
-    artifactDetail: "Artifact 詳細",
+    artifactDetail: "成果物詳細",
     storyDetail: "ストーリー詳細",
     notFound: "ページが見つかりません",
   },

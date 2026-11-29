@@ -1,7 +1,7 @@
 export const epicCreateDialogJa = {
   epicCreateDialog: {
-    title: "Epic を作成",
-    hint: "Epic は計画管理が ON の Label です。同名の Label があればその色のまま Epic にし、無ければ選んだ色で新しい Label を作成します。",
+    title: "エピックを作成",
+    hint: "エピックは計画管理が ON の Label です。同名の Label があればその色のままエピックにし、無ければ選んだ色で新しい Label を作成します。",
     name: "名前",
     required: "*",
     placeholder: "例: オンボーディング改善",
@@ -13,9 +13,9 @@ export const epicCreateDialogJa = {
     errors: {
       nameRequired: "名前を入力してください",
       nameTooLong: "名前は 50 文字以内で入力してください",
-      duplicate: "同じ名前の Epic が既にあります",
-      forbidden: "Epic を作成する権限がありません",
-      failed: "Epic を作成できませんでした。もう一度お試しください",
+      duplicate: "同じ名前のエピックが既にあります",
+      forbidden: "エピックを作成する権限がありません",
+      failed: "エピックを作成できませんでした。もう一度お試しください",
     },
   },
 } as const;

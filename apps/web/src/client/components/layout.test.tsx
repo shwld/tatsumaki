@@ -284,4 +284,69 @@ describe("Layout", () => {
       "/cdn-cgi/access/logout",
     );
   });
+
+  it.each([
+    { layout: "wide", width: 1280, role: "link" },
+    { layout: "narrow", width: 500, role: "menuitem" },
+  ] as const)("switches the $layout project and account menus between languages", async ({
+    layout,
+    width,
+    role,
+  }) => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", {
+      value: width,
+      configurable: true,
+    });
+    vi.mocked(fetch).mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            id: "u1",
+            email: "test@example.com",
+            displayName: "Taro",
+            projects: [],
+          }),
+          { status: 200 },
+        ),
+    );
+    render(
+      <MemoryRouter initialEntries={["/projects/p1/epics"]}>
+        <Layout>
+          <p>main</p>
+        </Layout>
+      </MemoryRouter>,
+    );
+    const expectEpicsEntry = async (name: string, menu: string) => {
+      if (layout === "narrow") {
+        await userEvent.click(screen.getByRole("button", { name: menu }));
+      }
+      expect(screen.getByRole(role, { name })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      if (layout === "narrow") await userEvent.keyboard("{Escape}");
+    };
+    const selectLanguage = async (userMenu: string, language: string) => {
+      await userEvent.click(
+        await screen.findByRole("button", { name: userMenu }),
+      );
+      fireEvent.click(
+        await screen.findByRole("menuitemradio", { name: language }),
+      );
+    };
+
+    await expectEpicsEntry("エピック", "メニュー");
+    await selectLanguage("ユーザーメニュー", "English");
+    await screen.findByRole("button", { name: "User menu" });
+    await expectEpicsEntry("Epics", "Menu");
+    await selectLanguage("User menu", "日本語");
+    await screen.findByRole("button", { name: "ユーザーメニュー" });
+    await expectEpicsEntry("エピック", "メニュー");
+
+    Object.defineProperty(window, "innerWidth", {
+      value: originalWidth,
+      configurable: true,
+    });
+  });
 });
