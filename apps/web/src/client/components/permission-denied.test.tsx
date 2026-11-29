@@ -86,13 +86,13 @@ describe("PermissionDenied", () => {
     const retryButton = screen.getByRole("button", {
       name: "入力内容を保持して再試行",
     });
-    expect(retryButton).toHaveClass("min-h-11", "w-full", "sm:w-auto");
+    expect(retryButton).toHaveClass("ui-button", "w-full", "sm:w-auto");
 
     const backLink = screen.getByRole("link", {
       name: "プロジェクト一覧へ戻る",
     });
     expect(backLink).toHaveAttribute("href", "/projects");
-    expect(backLink).toHaveClass("min-h-11", "w-full", "sm:w-auto");
+    expect(backLink).toHaveClass("ui-button", "w-full", "sm:w-auto");
 
     fireEvent.click(retryButton);
     expect(onRetry).toHaveBeenCalledTimes(1);

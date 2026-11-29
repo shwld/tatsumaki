@@ -48,9 +48,9 @@ export function SingleUseInvitationAcceptScreen() {
   }, []);
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-8">
-      <h1 className="text-lg font-semibold">プロジェクト招待</h1>
-      <p className="mt-3 text-sm text-[var(--color-text)]">
+    <main className="mx-auto w-full max-w-2xl px-4 py-6">
+      <h1 className="text-xl font-semibold">プロジェクト招待</h1>
+      <p className="mt-6 text-sm text-[var(--color-text)]">
         {state.kind === "loading"
           ? "招待を処理しています..."
           : state.kind === "success"
@@ -59,7 +59,7 @@ export function SingleUseInvitationAcceptScreen() {
       </p>
       {state.kind === "success" ? (
         <a
-          className="mt-4 inline-block text-sm text-blue-700 hover:underline"
+          className="ui-link ui-focus ui-hit-target inline-flex items-center text-sm font-medium mt-4"
           href={projectStoriesPath(state.projectId)}
         >
           ストーリー一覧へ

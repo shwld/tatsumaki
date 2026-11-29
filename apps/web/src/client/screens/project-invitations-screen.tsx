@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { PermissionDenied } from "../components/permission-denied";
 import { ProjectPage } from "../components/project-page";
 import { ProjectSection } from "../components/project-section";
+import { Button, buttonClassName } from "../components/ui/button";
 import { MEMBER_ROLES, useProjectMembers } from "../hooks/use-project-members";
 import { isAuthError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
@@ -180,7 +181,7 @@ export function ProjectInvitationsScreen() {
         projectId ? (
           <Link
             to={projectMembersPath(projectId)}
-            className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800"
+            className={buttonClassName({ variant: "secondary" })}
           >
             {t("projectInvitationsScreen.backToMembers")}
           </Link>
@@ -189,19 +190,19 @@ export function ProjectInvitationsScreen() {
     >
       <div className="space-y-6">
         {isLoading ? (
-          <p className="mt-5 text-gray-600">
+          <p className="text-sm text-gray-600">
             {t("projectMembersScreen.loading")}
           </p>
         ) : null}
 
         {validationError ? (
-          <p className="mt-5 text-sm text-red-600" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             {validationError}
           </p>
         ) : null}
 
         {requestError ? (
-          <p className="mt-3 text-sm text-red-600" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             {requestError}
           </p>
         ) : null}
@@ -223,7 +224,7 @@ export function ProjectInvitationsScreen() {
                   </label>
                   <input
                     id="invite-email"
-                    className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                    className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm mt-1 w-full"
                     type="email"
                     value={targetEmail}
                     onChange={(event) => {
@@ -241,7 +242,7 @@ export function ProjectInvitationsScreen() {
                   </label>
                   <select
                     id="invite-role"
-                    className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                    className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm mt-1 w-full"
                     value={inviteRole}
                     onChange={(event) => {
                       setInviteRole(event.target.value as ProjectMemberRole);
@@ -255,47 +256,41 @@ export function ProjectInvitationsScreen() {
                   </select>
                 </div>
 
-                <button
-                  type="submit"
-                  className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-blue-400"
-                  disabled={isSubmitting}
-                >
+                <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting
                     ? t("projectInvitationsScreen.invite.inviting")
                     : t("projectInvitationsScreen.invite.send")}
-                </button>
+                </Button>
               </form>
               <div className="mt-5 border-t border-gray-200 pt-4">
                 <p className="text-sm text-gray-600">
                   {t("projectInvitationsScreen.invite.linkDescription")}
                 </p>
-                <button
-                  type="button"
-                  className="mt-3 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 disabled:opacity-50"
+                <Button
+                  variant="secondary"
+                  className="mt-3"
                   disabled={isCreatingLink}
                   onClick={handleCreateLink}
                 >
                   {isCreatingLink
                     ? t("projectInvitationsScreen.invite.creatingLink")
                     : t("projectInvitationsScreen.invite.createLink")}
-                </button>
+                </Button>
                 {createdLink ? (
-                  <div className="mt-3 flex gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <input
-                      className="min-w-0 flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm"
+                      className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm min-w-0 flex-1"
                       aria-label={t(
                         "projectInvitationsScreen.invite.createdLink",
                       )}
                       readOnly
                       value={createdLink}
                     />
-                    <button
-                      type="button"
-                      className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
+                    <Button
                       onClick={() => navigator.clipboard.writeText(createdLink)}
                     >
                       {t("projectInvitationsScreen.invite.copyLink")}
-                    </button>
+                    </Button>
                   </div>
                 ) : null}
               </div>
@@ -318,7 +313,7 @@ export function ProjectInvitationsScreen() {
                         key={invitation.id}
                         className="rounded-md border border-gray-100 bg-gray-50 p-3"
                       >
-                        <p className="text-sm text-gray-900">
+                        <p className="break-all text-sm text-gray-900">
                           {t("projectInvitationsScreen.list.target", {
                             target: invitationTarget(invitation),
                           })}
@@ -342,13 +337,13 @@ export function ProjectInvitationsScreen() {
                         </p>
                         {invitation.invitationType === "single_use" &&
                         invitation.status === "pending" ? (
-                          <button
-                            type="button"
-                            className="mt-2 text-xs font-semibold text-red-700 hover:underline"
+                          <Button
+                            variant="danger"
+                            className="mt-2"
                             onClick={() => handleRevokeLink(invitation.id)}
                           >
                             {t("projectInvitationsScreen.list.revoke")}
-                          </button>
+                          </Button>
                         ) : null}
                       </li>
                     );

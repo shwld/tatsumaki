@@ -6,6 +6,7 @@ import { useParams } from "react-router";
 import { LabelDeleteDialog } from "../components/label-delete-dialog";
 import { LabelPlanRow, type MemberOption } from "../components/label-plan-row";
 import { ProjectPage } from "../components/project-page";
+import { Button } from "../components/ui/button";
 import { useAuthError } from "../contexts/auth-error-context";
 import { useProjectLabelMutations } from "../hooks/use-project-label-mutations";
 import {
@@ -191,19 +192,19 @@ export function ProjectLabelsScreen() {
 
   return (
     <ProjectPage title={t("projectLabelsScreen.title")}>
-      <p className="mb-4 max-w-3xl text-sm text-gray-600">
+      <p className="mb-6 max-w-3xl text-sm text-gray-600">
         {t("projectLabelsScreen.description")}
       </p>
       {loadError ? (
-        <div role="alert" className="text-sm text-red-700">
+        <div role="alert" className="text-sm text-red-700 dark:text-red-300">
           <p>{t("projectLabelsScreen.loadError")}</p>
-          <button
-            type="button"
-            className="mt-2 rounded-md border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
+          <Button
+            variant="secondary"
+            className="mt-2"
             onClick={() => setReloadKey((key) => key + 1)}
           >
             {t("projectLabelsScreen.retry")}
-          </button>
+          </Button>
         </div>
       ) : !data ? (
         <p role="status" className="text-sm text-gray-600">

@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { Button } from "./ui/button";
 
 export type IterationProgressDay = {
   date: string;
@@ -129,44 +130,42 @@ export function IterationProgressChart({
   return (
     <div className="mt-4">
       <p className="text-xs font-medium text-gray-600">{iterationLabel}</p>
-      <p className="mt-1 text-xs text-gray-500">
+      <p className="mt-1 text-xs text-gray-600">
         {t("iterationProgressChart.baselineNote", {
           points: payload.burndownScopePoints,
         })}
       </p>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-gray-600">
         {t("iterationProgressChart.futureNote")}
       </p>
 
       <div
-        className="mt-3"
+        className="mt-3 flex flex-wrap gap-2"
         role="tablist"
         aria-label={t("iterationProgressChart.tablistLabel")}
       >
-        <button
+        <Button
           id={burndownTabId}
-          type="button"
           role="tab"
           aria-selected={mode === "burndown"}
           aria-controls={panelId}
-          className="mr-2 rounded border px-3 py-1 text-xs"
+          variant={mode === "burndown" ? "primary" : "secondary"}
           onClick={() => setMode("burndown")}
           onKeyDown={(event) => onTabKeyDown(event, "burndown")}
         >
           {t("iterationProgressChart.burndown")}
-        </button>
-        <button
+        </Button>
+        <Button
           id={burnupTabId}
-          type="button"
           role="tab"
           aria-selected={mode === "burnup"}
           aria-controls={panelId}
-          className="rounded border px-3 py-1 text-xs"
+          variant={mode === "burnup" ? "primary" : "secondary"}
           onClick={() => setMode("burnup")}
           onKeyDown={(event) => onTabKeyDown(event, "burnup")}
         >
           {t("iterationProgressChart.burnup")}
-        </button>
+        </Button>
       </div>
 
       <div
@@ -188,15 +187,18 @@ export function IterationProgressChart({
               data={chartData}
               margin={{ top: 16, right: 16, bottom: 20, left: 8 }}
             >
-              <CartesianGrid stroke="#e5e7eb" fill="#f9fafb" />
+              <CartesianGrid
+                stroke="var(--color-border)"
+                fill="var(--color-surface)"
+              />
               <XAxis
                 dataKey="dateLabel"
-                tick={{ fill: "#6b7280", fontSize: 10 }}
+                tick={{ fill: "var(--color-muted)", fontSize: 12 }}
                 tickMargin={8}
                 minTickGap={24}
               />
               <YAxis
-                tick={{ fill: "#6b7280", fontSize: 10 }}
+                tick={{ fill: "var(--color-muted)", fontSize: 12 }}
                 tickMargin={8}
                 width={36}
                 allowDecimals={false}
