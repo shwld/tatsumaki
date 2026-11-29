@@ -1,4 +1,9 @@
 import { Button } from "../components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "../components/ui/popover";
 import { HeaderToolbar } from "../components/header-toolbar";
 import {
   DndContext,
@@ -1790,138 +1795,141 @@ export function StoryMultiPanelScreen() {
         const isRelease = selectedType === "release";
         const errorId = `create-story-error-${targetPanel}`;
         return (
-          <div className="relative flex items-center gap-2">
-            <Button
-              type="button"
-              disabled={readOnly || createSubmitting}
-              onClick={() => openCreateForm(targetPanel)}
+          <Popover
+            open={isOpen}
+            onOpenChange={(open) => {
+              if (open) openCreateForm(targetPanel);
+            }}
+          >
+            <PopoverTrigger asChild>
+              <Button disabled={readOnly || createSubmitting}>
+                {t("storyMultiPanelScreen.create.button")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              aria-label={t("storyMultiPanelScreen.create.dialogLabel")}
+              className="max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[var(--radix-popover-content-available-width)] overflow-y-auto p-2"
+              onInteractOutside={(event) => event.preventDefault()}
+              onEscapeKeyDown={(event) => {
+                event.preventDefault();
+                if (!createSubmittingRef.current) closeCreateForm();
+              }}
             >
-              {t("storyMultiPanelScreen.create.button")}
-            </Button>
-            {isOpen ? (
-              <div
-                role="dialog"
-                aria-label={t("storyMultiPanelScreen.create.dialogLabel")}
-                className="absolute right-0 top-full z-30 mt-1 w-72 rounded-md border border-gray-200 bg-white p-2 shadow-lg"
+              <form
+                ref={createFormRef}
+                className="flex flex-col gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submitInlineStory(selectedType);
+                }}
               >
-                <form
-                  ref={createFormRef}
-                  className="flex flex-col gap-2"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void submitInlineStory(selectedType);
-                  }}
-                >
-                  <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor={`create-story-type-${targetPanel}`}
-                      className="text-xs font-medium text-gray-700"
-                    >
-                      {t("storyMultiPanelScreen.create.type")}
-                    </label>
-                    <select
-                      id={`create-story-type-${targetPanel}`}
-                      className="ui-field ui-focus ui-hit-target w-full rounded border border-gray-300 px-2 py-1 text-xs"
-                      value={selectedType}
-                      disabled={createSubmitting}
-                      onChange={(event) => {
-                        setCreateStoryType(event.target.value as StoryType);
-                        if (createError) setCreateError(null);
-                      }}
-                    >
-                      {(canCreateRelease
-                        ? STORY_TYPES
-                        : NON_RELEASE_STORY_TYPES
-                      ).map((storyType) => (
-                        <option key={storyType} value={storyType}>
-                          {t(`storyMultiPanelScreen.create.types.${storyType}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div className="flex flex-col gap-1">
                   <label
-                    className="sr-only"
-                    htmlFor={`create-story-${targetPanel}`}
+                    htmlFor={`create-story-type-${targetPanel}`}
+                    className="text-xs font-medium text-gray-700"
                   >
-                    {t(
-                      isRelease
-                        ? "storyMultiPanelScreen.create.releaseName"
-                        : "storyMultiPanelScreen.create.title",
-                    )}
+                    {t("storyMultiPanelScreen.create.type")}
                   </label>
-                  <AutoGrowSingleLineTextarea
-                    id={`create-story-${targetPanel}`}
-                    rows={1}
-                    className="ui-focus ui-hit-target w-full resize-none rounded border border-gray-300 px-2 py-1 text-xs"
-                    placeholder={t(
-                      isRelease
-                        ? "storyMultiPanelScreen.create.releaseNamePlaceholder"
-                        : "storyMultiPanelScreen.create.placeholder",
-                    )}
-                    aria-describedby={createError ? errorId : undefined}
-                    value={createTitle}
-                    autoFocus
-                    onChange={(value) => {
-                      setCreateTitle(value);
+                  <select
+                    id={`create-story-type-${targetPanel}`}
+                    className="ui-field ui-focus ui-hit-target w-full rounded border border-gray-300 px-2 py-1 text-xs"
+                    value={selectedType}
+                    disabled={createSubmitting}
+                    onChange={(event) => {
+                      setCreateStoryType(event.target.value as StoryType);
                       if (createError) setCreateError(null);
                     }}
-                    onEnterKey={() => createFormRef.current?.requestSubmit()}
-                  />
-                  {isRelease ? (
-                    <div className="flex flex-col gap-1">
-                      <label
-                        htmlFor={`create-release-date-${targetPanel}`}
-                        className="text-xs font-medium text-gray-700"
-                      >
-                        {t("storyMultiPanelScreen.create.releaseDate")}
-                      </label>
-                      <input
-                        id={`create-release-date-${targetPanel}`}
-                        type="date"
-                        className="ui-field ui-focus ui-hit-target w-full rounded border border-gray-300 px-2 py-1 text-xs"
-                        aria-describedby={createError ? errorId : undefined}
-                        value={createReleaseDate}
-                        disabled={createSubmitting}
-                        onChange={(event) => {
-                          setCreateReleaseDate(event.target.value);
-                          if (createError) setCreateError(null);
-                        }}
-                      />
-                    </div>
-                  ) : null}
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={closeCreateForm}
+                  >
+                    {(canCreateRelease
+                      ? STORY_TYPES
+                      : NON_RELEASE_STORY_TYPES
+                    ).map((storyType) => (
+                      <option key={storyType} value={storyType}>
+                        {t(`storyMultiPanelScreen.create.types.${storyType}`)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <label
+                  className="sr-only"
+                  htmlFor={`create-story-${targetPanel}`}
+                >
+                  {t(
+                    isRelease
+                      ? "storyMultiPanelScreen.create.releaseName"
+                      : "storyMultiPanelScreen.create.title",
+                  )}
+                </label>
+                <AutoGrowSingleLineTextarea
+                  id={`create-story-${targetPanel}`}
+                  rows={1}
+                  className="ui-focus ui-hit-target w-full resize-none rounded border border-gray-300 px-2 py-1 text-xs"
+                  placeholder={t(
+                    isRelease
+                      ? "storyMultiPanelScreen.create.releaseNamePlaceholder"
+                      : "storyMultiPanelScreen.create.placeholder",
+                  )}
+                  aria-describedby={createError ? errorId : undefined}
+                  value={createTitle}
+                  autoFocus
+                  onChange={(value) => {
+                    setCreateTitle(value);
+                    if (createError) setCreateError(null);
+                  }}
+                  onEnterKey={() => createFormRef.current?.requestSubmit()}
+                />
+                {isRelease ? (
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor={`create-release-date-${targetPanel}`}
+                      className="text-xs font-medium text-gray-700"
+                    >
+                      {t("storyMultiPanelScreen.create.releaseDate")}
+                    </label>
+                    <input
+                      id={`create-release-date-${targetPanel}`}
+                      type="date"
+                      className="ui-field ui-focus ui-hit-target w-full rounded border border-gray-300 px-2 py-1 text-xs"
+                      aria-describedby={createError ? errorId : undefined}
+                      value={createReleaseDate}
                       disabled={createSubmitting}
-                    >
-                      {t("storyMultiPanelScreen.create.cancel")}
-                    </Button>
-                    <Button
-                      type="submit"
-                      disabled={createSubmitting || readOnly}
-                    >
-                      {createSubmitting
-                        ? t("storyMultiPanelScreen.create.submitting")
-                        : t("storyMultiPanelScreen.create.submit")}
-                    </Button>
+                      onChange={(event) => {
+                        setCreateReleaseDate(event.target.value);
+                        if (createError) setCreateError(null);
+                      }}
+                    />
                   </div>
-                  {createError ? (
-                    <span
-                      id={errorId}
-                      role="alert"
-                      className="text-xs text-red-600"
-                    >
-                      {createError.type === "translation"
-                        ? t(createError.key)
-                        : createError.message}
-                    </span>
-                  ) : null}
-                </form>
-              </div>
-            ) : null}
-          </div>
+                ) : null}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={closeCreateForm}
+                    disabled={createSubmitting}
+                  >
+                    {t("storyMultiPanelScreen.create.cancel")}
+                  </Button>
+                  <Button type="submit" disabled={createSubmitting || readOnly}>
+                    {createSubmitting
+                      ? t("storyMultiPanelScreen.create.submitting")
+                      : t("storyMultiPanelScreen.create.submit")}
+                  </Button>
+                </div>
+                {createError ? (
+                  <span
+                    id={errorId}
+                    role="alert"
+                    className="text-xs text-red-600"
+                  >
+                    {createError.type === "translation"
+                      ? t(createError.key)
+                      : createError.message}
+                  </span>
+                ) : null}
+              </form>
+            </PopoverContent>
+          </Popover>
         );
       })()}
       stories={
