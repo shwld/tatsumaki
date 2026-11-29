@@ -156,7 +156,8 @@ describe("App story detail route", () => {
       expect(document.title).toBe("Beta | ページが見つかりません"),
     );
 
-    await user.click(screen.getByRole("link", { name: "設定" }));
+    await user.click(screen.getByTestId("project-nav-toggle"));
+    await user.click(await screen.findByRole("menuitem", { name: "設定" }));
     const projectName = await screen.findByRole("textbox", {
       name: "プロジェクト名",
     });

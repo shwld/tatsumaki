@@ -1,12 +1,10 @@
+import { Button } from "./ui/button";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { useProjectOperations } from "../hooks/use-project-operations";
 import { useUsageMode } from "../hooks/use-usage-mode";
 import { ProjectAccessSummary } from "./project-access-summary";
-import {
-  OPERATION_BUTTON_CLASS,
-  ProjectOperationControls,
-} from "./project-operation-controls";
+import { ProjectOperationControls } from "./project-operation-controls";
 import { ProjectSection } from "./project-section";
 
 /** owner 専用。セルフホストでは何も描画しない。 */
@@ -61,13 +59,9 @@ export function ProjectUsageSection({ projectId }: { projectId: string }) {
               )}
             </p>
             {mode === "unavailable" ? null : (
-              <button
-                type="button"
-                className={OPERATION_BUTTON_CLASS}
-                onClick={reload}
-              >
+              <Button type="button" variant="secondary" onClick={reload}>
                 {t("projectUsage.retry")}
-              </button>
+              </Button>
             )}
           </div>
         ) : null}

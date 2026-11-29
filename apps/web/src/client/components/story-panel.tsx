@@ -1,3 +1,4 @@
+import { Button } from "./ui/button";
 import {
   memo,
   useCallback,
@@ -78,24 +79,17 @@ const StoryCardWorkflowActions = memo(function StoryCardWorkflowActions({
   return (
     <>
       {workflowActions.map((action) => (
-        <button
+        <Button
           key={action.target}
-          type="button"
-          className={`inline-flex shrink-0 rounded px-2 py-0.5 text-xs font-medium ${
-            action.disabled || readOnly
-              ? "cursor-not-allowed bg-gray-100 text-gray-400"
-              : action.variant === "primary"
-                ? "bg-blue-600 text-white hover:bg-blue-700"
-                : action.variant === "danger"
-                  ? "bg-red-600 text-white hover:bg-red-700"
-                  : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-          }`}
+          size="compact"
+          variant={action.variant}
+          className="max-w-full shrink-0 wrap-anywhere"
           disabled={action.disabled || readOnly}
           title={action.disabledReason ?? undefined}
           onClick={() => onStatusChange(story, action.target)}
         >
           {action.label}
-        </button>
+        </Button>
       ))}
     </>
   );
@@ -225,7 +219,7 @@ const StoryCardRelease = memo(function StoryCardRelease({
           <button
             type="button"
             aria-label={`Reorder ${story.title}`}
-            className="inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center text-purple-400 hover:text-purple-600 active:cursor-grabbing dark:text-purple-300 dark:hover:text-purple-200"
+            className="ui-focus ui-hit-target inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center text-purple-400 hover:text-purple-600 active:cursor-grabbing dark:text-purple-300 dark:hover:text-purple-200"
             {...dragHandleProps}
           >
             :::
@@ -242,7 +236,7 @@ const StoryCardRelease = memo(function StoryCardRelease({
         ) : null}
         <button
           type="button"
-          className="ml-auto rounded border border-purple-300 bg-white px-2 py-0.5 text-xs text-purple-700 hover:bg-purple-50 dark:border-purple-500 dark:bg-slate-900 dark:text-purple-200 dark:hover:bg-purple-900/40"
+          className="ui-focus ui-hit-target ml-auto rounded border border-purple-300 bg-white px-2 py-0.5 text-xs text-purple-700 hover:bg-purple-50 dark:border-purple-500 dark:bg-slate-900 dark:text-purple-200 dark:hover:bg-purple-900/40"
           onClick={() => onToggleExpand?.(story.id)}
           aria-label={t("storyPanel.editReleaseMarker")}
         >
@@ -316,7 +310,7 @@ const StoryCardAccepted = memo(function StoryCardAccepted({
         }
       >
         <div
-          className="cursor-pointer px-3 py-2"
+          className="ui-focus cursor-pointer px-3 py-2 outline-offset-[-2px]"
           role="button"
           tabIndex={0}
           aria-expanded={isExpanded}
@@ -338,7 +332,7 @@ const StoryCardAccepted = memo(function StoryCardAccepted({
             </span>
             <button
               type="button"
-              className="mr-1.5 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200 align-middle"
+              className="ui-focus ui-hit-target mr-1.5 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200 align-middle"
               aria-label={t("storyPanel.copyStoryNumber", {
                 storyNumber: story.storyNumber,
               })}
@@ -457,7 +451,7 @@ const StoryCardStaticMeta = memo(function StoryCardStaticMeta({
         }
       >
         <div
-          className="cursor-pointer px-3 py-2"
+          className="ui-focus cursor-pointer px-3 py-2 outline-offset-[-2px]"
           role="button"
           tabIndex={0}
           aria-expanded={isExpanded}
@@ -470,7 +464,7 @@ const StoryCardStaticMeta = memo(function StoryCardStaticMeta({
                 type="checkbox"
                 checked={isSelected}
                 onChange={(e) => onSelect(story.id, e.target.checked)}
-                className="h-3.5 w-3.5"
+                className="ui-field ui-focus ui-hit-target h-3.5 w-3.5"
                 aria-label={t("storyPanel.selectStory", {
                   title: story.title,
                 })}
@@ -480,7 +474,7 @@ const StoryCardStaticMeta = memo(function StoryCardStaticMeta({
               <button
                 type="button"
                 aria-label={`Reorder ${story.title}`}
-                className="inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center text-gray-400 hover:text-gray-600 active:cursor-grabbing"
+                className="ui-focus ui-hit-target inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center text-gray-400 hover:text-gray-600 active:cursor-grabbing"
                 {...dragHandleProps}
               >
                 :::
@@ -514,7 +508,7 @@ const StoryCardStaticMeta = memo(function StoryCardStaticMeta({
           >
             <button
               type="button"
-              className="mr-1.5 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200"
+              className="ui-focus ui-hit-target mr-1.5 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200"
               aria-label={t("storyPanel.copyStoryNumber", {
                 storyNumber: story.storyNumber,
               })}
@@ -671,7 +665,7 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
         }
       >
         <div
-          className="cursor-pointer px-3 py-2"
+          className="ui-focus cursor-pointer px-3 py-2 outline-offset-[-2px]"
           role="button"
           tabIndex={0}
           aria-expanded={isExpanded}
@@ -684,7 +678,7 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
                 type="checkbox"
                 checked={isSelected}
                 onChange={(e) => onSelect(story.id, e.target.checked)}
-                className="h-3.5 w-3.5"
+                className="ui-field ui-focus ui-hit-target h-3.5 w-3.5"
                 aria-label={t("storyPanel.selectStory", {
                   title: story.title,
                 })}
@@ -694,7 +688,7 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
               <button
                 type="button"
                 aria-label={`Reorder ${story.title}`}
-                className="inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center text-gray-400 hover:text-gray-600 active:cursor-grabbing"
+                className="ui-focus ui-hit-target inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center text-gray-400 hover:text-gray-600 active:cursor-grabbing"
                 {...dragHandleProps}
               >
                 :::
@@ -702,15 +696,17 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
             ) : null}
             <Popover>
               <PopoverTrigger asChild>
-                <button
+                <Button
                   type="button"
                   title={t("storyPanel.changeType")}
-                  className="shrink-0 rounded p-0.5 text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+                  variant="ghost"
+                  size="compact"
+                  className="shrink-0"
                   disabled={busy}
                   aria-label={t("storyPanel.changeType")}
                 >
                   {STORY_TYPE_ICONS[story.type]}
-                </button>
+                </Button>
               </PopoverTrigger>
               <PopoverContent className="w-48 p-2" align="start">
                 <p className="mb-1.5 text-xs font-medium text-gray-600">
@@ -722,11 +718,7 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
                       key={t}
                       type="button"
                       disabled={busy || story.type === t}
-                      className={`rounded px-2 py-1 text-left text-xs ${
-                        story.type === t
-                          ? "bg-blue-100 font-medium text-blue-800"
-                          : "text-gray-700 hover:bg-gray-100"
-                      }`}
+                      className="ui-focus ui-hit-target rounded px-2 py-1 text-left text-xs text-[var(--color-text)] hover:bg-[var(--color-hover)] disabled:bg-[var(--color-disabled)] disabled:text-[var(--color-on-disabled)]"
                       onClick={() => {
                         void changeType(t);
                       }}
@@ -740,15 +732,17 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
             {showPointEstimation ? (
               <Popover>
                 <PopoverTrigger asChild>
-                  <button
+                  <Button
                     type="button"
                     title={t("storyPanel.changePoint")}
-                    className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200 disabled:opacity-50"
+                    variant="secondary"
+                    size="compact"
+                    className="shrink-0"
                     disabled={busy}
                     aria-label={t("storyPanel.changePoint")}
                   >
                     {story.storyPoint === null ? "\u2014" : story.storyPoint}
-                  </button>
+                  </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-2" align="start">
                   <p className="mb-1.5 text-xs font-medium text-gray-600">
@@ -756,29 +750,29 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
                   </p>
                   <div className="flex max-w-[220px] flex-wrap gap-1">
                     {pointScale.map((pt) => (
-                      <button
+                      <Button
                         key={pt}
-                        type="button"
-                        className={`rounded px-2 py-0.5 text-xs ${
-                          story.storyPoint === pt
-                            ? "bg-blue-600 text-white"
-                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                        }`}
+                        size="compact"
+                        variant={
+                          story.storyPoint === pt ? "primary" : "secondary"
+                        }
+                        aria-pressed={story.storyPoint === pt}
                         disabled={busy}
                         onClick={() => void patchStory({ storyPoint: pt })}
                       >
                         {pt}
-                      </button>
+                      </Button>
                     ))}
                     {story.storyPoint !== null ? (
-                      <button
+                      <Button
                         type="button"
-                        className="rounded px-2 py-0.5 text-xs text-gray-400 hover:text-gray-600"
+                        variant="ghost"
+                        size="compact"
                         disabled={busy}
                         onClick={() => void patchStory({ storyPoint: null })}
                       >
                         &times;
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 </PopoverContent>
@@ -824,7 +818,7 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
               >
                 <button
                   type="button"
-                  className="mr-1.5 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200"
+                  className="ui-focus ui-hit-target mr-1.5 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200"
                   aria-label={t("storyPanel.copyStoryNumber", {
                     storyNumber: story.storyNumber,
                   })}
@@ -1479,13 +1473,14 @@ function StoryPanelComponent({
             <p className="text-xs text-red-700" role="alert">
               {error}
             </p>
-            <button
+            <Button
               type="button"
-              className="mt-2 rounded border border-red-300 bg-white px-2 py-0.5 text-xs text-red-700"
+              variant="secondary"
+              className="mt-2"
               onClick={() => onRetry?.()}
             >
               {t("storyPanel.retry")}
-            </button>
+            </Button>
           </div>
         ) : showInitialLoading ? (
           <p className="rounded-md border border-dashed border-gray-300 px-3 py-6 text-center text-xs text-gray-500">
@@ -1498,21 +1493,23 @@ function StoryPanelComponent({
         ) : (
           <>
             {onLoadMore && hasNextPage && reverseOrder ? (
-              <button
+              <Button
                 type="button"
-                className="mb-2 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                variant="secondary"
+                className="mb-2 w-full"
                 onClick={onLoadMore}
                 disabled={loadingMore}
               >
                 {loadingMore
                   ? t("storyPanel.loading")
                   : t("storyPanel.loadMore")}
-              </button>
+              </Button>
             ) : null}
             {onSecondaryLoadMore && secondaryHasNextPage ? (
-              <button
+              <Button
                 type="button"
-                className="mb-2 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                variant="secondary"
+                className="mb-2 w-full"
                 onClick={onSecondaryLoadMore}
                 disabled={secondaryLoadingMore}
               >
@@ -1520,12 +1517,13 @@ function StoryPanelComponent({
                   ? t("storyPanel.loading")
                   : (secondaryLoadMoreLabel ??
                     t("storyPanel.loadMoreAdditional"))}
-              </button>
+              </Button>
             ) : null}
             {onTertiaryLoadMore && tertiaryHasNextPage ? (
-              <button
+              <Button
                 type="button"
-                className="mb-2 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                variant="secondary"
+                className="mb-2 w-full"
                 onClick={onTertiaryLoadMore}
                 disabled={tertiaryLoadingMore}
               >
@@ -1533,21 +1531,22 @@ function StoryPanelComponent({
                   ? t("storyPanel.loading")
                   : (tertiaryLoadMoreLabel ??
                     t("storyPanel.loadMoreAdditional"))}
-              </button>
+              </Button>
             ) : null}
             {panelType === "Current" &&
             onLoadMoreAccepted &&
             acceptedHasNextPage ? (
-              <button
+              <Button
                 type="button"
-                className="mb-2 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                variant="secondary"
+                className="mb-2 w-full"
                 onClick={onLoadMoreAccepted}
                 disabled={acceptedLoadingMore}
               >
                 {acceptedLoadingMore
                   ? t("storyPanel.loading")
                   : t("storyPanel.loadMoreAdditional")}
-              </button>
+              </Button>
             ) : null}
             {panelType === "Icebox" ? (
               sortable ? (
@@ -1597,7 +1596,7 @@ function StoryPanelComponent({
                       header={
                         <button
                           type="button"
-                          className={groupHeaderButtonClassName}
+                          className={`ui-focus ui-hit-target outline-offset-[-2px] ${groupHeaderButtonClassName}`}
                           onClick={() => toggleGroup(group.key)}
                         >
                           <span className="flex items-center gap-2 text-xs font-medium text-gray-700">
@@ -1714,7 +1713,7 @@ function StoryPanelComponent({
                     header={
                       <button
                         type="button"
-                        className={groupHeaderButtonClassName}
+                        className={`ui-focus ui-hit-target outline-offset-[-2px] ${groupHeaderButtonClassName}`}
                         onClick={() => toggleGroup(group.key)}
                       >
                         <span className="flex items-center gap-2 text-xs font-medium text-gray-700">
@@ -1809,9 +1808,10 @@ function StoryPanelComponent({
               })
             )}
             {onLoadMore && hasNextPage && !reverseOrder ? (
-              <button
+              <Button
                 type="button"
-                className="mt-2 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                variant="secondary"
+                className="mt-2 w-full"
                 onClick={onLoadMore}
                 disabled={loadingMore}
               >
@@ -1820,7 +1820,7 @@ function StoryPanelComponent({
                   : panelType === "Current"
                     ? t("storyPanel.loadMoreAdditional")
                     : t("storyPanel.loadMore")}
-              </button>
+              </Button>
             ) : null}
           </>
         )}

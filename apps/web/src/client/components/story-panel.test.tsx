@@ -776,6 +776,39 @@ describe("StoryPanel", () => {
     expect(onStatusChange.mock.calls[0]?.[1]).toBe("Finished");
   });
 
+  it("shows distinct accept and reject actions on delivered cards", () => {
+    const onStatusChange = vi.fn();
+    renderPanel({
+      stories: [makeStory({ status: "Delivered" })],
+      onStatusChange,
+    });
+
+    expect(screen.getByRole("button", { name: "Accept" })).toHaveClass(
+      "ui-button--primary",
+      "ui-button--compact",
+    );
+    const reject = screen.getByRole("button", { name: "Reject" });
+    expect(reject).toHaveClass("ui-button--danger", "ui-button--compact");
+    fireEvent.click(reject);
+    expect(onStatusChange).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "s1" }),
+      "Rejected",
+    );
+  });
+
+  it("does not start a feature without an estimate", () => {
+    const onStatusChange = vi.fn();
+    renderPanel({
+      stories: [makeStory({ storyPoint: null })],
+      onStatusChange,
+    });
+
+    const start = screen.getByRole("button", { name: "Start" });
+    expect(start).toBeDisabled();
+    fireEvent.click(start);
+    expect(onStatusChange).not.toHaveBeenCalled();
+  });
+
   it("toggles expand when clicking story card header region", () => {
     const onToggleExpand = vi.fn();
     renderPanel({

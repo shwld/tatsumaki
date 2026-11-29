@@ -1,3 +1,4 @@
+import { Button } from "./ui/button";
 import { type RefObject } from "react";
 import { AutoGrowSingleLineTextarea } from "./auto-grow-single-line-textarea";
 import { useTranslation } from "react-i18next";
@@ -32,7 +33,7 @@ export function StoryTitleEditPopoverFields({
         <AutoGrowSingleLineTextarea
           ref={inputRef}
           rows={1}
-          className="w-full resize-none rounded border border-gray-200 bg-white px-2 py-1 text-sm text-gray-900 focus:border-blue-300 focus:outline-none focus:ring-1 focus:ring-blue-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+          className="ui-field ui-focus ui-hit-target min-w-0 flex-1 resize-none rounded border border-gray-200 px-2 py-1 text-sm"
           value={titleDraft}
           onChange={onTitleDraftChange}
           onEnterKey={() => {
@@ -40,14 +41,13 @@ export function StoryTitleEditPopoverFields({
           }}
           onEscapeKey={onCancel}
         />
-        <button
+        <Button
           type="button"
-          className="shrink-0 rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-700"
           disabled={!trimmed || trimmed === originalTitle.trim() || isSaving}
           onClick={() => void onSave()}
         >
           {t("storyMultiPanelScreen.editTitle.save")}
-        </button>
+        </Button>
       </div>
     </>
   );

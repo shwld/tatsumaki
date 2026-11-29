@@ -1,3 +1,4 @@
+import { Button } from "./ui/button";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { Bell, Tornado } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -182,24 +183,24 @@ function LayoutContent({ children }: LayoutProps) {
         <div
           data-testid="app-header-container"
           data-hidden={hidden}
-          className={`shrink-0 overflow-hidden transition-[height] duration-200 motion-reduce:transition-none ${hidden ? "h-0" : "h-12"}`}
+          className={`shrink-0 overflow-hidden transition-[height] duration-200 motion-reduce:transition-none ${hidden ? "h-0" : "h-[var(--app-header-height,48px)]"}`}
         >
           <header
             ref={headerRef}
             onFocusCapture={reveal}
             data-testid="app-header"
-            className={`border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 transition-transform duration-200 motion-reduce:transition-none ${hidden ? "-translate-y-full" : "translate-y-0"}`}
+            className={`border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 [@media(any-pointer:coarse)]:py-[6px] transition-transform duration-200 motion-reduce:transition-none ${hidden ? "-translate-y-full" : "translate-y-0"}`}
           >
             <div className="flex min-w-0 items-center gap-3">
               <Link
                 to="/projects"
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[var(--color-text)] hover:bg-[var(--color-hover)]"
+                className="ui-button ui-button--ghost ui-button--icon ui-focus shrink-0"
                 aria-label={t("app.name")}
               >
                 <Tornado className="size-5" aria-hidden="true" />
               </Link>
               <ProjectNav />
-              <div ref={setToolbarHost} className="min-w-0 flex-1" />
+              <div ref={setToolbarHost} className="min-w-max flex-1" />
               {!isLoading && user ? (
                 <div className="relative ml-auto flex shrink-0 items-center gap-2">
                   <Popover
@@ -207,15 +208,16 @@ function LayoutContent({ children }: LayoutProps) {
                     onOpenChange={(open) => setNotificationOpen(open)}
                   >
                     <PopoverTrigger asChild>
-                      <button
+                      <Button
                         type="button"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-muted)] hover:bg-[var(--color-hover)]"
+                        variant="secondary"
+                        size="icon"
                         aria-expanded={notificationOpen}
                         aria-controls="notification-panel"
                         aria-label={t("layout.notifications.label")}
                       >
                         <Bell className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </PopoverTrigger>
                     <PopoverContent
                       id="notification-panel"
@@ -226,19 +228,16 @@ function LayoutContent({ children }: LayoutProps) {
                       className="w-80 max-w-[90vw]"
                     >
                       <header className="mb-2 flex items-center justify-between">
-                        <h2
-                          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[var(--color-text)] hover:bg-[var(--color-hover)]"
-                          aria-label={t("app.name")}
-                        >
+                        <h2 className="text-sm font-semibold">
                           {t("layout.notifications.label")}
                         </h2>
-                        <button
+                        <Button
                           type="button"
-                          className="text-xs text-[var(--color-muted)] hover:text-[var(--color-text)]"
+                          variant="ghost"
                           onClick={() => setNotificationOpen(false)}
                         >
                           {t("layout.notifications.close")}
-                        </button>
+                        </Button>
                       </header>
                       {notificationError ? (
                         <p className="rounded-md bg-red-50 px-2 py-2 text-xs text-red-700">
@@ -288,7 +287,7 @@ function LayoutContent({ children }: LayoutProps) {
                                 return (
                                   <Link
                                     to={to}
-                                    className="mt-1 block truncate text-xs text-blue-700 hover:underline"
+                                    className="ui-link ui-focus ui-hit-target mt-1 flex items-center text-xs wrap-anywhere"
                                     onClick={() => setNotificationOpen(false)}
                                   >
                                     {notification.storyTitle ??
@@ -309,9 +308,10 @@ function LayoutContent({ children }: LayoutProps) {
                     onOpenChange={setAccountOpen}
                   >
                     <DropdownMenuTrigger asChild>
-                      <button
+                      <Button
                         type="button"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-muted)] hover:bg-[var(--color-hover)]"
+                        variant="secondary"
+                        size="icon"
                         aria-label={t("layout.menu.userMenu")}
                       >
                         <Avatar
@@ -320,7 +320,7 @@ function LayoutContent({ children }: LayoutProps) {
                           gravatarUrl={user.gravatarUrl}
                           size="sm"
                         />
-                      </button>
+                      </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>
@@ -368,13 +368,13 @@ function LayoutContent({ children }: LayoutProps) {
                         </DropdownMenuRadioItem>
                       </DropdownMenuRadioGroup>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem asChild>
+                      <DropdownMenuItem className="ui-link" asChild>
                         <Link to="/account">{t("layout.menu.account")}</Link>
                       </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
+                      <DropdownMenuItem className="ui-link" asChild>
                         <Link to="/install">{t("layout.menu.install")}</Link>
                       </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
+                      <DropdownMenuItem className="ui-link" asChild>
                         <a href="/cdn-cgi/access/logout">
                           {t("layout.menu.logout")}
                         </a>

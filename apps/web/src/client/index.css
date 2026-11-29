@@ -12,6 +12,21 @@
   --color-muted: #475569;
   --color-border: #d1d5db;
   --color-hover: #e2e8f0;
+  --color-primary: #37686a;
+  --color-primary-hover: #294f52;
+  --color-on-primary: #ffffff;
+  --color-secondary: #ffffff;
+  --color-secondary-hover: #f1f5f9;
+  --color-on-secondary: #0f172a;
+  --color-secondary-border: #64748b;
+  --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
+  --color-on-danger: #ffffff;
+  --color-disabled: #e2e8f0;
+  --color-on-disabled: #526176;
+  --color-focus: #475569;
+  --color-link: #17626a;
+  --color-link-hover: #104c53;
 }
 
 :root[data-theme="dark"] {
@@ -22,6 +37,20 @@
   --color-muted: #cbd5e1;
   --color-border: #334155;
   --color-hover: #1e293b;
+  --color-primary: #90bfba;
+  --color-primary-hover: #add2cc;
+  --color-on-primary: #0f172a;
+  --color-secondary: #0f172a;
+  --color-secondary-hover: #1e293b;
+  --color-on-secondary: #e2e8f0;
+  --color-danger: #f87171;
+  --color-danger-hover: #fca5a5;
+  --color-on-danger: #0f172a;
+  --color-disabled: #263447;
+  --color-on-disabled: #94a3b8;
+  --color-focus: #cbd5e1;
+  --color-link: #8fd0cc;
+  --color-link-hover: #b3e8e4;
 }
 
 html,
@@ -116,4 +145,131 @@ body {
 
 :root[data-theme="dark"] .story-tone-delivered.story-tone-expanded {
   border-color: #fbbf24 !important;
+}
+
+@layer components {
+  .ui-focus:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    min-width: 36px;
+    padding-inline: 16px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background-color: var(--button-background);
+    color: var(--button-text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .ui-button--primary {
+    --button-background: var(--color-primary);
+    --button-hover: var(--color-primary-hover);
+    --button-text: var(--color-on-primary);
+  }
+
+  .ui-button--secondary {
+    --button-background: var(--color-secondary);
+    --button-hover: var(--color-secondary-hover);
+    --button-text: var(--color-on-secondary);
+    border-color: var(--color-secondary-border);
+  }
+
+  .ui-button--danger {
+    --button-background: var(--color-danger);
+    --button-hover: var(--color-danger-hover);
+    --button-text: var(--color-on-danger);
+  }
+
+  .ui-button--ghost {
+    --button-background: transparent;
+    --button-hover: var(--color-hover);
+    --button-text: var(--color-text);
+  }
+
+  @media (hover: hover) {
+    .ui-button:not(:disabled):hover {
+      background-color: var(--button-hover);
+    }
+  }
+
+  .ui-button:disabled {
+    border-color: transparent;
+    background-color: var(--color-disabled);
+    color: var(--color-on-disabled);
+    cursor: not-allowed;
+  }
+
+  .ui-button--compact {
+    min-height: 28px;
+    min-width: 28px;
+    padding-inline: 8px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .ui-button--icon {
+    min-height: 32px;
+    min-width: 32px;
+    padding-inline: 0;
+  }
+
+  .ui-link {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .ui-link:hover {
+    color: var(--color-link-hover);
+  }
+
+  .ui-nav-link {
+    font-weight: 500;
+  }
+
+  .ui-nav-link[aria-current="page"] {
+    color: var(--color-text);
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  .ui-field {
+    accent-color: var(--color-primary);
+  }
+
+  .ui-field:is(select, textarea, input:not([type="checkbox"], [type="radio"])) {
+    background-color: var(--color-surface);
+  }
+
+  .ui-field:disabled:is(
+      select,
+      textarea,
+      input:not([type="checkbox"], [type="radio"])
+    ) {
+    background-color: var(--color-disabled);
+    color: var(--color-on-disabled);
+    cursor: not-allowed;
+  }
+
+  @media (any-pointer: coarse) {
+    :root {
+      --app-header-height: 57px;
+    }
+
+    .ui-hit-target,
+    .ui-button {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
 }

@@ -595,11 +595,12 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     expect(currentAddStory).toBeDisabled();
     await userEvent.click(screen.getByTestId("panel-Backlog"));
     await userEvent.keyboard("c");
-    expect(
-      within(screen.getByTestId("panel-Backlog")).getByRole("dialog", {
-        name: "新規ストーリー作成",
-      }),
-    ).toBeInTheDocument();
+    const backlogAddStory = within(
+      screen.getByTestId("panel-Backlog"),
+    ).getByRole("button", { name: "+ ストーリーを追加" });
+    const dialog = screen.getByRole("dialog", { name: "新規ストーリー作成" });
+    expect(backlogAddStory).toHaveAttribute("aria-controls", dialog.id);
+    expect(backlogAddStory).toHaveAttribute("aria-expanded", "true");
 
     await act(async () => {
       resolve(

@@ -13,13 +13,13 @@ type ProjectSectionProps = {
 const TONE_CLASS: Record<ProjectSectionTone, string> = {
   default: "border-gray-200",
   notice: "border-yellow-300 bg-yellow-50",
-  danger: "border-red-200 bg-red-50",
+  danger: "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950",
 };
 
 const TITLE_CLASS: Record<ProjectSectionTone, string> = {
   default: "text-gray-900",
   notice: "text-yellow-900",
-  danger: "text-red-900",
+  danger: "text-red-900 dark:text-red-200",
 };
 
 const WIDTH_CLASS: Record<ProjectSectionWidth, string> = {

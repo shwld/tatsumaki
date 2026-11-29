@@ -31,7 +31,7 @@ function DropdownMenuContent({
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-44 overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-[var(--color-text)] shadow-md",
+          "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 overflow-x-hidden overflow-y-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-[var(--color-text)] shadow-md",
           className,
         )}
         {...props}
@@ -52,7 +52,7 @@ function DropdownMenuItem({
       data-slot="dropdown-menu-item"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-[var(--color-hover)]",
+        "ui-focus ui-hit-target relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-offset-[-2px] focus:bg-[var(--color-hover)]",
         inset && "pl-8",
         className,
       )}
@@ -70,7 +70,7 @@ function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       className={cn(
-        "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--color-hover)] data-disabled:pointer-events-none data-disabled:opacity-50",
+        "ui-focus ui-hit-target relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-offset-[-2px] focus:bg-[var(--color-hover)] data-disabled:pointer-events-none data-disabled:opacity-50",
         className,
       )}
       {...props}
@@ -118,14 +118,14 @@ function DropdownMenuRadioItem({
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--color-hover)]",
+        "ui-focus ui-hit-target relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-offset-[-2px] focus:bg-[var(--color-hover)]",
         className,
       )}
       {...props}
     >
       <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <span className="h-2 w-2 rounded-full bg-blue-600" />
+          <span className="h-2 w-2 rounded-full bg-[var(--color-primary)]" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

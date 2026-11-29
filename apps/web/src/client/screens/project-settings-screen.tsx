@@ -1,3 +1,4 @@
+import { Button } from "../components/ui/button";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
@@ -411,7 +412,7 @@ export function ProjectSettingsScreen() {
                       value={nameInput}
                       onChange={(e) => setNameInput(e.target.value)}
                       disabled={!isOwner}
-                      className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-100"
+                      className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                     />
                   </div>
 
@@ -428,14 +429,14 @@ export function ProjectSettingsScreen() {
                       onChange={(e) => setDescriptionInput(e.target.value)}
                       disabled={!isOwner}
                       rows={3}
-                      className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-100"
+                      className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                     />
                   </div>
 
-                  <label className="flex items-center gap-3">
+                  <label className="ui-hit-target flex items-center gap-3">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      className="ui-field ui-focus size-4"
                       checked={isPublicInput}
                       disabled={!isOwner}
                       onChange={(e) => setIsPublicInput(e.target.checked)}
@@ -454,7 +455,7 @@ export function ProjectSettingsScreen() {
                     </label>
                     <select
                       id="projectTimezone"
-                      className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-100"
+                      className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                       value={timezoneInput}
                       disabled={!isOwner}
                       onChange={(e) => setTimezoneInput(e.target.value)}
@@ -470,15 +471,11 @@ export function ProjectSettingsScreen() {
               </fieldset>
 
               {isOwner && (
-                <button
-                  type="submit"
-                  disabled={isSavingGeneral}
-                  className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-                >
+                <Button type="submit" disabled={isSavingGeneral}>
                   {isSavingGeneral
                     ? t("projectSettingsScreen.saving")
                     : t("projectSettingsScreen.save")}
-                </button>
+                </Button>
               )}
 
               {!isOwner && (
@@ -498,14 +495,17 @@ export function ProjectSettingsScreen() {
               </legend>
               <div className="space-y-2">
                 {POINT_SCALE_TYPES.map((scaleType) => (
-                  <label key={scaleType} className="flex items-center gap-2">
+                  <label
+                    key={scaleType}
+                    className="ui-hit-target flex items-center gap-2"
+                  >
                     <input
                       type="radio"
                       name="pointScaleType"
                       value={scaleType}
                       checked={pointScaleType === scaleType}
                       onChange={() => setPointScaleType(scaleType)}
-                      className="text-blue-600"
+                      className="ui-field ui-focus"
                     />
                     <span className="text-sm text-gray-700">
                       {t(`projectSettingsScreen.pointScale.types.${scaleType}`)}
@@ -523,24 +523,22 @@ export function ProjectSettingsScreen() {
                       value={customScaleInput}
                       onChange={(e) => setCustomScaleInput(e.target.value)}
                       placeholder="0, 1, 2, 3, 5, 8, 13"
-                      className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                      className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                     />
                   </label>
                 </div>
               ) : null}
             </fieldset>
 
-            {error ? <p className="text-sm text-red-600">{error}</p> : null}
+            {error ? (
+              <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+            ) : null}
 
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-            >
+            <Button type="submit" disabled={isSaving}>
               {isSaving
                 ? t("projectSettingsScreen.saving")
                 : t("projectSettingsScreen.save")}
-            </button>
+            </Button>
           </form>
         </ProjectSection>
 
@@ -551,10 +549,10 @@ export function ProjectSettingsScreen() {
             </p>
 
             <div className="space-y-4">
-              <label className="flex items-center gap-3">
+              <label className="ui-hit-target flex items-center gap-3">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  className="ui-field ui-focus size-4"
                   checked={project.estimateBugs}
                   disabled={isSavingEstimate || !isOwner}
                   onChange={(e) =>
@@ -566,10 +564,10 @@ export function ProjectSettingsScreen() {
                 </span>
               </label>
 
-              <label className="flex items-center gap-3">
+              <label className="ui-hit-target flex items-center gap-3">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  className="ui-field ui-focus size-4"
                   checked={project.estimateChores}
                   disabled={isSavingEstimate || !isOwner}
                   onChange={(e) =>
@@ -605,7 +603,7 @@ export function ProjectSettingsScreen() {
                 </label>
                 <select
                   id="sprintDuration"
-                  className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                  className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                   value={sprintDurationInput}
                   disabled={isSavingIteration || !isOwner}
                   onChange={(e) =>
@@ -631,7 +629,7 @@ export function ProjectSettingsScreen() {
                 </label>
                 <select
                   id="iterationStartDay"
-                  className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                  className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                   value={iterationStartDayInput}
                   disabled={isSavingIteration || !isOwner}
                   onChange={(e) =>
@@ -649,15 +647,11 @@ export function ProjectSettingsScreen() {
               </div>
 
               {isOwner ? (
-                <button
-                  type="submit"
-                  disabled={isSavingIteration}
-                  className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-                >
+                <Button type="submit" disabled={isSavingIteration}>
                   {isSavingIteration
                     ? t("projectSettingsScreen.iteration.recalculating")
                     : t("projectSettingsScreen.save")}
-                </button>
+                </Button>
               ) : null}
             </form>
 
@@ -676,7 +670,7 @@ export function ProjectSettingsScreen() {
             </p>
             <Link
               to={projectLabelsPath(projectId)}
-              className="inline-flex rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              className="ui-link ui-focus ui-hit-target inline-flex items-center text-sm font-medium"
             >
               {t("projectSettingsScreen.labels.open")}
             </Link>
@@ -690,7 +684,7 @@ export function ProjectSettingsScreen() {
             </p>
             <Link
               to={projectApiKeysPath(projectId)}
-              className="inline-flex rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              className="ui-link ui-focus ui-hit-target inline-flex items-center text-sm font-medium"
             >
               {t("projectSettingsScreen.apiKeys.open")}
             </Link>
@@ -715,13 +709,13 @@ export function ProjectSettingsScreen() {
             title={t("projectSettingsScreen.danger.title")}
             tone="danger"
           >
-            <p className="mb-3 text-sm text-red-800">
+            <p className="mb-3 text-sm text-red-800 dark:text-red-200">
               {t("projectSettingsScreen.danger.description")}
             </p>
             <form onSubmit={handleDeleteProject} className="space-y-3">
               <label
                 htmlFor="confirmProjectName"
-                className="block text-sm font-medium text-red-900"
+                className="block text-sm font-medium text-red-900 dark:text-red-200"
               >
                 {t("projectSettingsScreen.danger.confirmName")}
               </label>
@@ -732,19 +726,19 @@ export function ProjectSettingsScreen() {
                 onChange={(event) => setConfirmProjectName(event.target.value)}
                 placeholder={project.name}
                 disabled={isDeletingProject}
-                className="block w-full rounded-md border border-red-300 bg-white px-3 py-2 text-sm text-red-900"
+                className="ui-field ui-focus ui-hit-target block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
               />
-              <button
+              <Button
                 type="submit"
                 disabled={
                   isDeletingProject || confirmProjectName !== project.name
                 }
-                className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-red-300"
+                variant="danger"
               >
                 {isDeletingProject
                   ? t("projectSettingsScreen.danger.deleting")
                   : t("projectSettingsScreen.danger.delete")}
-              </button>
+              </Button>
             </form>
           </ProjectSection>
         ) : null}
