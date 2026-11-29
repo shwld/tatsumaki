@@ -1,3 +1,4 @@
+import { Button } from "./ui/button";
 import { useState } from "react";
 import { Menu } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -79,23 +80,28 @@ function ProjectNavContent({
       >
         <DropdownMenu open={open} onOpenChange={setOpen}>
           <DropdownMenuTrigger asChild>
-            <button
+            <Button
               type="button"
               aria-label={t("projectNav.menu")}
               title={t("projectNav.menu")}
               data-testid="project-nav-toggle"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-muted)] hover:bg-[var(--color-hover)]"
+              variant="secondary"
+              size="icon"
+              className="shrink-0"
             >
               <Menu className="size-4" aria-hidden />
-            </button>
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="min-w-48">
             {items.map((item) => (
-              <DropdownMenuItem key={item.to} asChild>
+              <DropdownMenuItem
+                key={item.to}
+                className="ui-link ui-nav-link ui-focus ui-hit-target outline-offset-[-2px]"
+                asChild
+              >
                 <Link
                   to={item.to}
                   aria-current={item.current ? "page" : undefined}
-                  className={item.current ? "font-semibold" : undefined}
                   onClick={() => setOpen(false)}
                 >
                   {item.label}
@@ -132,9 +138,7 @@ function ProjectNavContent({
           key={item.to}
           to={item.to}
           aria-current={item.current ? "page" : undefined}
-          className={`shrink-0 text-sm font-medium hover:underline ${
-            item.current ? "text-[var(--color-text)]" : "text-blue-700"
-          }`}
+          className="ui-link ui-nav-link ui-focus ui-hit-target inline-flex shrink-0 items-center rounded-sm px-1 text-sm font-medium outline-offset-[-2px]"
         >
           {item.label}
         </Link>

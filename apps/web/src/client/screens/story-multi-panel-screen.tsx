@@ -1,3 +1,4 @@
+import { Button } from "../components/ui/button";
 import { HeaderToolbar } from "../components/header-toolbar";
 import {
   DndContext,
@@ -1790,14 +1791,13 @@ export function StoryMultiPanelScreen() {
         const errorId = `create-story-error-${targetPanel}`;
         return (
           <div className="relative flex items-center gap-2">
-            <button
+            <Button
               type="button"
-              className="text-xs font-medium text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={readOnly || createSubmitting}
               onClick={() => openCreateForm(targetPanel)}
             >
               {t("storyMultiPanelScreen.create.button")}
-            </button>
+            </Button>
             {isOpen ? (
               <div
                 role="dialog"
@@ -1821,7 +1821,7 @@ export function StoryMultiPanelScreen() {
                     </label>
                     <select
                       id={`create-story-type-${targetPanel}`}
-                      className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                      className="ui-field ui-focus ui-hit-target w-full rounded border border-gray-300 px-2 py-1 text-xs"
                       value={selectedType}
                       disabled={createSubmitting}
                       onChange={(event) => {
@@ -1852,7 +1852,7 @@ export function StoryMultiPanelScreen() {
                   <AutoGrowSingleLineTextarea
                     id={`create-story-${targetPanel}`}
                     rows={1}
-                    className="w-full resize-none rounded border border-gray-300 px-2 py-1 text-xs"
+                    className="ui-focus ui-hit-target w-full resize-none rounded border border-gray-300 px-2 py-1 text-xs"
                     placeholder={t(
                       isRelease
                         ? "storyMultiPanelScreen.create.releaseNamePlaceholder"
@@ -1878,7 +1878,7 @@ export function StoryMultiPanelScreen() {
                       <input
                         id={`create-release-date-${targetPanel}`}
                         type="date"
-                        className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                        className="ui-field ui-focus ui-hit-target w-full rounded border border-gray-300 px-2 py-1 text-xs"
                         aria-describedby={createError ? errorId : undefined}
                         value={createReleaseDate}
                         disabled={createSubmitting}
@@ -1889,24 +1889,23 @@ export function StoryMultiPanelScreen() {
                       />
                     </div>
                   ) : null}
-                  <div className="flex items-center justify-end gap-1">
-                    <button
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button
                       type="button"
-                      className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700"
+                      variant="secondary"
                       onClick={closeCreateForm}
                       disabled={createSubmitting}
                     >
                       {t("storyMultiPanelScreen.create.cancel")}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="submit"
-                      className="rounded bg-blue-700 px-2 py-1 text-xs text-white disabled:opacity-60"
                       disabled={createSubmitting || readOnly}
                     >
                       {createSubmitting
                         ? t("storyMultiPanelScreen.create.submitting")
                         : t("storyMultiPanelScreen.create.submit")}
-                    </button>
+                    </Button>
                   </div>
                   {createError ? (
                     <span
@@ -2160,7 +2159,7 @@ export function StoryMultiPanelScreen() {
                 <div className="ml-auto">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button
+                      <Button
                         type="button"
                         aria-label={t(
                           "storyMultiPanelScreen.panelMenu.settingsLabel",
@@ -2168,11 +2167,13 @@ export function StoryMultiPanelScreen() {
                         title={t(
                           "storyMultiPanelScreen.panelMenu.settingsLabel",
                         )}
-                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-700 hover:bg-gray-300"
+                        variant="secondary"
+                        size="icon"
+                        className="shrink-0"
                         data-testid="panel-actions-toggle"
                       >
                         <LayoutPanelLeft className="size-4" aria-hidden />
-                      </button>
+                      </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                       align="end"
@@ -2186,7 +2187,7 @@ export function StoryMultiPanelScreen() {
                         <DropdownMenuCheckboxItem
                           key={panel}
                           checked={visibility[panel]}
-                          className="text-xs"
+                          className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
                           onCheckedChange={(checked) => {
                             const on = checked === true;
                             if (on !== visibility[panel]) togglePanel(panel);
@@ -2199,7 +2200,7 @@ export function StoryMultiPanelScreen() {
                       <DropdownMenuSeparator />
                       <DropdownMenuCheckboxItem
                         checked={showLabels}
-                        className="text-xs"
+                        className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
                         onCheckedChange={() => toggleShowLabels()}
                         data-testid="panel-toggle-labels"
                       >
@@ -2207,7 +2208,7 @@ export function StoryMultiPanelScreen() {
                       </DropdownMenuCheckboxItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
-                        className="text-xs"
+                        className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
                         onSelect={() => {
                           toggleCurrentBacklogMode();
                         }}
@@ -2225,7 +2226,7 @@ export function StoryMultiPanelScreen() {
                 </div>
 
                 {/* Advanced search toggle */}
-                <button
+                <Button
                   type="button"
                   aria-label={t(
                     "storyMultiPanelScreen.panelMenu.advancedSearch",
@@ -2233,15 +2234,13 @@ export function StoryMultiPanelScreen() {
                   title={t("storyMultiPanelScreen.panelMenu.advancedSearch")}
                   aria-pressed={showSearchBar}
                   data-testid="advanced-search-toggle"
-                  className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors ${
-                    showSearchBar
-                      ? "bg-blue-700 text-white"
-                      : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                  }`}
+                  variant={showSearchBar ? "primary" : "secondary"}
+                  size="icon"
+                  className="shrink-0"
                   onClick={() => setShowSearchBar((v) => !v)}
                 >
                   <Search className="size-4" aria-hidden />
-                </button>
+                </Button>
               </>
             </div>
           </HeaderToolbar>
@@ -2285,9 +2284,9 @@ export function StoryMultiPanelScreen() {
                   {t("storyMultiPanelScreen.poker.title")}
                 </p>
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
                     type="button"
-                    className="rounded border border-gray-200 bg-white px-2 py-0.5 text-xs text-gray-700"
+                    variant="secondary"
                     onClick={() => setIsPokerPanelCollapsed((v) => !v)}
                   >
                     {isPokerPanelCollapsed ? (
@@ -2301,10 +2300,10 @@ export function StoryMultiPanelScreen() {
                         <ChevronUp className="size-3" aria-hidden />
                       </span>
                     )}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="text-xs font-medium text-blue-700"
+                    variant="ghost"
                     onClick={() => {
                       void (async () => {
                         const sessionId = pokerSessionState.session?.id;
@@ -2349,7 +2348,7 @@ export function StoryMultiPanelScreen() {
                     }}
                   >
                     {t("storyMultiPanelScreen.poker.close")}
-                  </button>
+                  </Button>
                 </div>
               </div>
               {!isPokerPanelCollapsed ? (
@@ -2374,15 +2373,15 @@ export function StoryMultiPanelScreen() {
 
         {/* Bulk operations bar */}
         {selectedVisibleStoryIds.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-3 border-b border-blue-200 bg-blue-50 px-4 py-2">
-            <span className="text-xs font-medium text-blue-900">
+          <div className="flex flex-wrap items-center gap-3 border-b border-blue-200 bg-blue-50 px-4 py-2 dark:border-sky-900 dark:bg-sky-950">
+            <span className="text-xs font-medium text-blue-900 dark:text-sky-100">
               {t("storyMultiPanelScreen.bulk.selectedCount", {
                 count: selectedVisibleStoryIds.length,
               })}
             </span>
-            <button
+            <Button
               type="button"
-              className="text-xs font-medium text-blue-700 underline"
+              variant="ghost"
               onClick={() => {
                 if (allVisibleSelected) {
                   setSelectedStoryIds(new Set());
@@ -2396,17 +2395,17 @@ export function StoryMultiPanelScreen() {
               {allVisibleSelected
                 ? t("storyMultiPanelScreen.bulk.clearAllSelection")
                 : t("storyMultiPanelScreen.bulk.selectAll")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="text-xs font-medium text-blue-700 underline"
+              variant="ghost"
               onClick={() => setSelectedStoryIds(new Set())}
             >
               {t("storyMultiPanelScreen.bulk.clearSelection")}
-            </button>
+            </Button>
 
             <select
-              className="rounded-md border border-gray-300 bg-white px-2 py-0.5 text-xs text-gray-900"
+              className="ui-focus ui-hit-target max-w-full rounded-md border border-gray-300 bg-[var(--color-surface)] px-2 py-0.5 text-xs"
               value={bulkStatus}
               onChange={(e) => setBulkStatus(e.target.value as StoryStatus)}
             >
@@ -2420,9 +2419,8 @@ export function StoryMultiPanelScreen() {
                 </option>
               ))}
             </select>
-            <button
+            <Button
               type="button"
-              className="rounded-md bg-blue-700 px-2 py-0.5 text-xs font-medium text-white disabled:bg-blue-300"
               onClick={() => void handleBulkStatusChange()}
               disabled={
                 readOnly ||
@@ -2434,12 +2432,12 @@ export function StoryMultiPanelScreen() {
               {bulkStatusMutation.isPending
                 ? t("storyMultiPanelScreen.bulk.updating")
                 : t("storyMultiPanelScreen.bulk.applyStatus")}
-            </button>
+            </Button>
 
             {projectLabels.length > 0 ? (
               <>
                 <select
-                  className="rounded-md border border-gray-300 bg-white px-2 py-0.5 text-xs text-gray-900"
+                  className="ui-focus ui-hit-target max-w-full rounded-md border border-gray-300 bg-[var(--color-surface)] px-2 py-0.5 text-xs"
                   value={bulkLabelId}
                   onChange={(e) => setBulkLabelId(e.target.value)}
                 >
@@ -2452,9 +2450,8 @@ export function StoryMultiPanelScreen() {
                     </option>
                   ))}
                 </select>
-                <button
+                <Button
                   type="button"
-                  className="rounded-md bg-blue-700 px-2 py-0.5 text-xs font-medium text-white disabled:bg-blue-300"
                   onClick={() => void handleBulkAddLabel()}
                   disabled={
                     readOnly ||
@@ -2466,7 +2463,7 @@ export function StoryMultiPanelScreen() {
                   {bulkLabelMutation.isPending
                     ? t("storyMultiPanelScreen.bulk.addingLabel")
                     : t("storyMultiPanelScreen.bulk.addLabel")}
-                </button>
+                </Button>
               </>
             ) : null}
           </div>
@@ -2506,13 +2503,13 @@ export function StoryMultiPanelScreen() {
             <p className="text-sm text-gray-700">
               {t("storyMultiPanelScreen.search.noResults")}
             </p>
-            <button
+            <Button
               type="button"
-              className="rounded-md border border-gray-300 bg-white px-3 py-1 text-xs text-gray-700"
+              variant="secondary"
               onClick={() => setSearchParams(new URLSearchParams())}
             >
               {t("storyMultiPanelScreen.search.clearAll")}
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -2557,14 +2554,14 @@ export function StoryMultiPanelScreen() {
                           key={panel}
                           type="button"
                           onClick={() => setActiveTab(panel)}
-                          className={`flex-1 px-3 py-2 text-center text-sm font-medium ${
+                          className={`ui-focus ui-hit-target flex-1 wrap-anywhere border-b-2 px-2 py-2 text-center text-sm font-medium outline-offset-[-2px] ${
                             (
                               displayVisiblePanels.includes(activeTab)
                                 ? activeTab
                                 : displayVisiblePanels[0]
                             ) === panel
-                              ? "border-b-2 border-blue-600 text-blue-600"
-                              : "text-gray-500 hover:text-gray-700"
+                              ? "border-[var(--color-link)] text-[var(--color-link)]"
+                              : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-text)]"
                           }`}
                           data-testid={`panel-tab-${panel}`}
                         >
@@ -2579,7 +2576,7 @@ export function StoryMultiPanelScreen() {
                           onOpenChange={setMobileMenuOpen}
                         >
                           <DropdownMenuTrigger asChild>
-                            <button
+                            <Button
                               type="button"
                               aria-label={t(
                                 "storyMultiPanelScreen.panelMenu.mobileMenu",
@@ -2589,11 +2586,13 @@ export function StoryMultiPanelScreen() {
                               title={t(
                                 "storyMultiPanelScreen.panelMenu.mobileMenu",
                               )}
-                              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-700 hover:bg-gray-300"
+                              variant="secondary"
+                              size="icon"
+                              className="shrink-0"
                               data-testid="mobile-sub-header-menu-toggle"
                             >
                               <Menu className="size-4" aria-hidden />
-                            </button>
+                            </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent
                             id="mobile-sub-header-menu"
@@ -2608,7 +2607,7 @@ export function StoryMultiPanelScreen() {
                               <DropdownMenuCheckboxItem
                                 key={panel}
                                 checked={visibility[panel]}
-                                className="text-xs"
+                                className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
                                 onCheckedChange={(checked) => {
                                   const on = checked === true;
                                   if (on !== visibility[panel])
@@ -2623,7 +2622,7 @@ export function StoryMultiPanelScreen() {
                             <DropdownMenuSeparator />
                             <DropdownMenuCheckboxItem
                               checked={showLabels}
-                              className="text-xs"
+                              className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
                               onCheckedChange={() => {
                                 toggleShowLabels();
                                 setMobileMenuOpen(false);
@@ -2634,7 +2633,7 @@ export function StoryMultiPanelScreen() {
                             </DropdownMenuCheckboxItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
-                              className="text-xs"
+                              className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
                               onSelect={() => {
                                 toggleCurrentBacklogMode();
                                 setMobileMenuOpen(false);
@@ -2650,7 +2649,7 @@ export function StoryMultiPanelScreen() {
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
-                              className="text-xs"
+                              className="ui-focus ui-hit-target text-xs outline-offset-[-2px]"
                               onSelect={() => {
                                 setShowSearchBar((v) => !v);
                                 setMobileMenuOpen(false);

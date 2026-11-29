@@ -1,3 +1,4 @@
+import { Button } from "./ui/button";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { useProjectOperations } from "../hooks/use-project-operations";
@@ -61,13 +62,9 @@ export function ProjectUsageSection({ projectId }: { projectId: string }) {
               )}
             </p>
             {mode === "unavailable" ? null : (
-              <button
-                type="button"
-                className={OPERATION_BUTTON_CLASS}
-                onClick={reload}
-              >
+              <Button type="button" variant="secondary" onClick={reload}>
                 {t("projectUsage.retry")}
-              </button>
+              </Button>
             )}
           </div>
         ) : null}

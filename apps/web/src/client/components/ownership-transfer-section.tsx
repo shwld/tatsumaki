@@ -1,3 +1,4 @@
+import { Button } from "./ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthError } from "../contexts/auth-error-context";
@@ -28,9 +29,6 @@ type ErrorKey =
   | "invalidRecipient"
   | "notPending"
   | "projectDeleting";
-
-const BUTTON_CLASS =
-  "inline-flex min-h-11 items-center justify-center rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-800 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 
 const ERROR_BY_CODE: Record<string, ErrorKey> = {
   already_pending: "alreadyPending",
@@ -253,9 +251,9 @@ export function OwnershipTransferSection({
             <p role="alert" className="text-red-600">
               {t("ownershipTransferSection.error")}
             </p>
-            <button type="button" className={BUTTON_CLASS} onClick={reload}>
+            <Button type="button" variant="secondary" onClick={reload}>
               {t("ownershipTransferSection.retry")}
-            </button>
+            </Button>
           </div>
         ) : state.transfer && state.transfer.state === "pending" ? (
           <div className="space-y-2">
@@ -277,14 +275,13 @@ export function OwnershipTransferSection({
             </p>
             {state.transfer.role === "recipient" &&
             state.transfer.acquisition === "available" ? (
-              <button
+              <Button
                 type="button"
-                className={BUTTON_CLASS}
                 disabled={busy}
                 onClick={() => void startAcquisition(state.transfer?.id ?? "")}
               >
                 {t("ownershipTransferSection.recipient.proceed")}
-              </button>
+              </Button>
             ) : null}
             <p>
               {t("ownershipTransferSection.expiresAt", {
@@ -293,9 +290,9 @@ export function OwnershipTransferSection({
                 }).format(new Date(state.transfer.expiresAt)),
               })}
             </p>
-            <button
+            <Button
               type="button"
-              className={BUTTON_CLASS}
+              variant="secondary"
               disabled={busy}
               onClick={() =>
                 void send(
@@ -307,7 +304,7 @@ export function OwnershipTransferSection({
               {state.transfer.role === "requester"
                 ? t("ownershipTransferSection.requester.cancel")
                 : t("ownershipTransferSection.recipient.decline")}
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="space-y-3">
@@ -366,13 +363,9 @@ export function OwnershipTransferSection({
                   </select>
                 </label>
                 <p>{t("ownershipTransferSection.confirmNotice")}</p>
-                <button
-                  type="submit"
-                  className={BUTTON_CLASS}
-                  disabled={busy || recipient === ""}
-                >
+                <Button type="submit" disabled={busy || recipient === ""}>
                   {t("ownershipTransferSection.submit")}
-                </button>
+                </Button>
               </form>
             )}
           </div>
