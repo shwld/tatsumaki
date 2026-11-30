@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { hostedRateLimits } from "./hosted-rate-limits";
 
 const inputSchema = z.object({
+  workerName: z.string().min(1),
   databaseId: z.string().uuid(),
   databaseName: z.string().min(1),
   oauthKvNamespaceId: z.string().regex(/^[a-f0-9]{32}$/),
@@ -18,6 +20,7 @@ export function createPreviewConfig(
     ...base,
     previews: {
       vars: { CHECKOUT_ENABLED: "false" },
+      ratelimits: hostedRateLimits(`${resources.workerName}:preview`),
       d1_databases: [
         {
           binding: "DB",

@@ -18,6 +18,7 @@ try {
     await readFile(join(webDir, "wrangler.toml"), "utf8"),
   );
   const config = createPreviewConfig(base, {
+    workerName,
     databaseId: process.env.PREVIEW_D1_DATABASE_ID,
     databaseName: process.env.PREVIEW_D1_DATABASE_NAME,
     oauthKvNamespaceId: process.env.PREVIEW_OAUTH_KV_NAMESPACE_ID,

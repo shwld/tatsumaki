@@ -6,12 +6,14 @@ import {
   deploymentCommands,
 } from "../scripts/deploy-config";
 import { createPreviewConfig } from "../scripts/preview-config";
+import { hostedRateLimits } from "../scripts/hosted-rate-limits";
 
 describe("preview configuration", () => {
   it("uses dedicated resources and leaves hosted mode unset", () => {
     const config = createPreviewConfig(
       { name: "app" },
       {
+        workerName: "example-staging",
         databaseId: "00000000-0000-4000-8000-000000000000",
         databaseName: "preview-db",
         oauthKvNamespaceId: "1".repeat(32),
@@ -29,6 +31,14 @@ describe("preview configuration", () => {
       config.previews.r2_buckets.map((entry) => entry.bucket_name),
     ).toEqual(["preview-attachments", "preview-avatars", "preview-artifacts"]);
     expect(config.previews).not.toHaveProperty("services");
+    const stagingLimits = hostedRateLimits("example-staging");
+    expect(
+      config.previews.ratelimits.every((entry) =>
+        stagingLimits.every(
+          (staging) => staging.namespace_id !== entry.namespace_id,
+        ),
+      ),
+    ).toBe(true);
   });
 
   it("rejects incomplete resource settings", () => {
