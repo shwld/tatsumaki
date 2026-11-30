@@ -4,6 +4,7 @@ dist/
 .dev.vars
 wrangler.deploy.toml
 .wrangler-deploy-*.json
+.wrangler-preview-*.json
 test-results/
 playwright-report/
 playwright-report-artifact-sandbox/

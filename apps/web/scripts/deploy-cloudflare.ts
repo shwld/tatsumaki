@@ -31,8 +31,25 @@ try {
   const config = createDeploymentConfig(base, {
     controlPlaneService: process.env.CONTROL_PLANE_SERVICE,
     d1DatabaseId: process.env.CLOUDFLARE_D1_DATABASE_ID,
+    d1DatabaseName: process.env.DEPLOY_D1_DATABASE_NAME,
     oauthKvNamespaceId: process.env.CLOUDFLARE_OAUTH_KV_NAMESPACE_ID,
+    workerName: process.env.DEPLOY_WORKER_NAME,
+    r2Buckets: process.env.DEPLOY_WORKER_NAME
+      ? {
+          STORY_ATTACHMENTS: process.env.DEPLOY_STORY_ATTACHMENTS_BUCKET ?? "",
+          USER_AVATARS: process.env.DEPLOY_USER_AVATARS_BUCKET ?? "",
+          ARTIFACTS: process.env.DEPLOY_ARTIFACTS_BUCKET ?? "",
+        }
+      : undefined,
   });
+  if (
+    process.env.WRANGLER_CI_OVERRIDE_NAME &&
+    config.name !== process.env.WRANGLER_CI_OVERRIDE_NAME
+  ) {
+    throw new Error(
+      "Build Worker name does not match deployment configuration.",
+    );
+  }
   const generatedPath = join(
     dirname(configPath),
     `.wrangler-deploy-${randomUUID()}.json`,
