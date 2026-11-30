@@ -5,6 +5,46 @@ import {
   createDeploymentConfig,
   deploymentCommands,
 } from "../scripts/deploy-config";
+import { createPreviewConfig } from "../scripts/preview-config";
+import { hostedRateLimits } from "../scripts/hosted-rate-limits";
+
+describe("preview configuration", () => {
+  it("uses dedicated resources and leaves hosted mode unset", () => {
+    const config = createPreviewConfig(
+      { name: "app" },
+      {
+        workerName: "example-staging",
+        databaseId: "00000000-0000-4000-8000-000000000000",
+        databaseName: "preview-db",
+        oauthKvNamespaceId: "1".repeat(32),
+        storyAttachmentsBucket: "preview-attachments",
+        userAvatarsBucket: "preview-avatars",
+        artifactsBucket: "preview-artifacts",
+      },
+    );
+    expect(config.previews.vars).toEqual({ CHECKOUT_ENABLED: "false" });
+    expect(config.previews.d1_databases[0].database_id).toBe(
+      "00000000-0000-4000-8000-000000000000",
+    );
+    expect(config.previews.kv_namespaces[0].id).toBe("1".repeat(32));
+    expect(
+      config.previews.r2_buckets.map((entry) => entry.bucket_name),
+    ).toEqual(["preview-attachments", "preview-avatars", "preview-artifacts"]);
+    expect(config.previews).not.toHaveProperty("services");
+    const stagingLimits = hostedRateLimits("example-staging");
+    expect(
+      config.previews.ratelimits.every((entry) =>
+        stagingLimits.every(
+          (staging) => staging.namespace_id !== entry.namespace_id,
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects incomplete resource settings", () => {
+    expect(() => createPreviewConfig({}, {})).toThrow();
+  });
+});
 
 const readTrackedConfig = () =>
   unstable_readConfig({
@@ -23,6 +63,45 @@ describe("deployment configuration", () => {
       head_sampling_rate: 1,
       logs: { invocation_logs: false },
     });
+  });
+
+  it("targets the specified Worker and R2 resources for hosted deployment", () => {
+    const result = createDeploymentConfig(readTrackedConfig(), {
+      workerName: "example-staging",
+      controlPlaneService: "example-control-plane-staging",
+      d1DatabaseId: "00000000-0000-4000-8000-000000000000",
+      d1DatabaseName: "staging-db",
+      oauthKvNamespaceId: "1".repeat(32),
+      r2Buckets: {
+        STORY_ATTACHMENTS: "staging-attachments",
+        USER_AVATARS: "staging-avatars",
+        ARTIFACTS: "staging-artifacts",
+      },
+    });
+    expect(result.name).toBe("example-staging");
+    expect(result.workers_dev).toBe(false);
+    expect(result.preview_urls).toBe(false);
+    expect(result.r2_buckets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          binding: "STORY_ATTACHMENTS",
+          bucket_name: "staging-attachments",
+        }),
+        expect.objectContaining({
+          binding: "USER_AVATARS",
+          bucket_name: "staging-avatars",
+        }),
+        expect.objectContaining({
+          binding: "ARTIFACTS",
+          bucket_name: "staging-artifacts",
+        }),
+      ]),
+    );
+    expect(() =>
+      createDeploymentConfig(readTrackedConfig(), {
+        workerName: "example-staging",
+      }),
+    ).toThrow();
   });
 
   const base = {
