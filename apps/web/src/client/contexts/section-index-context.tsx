@@ -2,9 +2,12 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
+  useRef,
   useState,
 } from "react";
+import { useLocation } from "react-router";
 
 type RegisterSection = (anchorId: string, title: string) => () => void;
 
@@ -22,7 +25,23 @@ export function useSectionIndex() {
         return next;
       });
   }, []);
+  useRestoreFragment(titles);
   return { titles, register };
+}
+
+// セクションは読み込み後に描画されるため、URL を開いた時点のブラウザの移動は届かない。
+function useRestoreFragment(titles: ReadonlyMap<string, string>) {
+  const anchorId = useLocation().hash.slice(1);
+  const pending = useRef(anchorId);
+  useEffect(() => {
+    // 描画を待つ間に利用者が別の場所へ移動したら、後から引き戻さない。
+    if (anchorId !== pending.current) pending.current = "";
+    if (!titles.has(pending.current)) return;
+    const section = document.getElementById(pending.current);
+    pending.current = "";
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView();
+  }, [anchorId, titles]);
 }
 
 export function useSectionIndexEntry(

@@ -29,9 +29,9 @@ const mockProject = {
   updatedAt: "2024-01-01",
 };
 
-function renderScreen() {
+function renderScreen(hash = "") {
   return render(
-    <MemoryRouter initialEntries={["/projects/p1/settings"]}>
+    <MemoryRouter initialEntries={[`/projects/p1/settings${hash}`]}>
       <AuthErrorProvider>
         <ToastProvider>
           <Routes>
@@ -619,6 +619,23 @@ describe("ProjectSettingsScreen", () => {
         }),
       ).toHaveAttribute("tabindex", "-1");
       expect(name).toHaveValue("Unsaved name");
+    });
+
+    it("moves to the section named by the URL once it is rendered", async () => {
+      await i18n.changeLanguage("ja");
+      mockScreen("owner", "control-plane");
+      const scrolled: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        scrolled.push(this.id);
+      };
+
+      renderScreen("#settings-usage");
+
+      await waitFor(() => {
+        expect(scrolled).toEqual(["settings-usage"]);
+      });
+      expect(document.activeElement).toHaveAttribute("id", "settings-usage");
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
     });
   });
 });
