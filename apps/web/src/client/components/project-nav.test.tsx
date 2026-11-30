@@ -47,7 +47,6 @@ const destinations = [
   ["ベロシティ", "Velocity", "/projects/p1/velocity"],
   ["エピック", "Epics", "/projects/p1/epics"],
   ["ストーリーマップ", "Story Map", "/projects/p1/story-maps"],
-  ["プロジェクト履歴", "Project History", "/projects/p1/history"],
   ["Artifacts", "Artifacts", "/projects/p1/artifacts"],
   ["メンバー", "Members", "/projects/p1/members"],
   ["設定", "Settings", "/projects/p1/settings"],
@@ -59,7 +58,7 @@ describe.each([
 ] as const)("$layout project menu language", ({ layout, width, role }) => {
   it("follows a language switch for visible and accessible names", async () => {
     setWidth(width);
-    setup("/projects/p1/history");
+    setup("/projects/p1/settings");
     if (layout === "narrow") {
       await userEvent.click(screen.getByRole("button", { name: "メニュー" }));
     }
@@ -80,10 +79,11 @@ describe.each([
         href,
       );
     }
-    expect(screen.getByRole(role, { name: "Project History" })).toHaveAttribute(
+    expect(screen.getByRole(role, { name: "Settings" })).toHaveAttribute(
       "aria-current",
       "page",
     );
+    expect(screen.queryByRole(role, { name: "Project History" })).toBeNull();
     if (layout === "narrow") {
       expect(screen.getByTestId("project-nav-toggle")).toHaveAccessibleName(
         "Menu",
@@ -93,7 +93,7 @@ describe.each([
 });
 
 it("shows the same menu with project name on non-stories project screens and marks the current page", async () => {
-  setup("/projects/p1/history");
+  setup("/projects/p1/members");
   const nav = screen.getByRole("navigation", { name: "プロジェクトメニュー" });
   expect(nav).toBeInTheDocument();
   await waitFor(() =>
@@ -103,9 +103,11 @@ it("shows the same menu with project name on non-stories project screens and mar
     "href",
     "/projects/p1",
   );
-  expect(
-    screen.getByRole("link", { name: "プロジェクト履歴" }),
-  ).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: "メンバー" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(screen.queryByRole("link", { name: "プロジェクト履歴" })).toBeNull();
   expect(screen.getByRole("link", { name: "設定" })).not.toHaveAttribute(
     "aria-current",
   );

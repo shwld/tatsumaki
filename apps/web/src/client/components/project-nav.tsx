@@ -7,7 +7,6 @@ import { useBreakpoint } from "../hooks/use-breakpoint";
 import { projectArtifactsPath } from "../lib/artifact-routes";
 import {
   projectEpicsPath,
-  projectHistoryPath,
   projectMembersPath,
   projectSettingsPath,
   projectStoriesPath,
@@ -58,7 +57,6 @@ function ProjectNavContent({
       to: projectStoryMapsPath(projectId),
       label: t("projectNav.storyMaps"),
     },
-    { to: projectHistoryPath(projectId), label: t("projectNav.history") },
     { to: projectArtifactsPath(projectId), label: t("projectNav.artifacts") },
     { to: projectMembersPath(projectId), label: t("projectNav.members") },
     { to: projectSettingsPath(projectId), label: t("projectNav.settings") },

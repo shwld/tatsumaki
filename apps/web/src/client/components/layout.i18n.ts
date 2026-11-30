@@ -10,6 +10,7 @@ export const layoutJa = {
       empty: "新しい通知はありません。",
       loadError: "通知一覧の読み込みに失敗しました",
       fallbackInvitationTitle: "招待を確認する",
+      projectHistory: "プロジェクト履歴",
       kind: {
         statusChanged: "ステータス変更",
         estimateChanged: "見積もり変更",
@@ -49,6 +50,7 @@ export const layoutEn = {
       empty: "No new notifications.",
       loadError: "Failed to load notifications",
       fallbackInvitationTitle: "Review invitation",
+      projectHistory: "Project History",
       kind: {
         statusChanged: "Status change",
         estimateChanged: "Estimate change",
