@@ -30,7 +30,10 @@ const configSchema = z
 type DeploymentOverrides = {
   controlPlaneService?: string;
   d1DatabaseId?: string;
+  d1DatabaseName?: string;
   oauthKvNamespaceId?: string;
+  workerName?: string;
+  r2Buckets?: Record<string, string>;
 };
 
 const d1IdSchema = z.string().uuid();
@@ -41,6 +44,52 @@ export function createDeploymentConfig(
   overrides: DeploymentOverrides = {},
 ) {
   const config = configSchema.parse(input);
+  if (overrides.workerName || overrides.r2Buckets) {
+    const buckets = z
+      .array(
+        z
+          .object({ binding: z.string(), bucket_name: z.string() })
+          .passthrough(),
+      )
+      .parse(config.r2_buckets);
+    const names = overrides.r2Buckets;
+    if (
+      !overrides.workerName ||
+      !names ||
+      ["STORY_ATTACHMENTS", "USER_AVATARS", "ARTIFACTS"].some(
+        (name) => !names[name],
+      )
+    ) {
+      throw new Error(
+        "Worker name and all R2 bucket names are required together.",
+      );
+    }
+    if (
+      !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(overrides.workerName) ||
+      !overrides.controlPlaneService ||
+      !overrides.d1DatabaseId ||
+      !overrides.d1DatabaseName ||
+      !overrides.oauthKvNamespaceId
+    ) {
+      throw new Error(
+        "A valid Worker name and all hosted resource settings are required together.",
+      );
+    }
+    if (
+      ["STORY_ATTACHMENTS", "USER_AVATARS", "ARTIFACTS"].some(
+        (name) => !buckets.some((bucket) => bucket.binding === name),
+      )
+    ) {
+      throw new Error("Deployment config must contain all R2 bindings.");
+    }
+    config.name = overrides.workerName;
+    config.workers_dev = false;
+    config.preview_urls = false;
+    config.r2_buckets = buckets.map((bucket) => ({
+      ...bucket,
+      bucket_name: names[bucket.binding] ?? bucket.bucket_name,
+    }));
+  }
   const service = overrides.controlPlaneService;
   if (
     service === undefined &&
@@ -63,7 +112,13 @@ export function createDeploymentConfig(
     : undefined;
   const d1Databases = config.d1_databases?.map((binding) =>
     binding.binding === "DB" && d1DatabaseId
-      ? { ...binding, database_id: d1DatabaseId }
+      ? {
+          ...binding,
+          database_id: d1DatabaseId,
+          ...(overrides.d1DatabaseName
+            ? { database_name: overrides.d1DatabaseName }
+            : {}),
+        }
       : binding,
   );
   const kvNamespaces = config.kv_namespaces?.map((binding) =>
