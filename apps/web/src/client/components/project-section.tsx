@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from "react";
+import { useSectionIndexEntry } from "../contexts/section-index-context";
 import { CONTENT_WIDTH_CLASS, type ContentWidth } from "./content-width";
 
 type ProjectSectionTone = "default" | "notice" | "danger";
@@ -7,6 +8,7 @@ type ProjectSectionProps = {
   title: string;
   tone?: ProjectSectionTone;
   width?: ContentWidth;
+  anchorId?: string;
   children: ReactNode;
 };
 
@@ -26,13 +28,19 @@ export function ProjectSection({
   title,
   tone = "default",
   width = "readable",
+  anchorId,
   children,
 }: ProjectSectionProps) {
   const headingId = useId();
+  useSectionIndexEntry(anchorId, title);
   return (
     <section
+      id={anchorId}
+      // ページ内リンクの移動先がフォーカスを受け取り、キーボード操作をそのセクションから続けられるようにする。
+      tabIndex={anchorId ? -1 : undefined}
       aria-labelledby={headingId}
-      className={`mt-6 rounded-md border p-4 ${TONE_CLASS[tone]} ${CONTENT_WIDTH_CLASS[width]}`.trimEnd()}
+      // scroll-mt は、移動直後に畳まれるアプリヘッダーの高さ分だけ見出しが画面外へ出るのを防ぐ。
+      className={`ui-focus mt-6 scroll-mt-16 rounded-md border p-4 ${TONE_CLASS[tone]} ${CONTENT_WIDTH_CLASS[width]}`.trimEnd()}
     >
       <h2
         id={headingId}

@@ -7,8 +7,13 @@ import { ProjectPage } from "../components/project-page";
 import { ProjectSection } from "../components/project-section";
 import { OwnershipTransferSection } from "../components/ownership-transfer-section";
 import { ProjectUsageSection } from "../components/project-usage-section";
+import { SectionIndex } from "../components/section-index";
 import { useAuthError } from "../contexts/auth-error-context";
 import { useProjectName } from "../contexts/project-name-context";
+import {
+  SectionIndexContext,
+  useSectionIndex,
+} from "../contexts/section-index-context";
 import { useToast } from "../contexts/toast-context";
 import { isAuthError } from "../lib/api-error";
 import {
@@ -31,6 +36,21 @@ import {
   TIMEZONE_OPTIONS,
 } from "../types/project";
 
+const SECTION_ANCHOR = {
+  general: "settings-general",
+  pointScale: "settings-point-scale",
+  estimate: "settings-estimate",
+  iteration: "settings-iteration",
+  labels: "settings-labels",
+  apiKeys: "settings-api-keys",
+  usage: "settings-usage",
+  ownershipTransfer: "settings-ownership-transfer",
+  danger: "settings-delete",
+} as const;
+
+// 索引の並びは画面上のセクションの順にそろえる。
+const SECTION_ANCHOR_ORDER = Object.values(SECTION_ANCHOR);
+
 async function isProjectSuspended(response: Response): Promise<boolean> {
   if (response.status !== 403) return false;
   try {
@@ -48,6 +68,7 @@ export function ProjectSettingsScreen() {
   const { notifySessionExpired } = useAuthError();
   const { showToast } = useToast();
   const { refresh: refreshProjectName } = useProjectName();
+  const sectionIndex = useSectionIndex();
   const [project, setProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -421,359 +442,395 @@ export function ProjectSettingsScreen() {
 
   return (
     <ProjectPage title={t("projectSettingsScreen.title")}>
-      <div className="space-y-6">
-        {project ? (
-          <ProjectSection title={t("projectSettingsScreen.general.title")}>
-            <form onSubmit={handleGeneralSubmit} className="mt-3 space-y-4">
+      <SectionIndex
+        label={t("projectSettingsScreen.sectionIndex")}
+        anchorIds={SECTION_ANCHOR_ORDER}
+        titles={sectionIndex.titles}
+      />
+      <SectionIndexContext.Provider value={sectionIndex.register}>
+        <div className="space-y-6">
+          {project ? (
+            <ProjectSection
+              anchorId={SECTION_ANCHOR.general}
+              title={t("projectSettingsScreen.general.title")}
+            >
+              <form onSubmit={handleGeneralSubmit} className="mt-3 space-y-4">
+                <fieldset>
+                  <legend className="sr-only">
+                    {t("projectSettingsScreen.general.title")}
+                  </legend>
+                  <div className="space-y-4">
+                    <div>
+                      <label
+                        htmlFor="projectName"
+                        className="block text-sm font-medium text-gray-700"
+                      >
+                        {t("projectSettingsScreen.general.name")}
+                      </label>
+                      <input
+                        id="projectName"
+                        type="text"
+                        value={nameInput}
+                        onChange={(e) => setNameInput(e.target.value)}
+                        disabled={!isOwner}
+                        className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="projectDescription"
+                        className="block text-sm font-medium text-gray-700"
+                      >
+                        {t("projectSettingsScreen.general.description")}
+                      </label>
+                      <textarea
+                        id="projectDescription"
+                        value={descriptionInput}
+                        onChange={(e) => setDescriptionInput(e.target.value)}
+                        disabled={!isOwner}
+                        rows={3}
+                        className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+
+                    <label className="ui-hit-target flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        className="ui-field ui-focus size-4"
+                        checked={isPublicInput}
+                        disabled={!isOwner}
+                        onChange={(e) => setIsPublicInput(e.target.checked)}
+                      />
+                      <span className="text-sm text-gray-700">
+                        {t("projectSettingsScreen.general.isPublic")}
+                      </span>
+                    </label>
+
+                    <div>
+                      <label
+                        htmlFor="projectTimezone"
+                        className="block text-sm font-medium text-gray-700"
+                      >
+                        {t("projectSettingsScreen.general.timezone")}
+                      </label>
+                      <select
+                        id="projectTimezone"
+                        className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                        value={timezoneInput}
+                        disabled={!isOwner}
+                        onChange={(e) => setTimezoneInput(e.target.value)}
+                      >
+                        {TIMEZONE_OPTIONS.map((tz) => (
+                          <option key={tz} value={tz}>
+                            {tz}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </fieldset>
+
+                {isOwner && (
+                  <Button type="submit" disabled={isSavingGeneral}>
+                    {isSavingGeneral
+                      ? t("projectSettingsScreen.saving")
+                      : t("projectSettingsScreen.save")}
+                  </Button>
+                )}
+
+                {!isOwner && (
+                  <p className="text-xs text-gray-500">
+                    {t("projectSettingsScreen.ownerRequired")}
+                  </p>
+                )}
+              </form>
+            </ProjectSection>
+          ) : null}
+
+          <ProjectSection
+            anchorId={SECTION_ANCHOR.pointScale}
+            title={t("projectSettingsScreen.pointScale.title")}
+          >
+            <form onSubmit={handleSubmit} className="mt-3 space-y-6">
               <fieldset>
                 <legend className="sr-only">
-                  {t("projectSettingsScreen.general.title")}
+                  {t("projectSettingsScreen.pointScale.title")}
                 </legend>
-                <div className="space-y-4">
-                  <div>
+                <div className="space-y-2">
+                  {POINT_SCALE_TYPES.map((scaleType) => (
                     <label
-                      htmlFor="projectName"
-                      className="block text-sm font-medium text-gray-700"
+                      key={scaleType}
+                      className="ui-hit-target flex items-center gap-2"
                     >
-                      {t("projectSettingsScreen.general.name")}
+                      <input
+                        type="radio"
+                        name="pointScaleType"
+                        value={scaleType}
+                        checked={pointScaleType === scaleType}
+                        onChange={() => setPointScaleType(scaleType)}
+                        className="ui-field ui-focus"
+                      />
+                      <span className="text-sm text-gray-700">
+                        {t(
+                          `projectSettingsScreen.pointScale.types.${scaleType}`,
+                        )}
+                      </span>
                     </label>
-                    <input
-                      id="projectName"
-                      type="text"
-                      value={nameInput}
-                      onChange={(e) => setNameInput(e.target.value)}
-                      disabled={!isOwner}
-                      className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="projectDescription"
-                      className="block text-sm font-medium text-gray-700"
-                    >
-                      {t("projectSettingsScreen.general.description")}
-                    </label>
-                    <textarea
-                      id="projectDescription"
-                      value={descriptionInput}
-                      onChange={(e) => setDescriptionInput(e.target.value)}
-                      disabled={!isOwner}
-                      rows={3}
-                      className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-
-                  <label className="ui-hit-target flex items-center gap-3">
-                    <input
-                      type="checkbox"
-                      className="ui-field ui-focus size-4"
-                      checked={isPublicInput}
-                      disabled={!isOwner}
-                      onChange={(e) => setIsPublicInput(e.target.checked)}
-                    />
-                    <span className="text-sm text-gray-700">
-                      {t("projectSettingsScreen.general.isPublic")}
-                    </span>
-                  </label>
-
-                  <div>
-                    <label
-                      htmlFor="projectTimezone"
-                      className="block text-sm font-medium text-gray-700"
-                    >
-                      {t("projectSettingsScreen.general.timezone")}
-                    </label>
-                    <select
-                      id="projectTimezone"
-                      className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                      value={timezoneInput}
-                      disabled={!isOwner}
-                      onChange={(e) => setTimezoneInput(e.target.value)}
-                    >
-                      {TIMEZONE_OPTIONS.map((tz) => (
-                        <option key={tz} value={tz}>
-                          {tz}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  ))}
                 </div>
+
+                {pointScaleType === "custom" ? (
+                  <div className="mt-3">
+                    <label className="block text-sm font-medium text-gray-700">
+                      {t("projectSettingsScreen.pointScale.customValues")}
+                      <input
+                        type="text"
+                        value={customScaleInput}
+                        onChange={(e) => setCustomScaleInput(e.target.value)}
+                        placeholder="0, 1, 2, 3, 5, 8, 13"
+                        className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                      />
+                    </label>
+                  </div>
+                ) : null}
               </fieldset>
 
-              {isOwner && (
-                <Button type="submit" disabled={isSavingGeneral}>
-                  {isSavingGeneral
-                    ? t("projectSettingsScreen.saving")
-                    : t("projectSettingsScreen.save")}
-                </Button>
-              )}
-
-              {!isOwner && (
-                <p className="text-xs text-gray-500">
-                  {t("projectSettingsScreen.ownerRequired")}
+              {error ? (
+                <p className="text-sm text-red-700 dark:text-red-300">
+                  {error}
                 </p>
-              )}
-            </form>
-          </ProjectSection>
-        ) : null}
-
-        <ProjectSection title={t("projectSettingsScreen.pointScale.title")}>
-          <form onSubmit={handleSubmit} className="mt-3 space-y-6">
-            <fieldset>
-              <legend className="sr-only">
-                {t("projectSettingsScreen.pointScale.title")}
-              </legend>
-              <div className="space-y-2">
-                {POINT_SCALE_TYPES.map((scaleType) => (
-                  <label
-                    key={scaleType}
-                    className="ui-hit-target flex items-center gap-2"
-                  >
-                    <input
-                      type="radio"
-                      name="pointScaleType"
-                      value={scaleType}
-                      checked={pointScaleType === scaleType}
-                      onChange={() => setPointScaleType(scaleType)}
-                      className="ui-field ui-focus"
-                    />
-                    <span className="text-sm text-gray-700">
-                      {t(`projectSettingsScreen.pointScale.types.${scaleType}`)}
-                    </span>
-                  </label>
-                ))}
-              </div>
-
-              {pointScaleType === "custom" ? (
-                <div className="mt-3">
-                  <label className="block text-sm font-medium text-gray-700">
-                    {t("projectSettingsScreen.pointScale.customValues")}
-                    <input
-                      type="text"
-                      value={customScaleInput}
-                      onChange={(e) => setCustomScaleInput(e.target.value)}
-                      placeholder="0, 1, 2, 3, 5, 8, 13"
-                      className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                    />
-                  </label>
-                </div>
               ) : null}
-            </fieldset>
 
-            {error ? (
-              <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
-            ) : null}
-
-            <Button type="submit" disabled={isSaving}>
-              {isSaving
-                ? t("projectSettingsScreen.saving")
-                : t("projectSettingsScreen.save")}
-            </Button>
-          </form>
-        </ProjectSection>
-
-        {project ? (
-          <ProjectSection title={t("projectSettingsScreen.estimate.title")}>
-            <p className="mb-4 text-sm text-gray-600">
-              {t("projectSettingsScreen.estimate.description")}
-            </p>
-
-            <div className="space-y-4">
-              <label className="ui-hit-target flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  className="ui-field ui-focus size-4"
-                  checked={project.estimateBugs}
-                  disabled={isSavingEstimate || !isOwner}
-                  onChange={(e) =>
-                    handleEstimateToggle("estimateBugs", e.target.checked)
-                  }
-                />
-                <span className="text-sm text-gray-700">
-                  {t("projectSettingsScreen.estimate.bugs")}
-                </span>
-              </label>
-
-              <label className="ui-hit-target flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  className="ui-field ui-focus size-4"
-                  checked={project.estimateChores}
-                  disabled={isSavingEstimate || !isOwner}
-                  onChange={(e) =>
-                    handleEstimateToggle("estimateChores", e.target.checked)
-                  }
-                />
-                <span className="text-sm text-gray-700">
-                  {t("projectSettingsScreen.estimate.chores")}
-                </span>
-              </label>
-            </div>
-
-            {!isOwner && (
-              <p className="mt-3 text-xs text-gray-500">
-                {t("projectSettingsScreen.ownerRequired")}
-              </p>
-            )}
-          </ProjectSection>
-        ) : null}
-
-        {project ? (
-          <ProjectSection title={t("projectSettingsScreen.iteration.title")}>
-            <p className="mb-4 text-sm text-gray-600">
-              {t("projectSettingsScreen.iteration.description")}
-            </p>
-            <form onSubmit={handleIterationSubmit} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="sprintDuration"
-                  className="block text-sm font-medium text-gray-700"
-                >
-                  {t("projectSettingsScreen.iteration.length")}
-                </label>
-                <select
-                  id="sprintDuration"
-                  className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                  value={sprintDurationInput}
-                  disabled={isSavingIteration || !isOwner}
-                  onChange={(e) =>
-                    setSprintDurationInput(
-                      Number(e.target.value) as SprintDuration,
-                    )
-                  }
-                >
-                  {SPRINT_DURATION_OPTIONS.map((days) => (
-                    <option key={days} value={days}>
-                      {t(`projectSettingsScreen.iteration.durations.${days}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="iterationStartDay"
-                  className="block text-sm font-medium text-gray-700"
-                >
-                  {t("projectSettingsScreen.iteration.startDay")}
-                </label>
-                <select
-                  id="iterationStartDay"
-                  className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-                  value={iterationStartDayInput}
-                  disabled={isSavingIteration || !isOwner}
-                  onChange={(e) =>
-                    setIterationStartDayInput(
-                      Number(e.target.value) as IterationStartDay,
-                    )
-                  }
-                >
-                  {ITERATION_START_DAYS.map((day) => (
-                    <option key={day} value={day}>
-                      {t(`projectSettingsScreen.iteration.days.${day}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {isOwner ? (
-                <Button type="submit" disabled={isSavingIteration}>
-                  {isSavingIteration
-                    ? t("projectSettingsScreen.iteration.recalculating")
-                    : t("projectSettingsScreen.save")}
-                </Button>
-              ) : null}
-            </form>
-
-            {!isOwner && (
-              <p className="mt-3 text-xs text-gray-500">
-                {t("projectSettingsScreen.ownerRequired")}
-              </p>
-            )}
-          </ProjectSection>
-        ) : null}
-
-        {projectId ? (
-          <ProjectSection title={t("projectSettingsScreen.labels.title")}>
-            <p className="mb-3 text-sm text-gray-600">
-              {t("projectSettingsScreen.labels.description")}
-            </p>
-            <Link
-              to={projectLabelsPath(projectId)}
-              className="ui-link ui-focus ui-hit-target inline-flex items-center text-sm font-medium"
-            >
-              {t("projectSettingsScreen.labels.open")}
-            </Link>
-          </ProjectSection>
-        ) : null}
-
-        {projectId && isOwner ? (
-          <ProjectSection title={t("projectSettingsScreen.apiKeys.title")}>
-            <p className="mb-3 text-sm text-gray-600">
-              {t("projectSettingsScreen.apiKeys.description")}
-            </p>
-            <Link
-              to={projectApiKeysPath(projectId)}
-              className="ui-link ui-focus ui-hit-target inline-flex items-center text-sm font-medium"
-            >
-              {t("projectSettingsScreen.apiKeys.open")}
-            </Link>
-          </ProjectSection>
-        ) : null}
-
-        {projectId && isOwner ? (
-          <ProjectUsageSection projectId={projectId} />
-        ) : null}
-
-        {projectId ? (
-          <OwnershipTransferSection
-            key={projectId}
-            projectId={projectId}
-            isOwner={isOwner}
-            onOwnershipSwitched={() => setRoleRefresh((value) => value + 1)}
-          />
-        ) : null}
-
-        {project && projectId && isOwner ? (
-          <ProjectSection
-            title={t("projectSettingsScreen.danger.title")}
-            tone="danger"
-          >
-            <p className="mb-3 text-sm text-red-800 dark:text-red-200">
-              {t("projectSettingsScreen.danger.description")}
-            </p>
-            <form onSubmit={handleDeleteProject} className="space-y-3">
-              <label
-                htmlFor="confirmProjectName"
-                className="block text-sm font-medium text-red-900 dark:text-red-200"
-              >
-                {t("projectSettingsScreen.danger.confirmName")}
-              </label>
-              <input
-                id="confirmProjectName"
-                type="text"
-                value={confirmProjectName}
-                onChange={(event) => setConfirmProjectName(event.target.value)}
-                placeholder={project.name}
-                disabled={isDeletingProject}
-                className="ui-field ui-focus ui-hit-target block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-              />
-              <Button
-                type="submit"
-                disabled={
-                  isDeletingProject || confirmProjectName !== project.name
-                }
-                variant="danger"
-              >
-                {isDeletingProject
-                  ? t("projectSettingsScreen.danger.deleting")
-                  : t("projectSettingsScreen.danger.delete")}
+              <Button type="submit" disabled={isSaving}>
+                {isSaving
+                  ? t("projectSettingsScreen.saving")
+                  : t("projectSettingsScreen.save")}
               </Button>
             </form>
           </ProjectSection>
-        ) : null}
-      </div>
+
+          {project ? (
+            <ProjectSection
+              anchorId={SECTION_ANCHOR.estimate}
+              title={t("projectSettingsScreen.estimate.title")}
+            >
+              <p className="mb-4 text-sm text-gray-600">
+                {t("projectSettingsScreen.estimate.description")}
+              </p>
+
+              <div className="space-y-4">
+                <label className="ui-hit-target flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    className="ui-field ui-focus size-4"
+                    checked={project.estimateBugs}
+                    disabled={isSavingEstimate || !isOwner}
+                    onChange={(e) =>
+                      handleEstimateToggle("estimateBugs", e.target.checked)
+                    }
+                  />
+                  <span className="text-sm text-gray-700">
+                    {t("projectSettingsScreen.estimate.bugs")}
+                  </span>
+                </label>
+
+                <label className="ui-hit-target flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    className="ui-field ui-focus size-4"
+                    checked={project.estimateChores}
+                    disabled={isSavingEstimate || !isOwner}
+                    onChange={(e) =>
+                      handleEstimateToggle("estimateChores", e.target.checked)
+                    }
+                  />
+                  <span className="text-sm text-gray-700">
+                    {t("projectSettingsScreen.estimate.chores")}
+                  </span>
+                </label>
+              </div>
+
+              {!isOwner && (
+                <p className="mt-3 text-xs text-gray-500">
+                  {t("projectSettingsScreen.ownerRequired")}
+                </p>
+              )}
+            </ProjectSection>
+          ) : null}
+
+          {project ? (
+            <ProjectSection
+              anchorId={SECTION_ANCHOR.iteration}
+              title={t("projectSettingsScreen.iteration.title")}
+            >
+              <p className="mb-4 text-sm text-gray-600">
+                {t("projectSettingsScreen.iteration.description")}
+              </p>
+              <form onSubmit={handleIterationSubmit} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="sprintDuration"
+                    className="block text-sm font-medium text-gray-700"
+                  >
+                    {t("projectSettingsScreen.iteration.length")}
+                  </label>
+                  <select
+                    id="sprintDuration"
+                    className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                    value={sprintDurationInput}
+                    disabled={isSavingIteration || !isOwner}
+                    onChange={(e) =>
+                      setSprintDurationInput(
+                        Number(e.target.value) as SprintDuration,
+                      )
+                    }
+                  >
+                    {SPRINT_DURATION_OPTIONS.map((days) => (
+                      <option key={days} value={days}>
+                        {t(`projectSettingsScreen.iteration.durations.${days}`)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="iterationStartDay"
+                    className="block text-sm font-medium text-gray-700"
+                  >
+                    {t("projectSettingsScreen.iteration.startDay")}
+                  </label>
+                  <select
+                    id="iterationStartDay"
+                    className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                    value={iterationStartDayInput}
+                    disabled={isSavingIteration || !isOwner}
+                    onChange={(e) =>
+                      setIterationStartDayInput(
+                        Number(e.target.value) as IterationStartDay,
+                      )
+                    }
+                  >
+                    {ITERATION_START_DAYS.map((day) => (
+                      <option key={day} value={day}>
+                        {t(`projectSettingsScreen.iteration.days.${day}`)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {isOwner ? (
+                  <Button type="submit" disabled={isSavingIteration}>
+                    {isSavingIteration
+                      ? t("projectSettingsScreen.iteration.recalculating")
+                      : t("projectSettingsScreen.save")}
+                  </Button>
+                ) : null}
+              </form>
+
+              {!isOwner && (
+                <p className="mt-3 text-xs text-gray-500">
+                  {t("projectSettingsScreen.ownerRequired")}
+                </p>
+              )}
+            </ProjectSection>
+          ) : null}
+
+          {projectId ? (
+            <ProjectSection
+              anchorId={SECTION_ANCHOR.labels}
+              title={t("projectSettingsScreen.labels.title")}
+            >
+              <p className="mb-3 text-sm text-gray-600">
+                {t("projectSettingsScreen.labels.description")}
+              </p>
+              <Link
+                to={projectLabelsPath(projectId)}
+                className="ui-link ui-focus ui-hit-target inline-flex items-center text-sm font-medium"
+              >
+                {t("projectSettingsScreen.labels.open")}
+              </Link>
+            </ProjectSection>
+          ) : null}
+
+          {projectId && isOwner ? (
+            <ProjectSection
+              anchorId={SECTION_ANCHOR.apiKeys}
+              title={t("projectSettingsScreen.apiKeys.title")}
+            >
+              <p className="mb-3 text-sm text-gray-600">
+                {t("projectSettingsScreen.apiKeys.description")}
+              </p>
+              <Link
+                to={projectApiKeysPath(projectId)}
+                className="ui-link ui-focus ui-hit-target inline-flex items-center text-sm font-medium"
+              >
+                {t("projectSettingsScreen.apiKeys.open")}
+              </Link>
+            </ProjectSection>
+          ) : null}
+
+          {projectId && isOwner ? (
+            <ProjectUsageSection
+              anchorId={SECTION_ANCHOR.usage}
+              projectId={projectId}
+            />
+          ) : null}
+
+          {projectId ? (
+            <OwnershipTransferSection
+              key={projectId}
+              anchorId={SECTION_ANCHOR.ownershipTransfer}
+              projectId={projectId}
+              isOwner={isOwner}
+              onOwnershipSwitched={() => setRoleRefresh((value) => value + 1)}
+            />
+          ) : null}
+
+          {project && projectId && isOwner ? (
+            <ProjectSection
+              anchorId={SECTION_ANCHOR.danger}
+              title={t("projectSettingsScreen.danger.title")}
+              tone="danger"
+            >
+              <p className="mb-3 text-sm text-red-800 dark:text-red-200">
+                {t("projectSettingsScreen.danger.description")}
+              </p>
+              <form onSubmit={handleDeleteProject} className="space-y-3">
+                <label
+                  htmlFor="confirmProjectName"
+                  className="block text-sm font-medium text-red-900 dark:text-red-200"
+                >
+                  {t("projectSettingsScreen.danger.confirmName")}
+                </label>
+                <input
+                  id="confirmProjectName"
+                  type="text"
+                  value={confirmProjectName}
+                  onChange={(event) =>
+                    setConfirmProjectName(event.target.value)
+                  }
+                  placeholder={project.name}
+                  disabled={isDeletingProject}
+                  className="ui-field ui-focus ui-hit-target block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                />
+                <Button
+                  type="submit"
+                  disabled={
+                    isDeletingProject || confirmProjectName !== project.name
+                  }
+                  variant="danger"
+                >
+                  {isDeletingProject
+                    ? t("projectSettingsScreen.danger.deleting")
+                    : t("projectSettingsScreen.danger.delete")}
+                </Button>
+              </form>
+            </ProjectSection>
+          ) : null}
+        </div>
+      </SectionIndexContext.Provider>
     </ProjectPage>
   );
 }

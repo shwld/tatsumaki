@@ -1,6 +1,7 @@
 export const projectSettingsScreenJa = {
   projectSettingsScreen: {
     title: "プロジェクト設定",
+    sectionIndex: "設定セクション",
     loading: "読み込み中...",
     loadError: "プロジェクトの読み込みに失敗しました",
     saveFailed: "保存に失敗しました",
@@ -99,6 +100,7 @@ export const projectSettingsScreenJa = {
 export const projectSettingsScreenEn = {
   projectSettingsScreen: {
     title: "Project settings",
+    sectionIndex: "Settings sections",
     loading: "Loading...",
     loadError: "Failed to load the project",
     saveFailed: "Failed to save",
