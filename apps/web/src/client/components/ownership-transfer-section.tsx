@@ -45,8 +45,10 @@ export function OwnershipTransferSection({
   projectId,
   isOwner,
   onOwnershipSwitched,
+  anchorId,
 }: {
   projectId: string;
+  anchorId?: string;
   isOwner: boolean;
   /** 所有者が切り替わったことをこの画面で初めて確認したとき。権限に依存する表示を取り直させる。 */
   onOwnershipSwitched?: () => void;
@@ -242,7 +244,10 @@ export function OwnershipTransferSection({
   const candidates = members.filter((member) => member.userId !== user?.id);
 
   return (
-    <ProjectSection title={t("ownershipTransferSection.title")}>
+    <ProjectSection
+      anchorId={anchorId}
+      title={t("ownershipTransferSection.title")}
+    >
       <div className="space-y-3 text-sm text-gray-700">
         {state.status === "loading" ? (
           <p>{t("ownershipTransferSection.loading")}</p>

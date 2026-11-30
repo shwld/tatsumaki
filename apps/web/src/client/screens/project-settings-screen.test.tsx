@@ -1,5 +1,11 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { AuthErrorProvider } from "../contexts/auth-error-context";
 import { ToastProvider } from "../contexts/toast-context";
@@ -498,5 +504,121 @@ describe("ProjectSettingsScreen", () => {
     expect(
       screen.queryByText("このプロジェクトは閲覧のみ可能です。"),
     ).not.toBeInTheDocument();
+  });
+
+  describe("section index", () => {
+    function mockScreen(role: "owner" | "member", mode: string) {
+      vi.mocked(fetch).mockImplementation(async (input) => {
+        const url = typeof input === "string" ? input : (input as Request).url;
+        const body =
+          url === "/api/usage/mode"
+            ? { mode }
+            : url.endsWith("/ownership-transfer")
+              ? { transfer: null }
+              : url.startsWith("/api/usage/")
+                ? { projects: [], operationsAvailable: true }
+                : url.endsWith("/members")
+                  ? { currentMemberRole: role, members: [] }
+                  : { project: { ...mockProject, currentUserRole: role } };
+        return new Response(JSON.stringify(body), { status: 200 });
+      });
+    }
+
+    function indexEntries() {
+      const nav = screen.getByRole("navigation", {
+        name: i18n.t("projectSettingsScreen.sectionIndex"),
+      });
+      return within(nav)
+        .queryAllByRole("link")
+        .map((link) => ({
+          href: link.getAttribute("href"),
+          title: link.textContent,
+        }));
+    }
+
+    function renderedSections() {
+      return screen.getAllByRole("region").map((section) => ({
+        href: `#${section.id}`,
+        title: within(section).getByRole("heading", { level: 2 }).textContent,
+      }));
+    }
+
+    it.each([
+      {
+        language: "ja",
+        role: "owner",
+        mode: "control-plane",
+        ids: [
+          "general",
+          "point-scale",
+          "estimate",
+          "iteration",
+          "labels",
+          "api-keys",
+          "usage",
+          "ownership-transfer",
+          "delete",
+        ],
+      },
+      {
+        language: "en",
+        role: "owner",
+        mode: "self-hosted",
+        ids: [
+          "general",
+          "point-scale",
+          "estimate",
+          "iteration",
+          "labels",
+          "api-keys",
+          "delete",
+        ],
+      },
+      {
+        language: "ja",
+        role: "member",
+        mode: "control-plane",
+        ids: ["general", "point-scale", "estimate", "iteration", "labels"],
+      },
+    ] as const)("links to exactly the sections shown to a $role ($mode, $language)", async ({
+      language,
+      role,
+      mode,
+      ids,
+    }) => {
+      await i18n.changeLanguage(language);
+      mockScreen(role, mode);
+      renderScreen();
+
+      await waitFor(() => {
+        expect(indexEntries().map((entry) => entry.href)).toEqual(
+          ids.map((id) => `#settings-${id}`),
+        );
+        expect(indexEntries()).toEqual(renderedSections());
+      });
+    });
+
+    it("makes each destination focusable without losing form input", async () => {
+      await i18n.changeLanguage("ja");
+      mockScreen("owner", "self-hosted");
+      renderScreen();
+
+      const name = await screen.findByLabelText(
+        i18n.t("projectSettingsScreen.general.name"),
+      );
+      fireEvent.change(name, { target: { value: "Unsaved name" } });
+      fireEvent.click(
+        screen.getByRole("link", {
+          name: i18n.t("projectSettingsScreen.danger.title"),
+        }),
+      );
+
+      expect(
+        screen.getByRole("region", {
+          name: i18n.t("projectSettingsScreen.danger.title"),
+        }),
+      ).toHaveAttribute("tabindex", "-1");
+      expect(name).toHaveValue("Unsaved name");
+    });
   });
 });

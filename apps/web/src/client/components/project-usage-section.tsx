@@ -8,7 +8,13 @@ import { ProjectOperationControls } from "./project-operation-controls";
 import { ProjectSection } from "./project-section";
 
 /** owner 専用。セルフホストでは何も描画しない。 */
-export function ProjectUsageSection({ projectId }: { projectId: string }) {
+export function ProjectUsageSection({
+  projectId,
+  anchorId,
+}: {
+  projectId: string;
+  anchorId?: string;
+}) {
   const { t } = useTranslation();
   const mode = useUsageMode();
   const { state, reload } = useProjectOperations(mode === "control-plane");
@@ -26,7 +32,7 @@ export function ProjectUsageSection({ projectId }: { projectId: string }) {
       : undefined;
 
   return (
-    <ProjectSection title={t("projectUsage.title")}>
+    <ProjectSection anchorId={anchorId} title={t("projectUsage.title")}>
       <div
         className="space-y-1 text-sm text-gray-700"
         data-testid="project-usage-section"
