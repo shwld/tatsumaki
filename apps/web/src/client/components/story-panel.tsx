@@ -158,6 +158,7 @@ const STORY_TYPE_ICONS = {
 const Z_PANEL_HEADER_STICKY = "z-30";
 const Z_ITERATION_ROW_STICKY = "z-20";
 const Z_STORY_CARD_HEADER_STICKY = "z-10";
+const Z_DROP_INSERT_LINE = "z-[15]";
 
 const StoryBlockStateBadges = memo(function StoryBlockStateBadges({
   story,
@@ -928,7 +929,7 @@ function DropInsertLine({ edge }: { edge: "before" | "after" }) {
     <div
       role="presentation"
       data-testid="drop-insert-line"
-      className={`relative h-0.5 bg-blue-600 dark:bg-blue-400 ${
+      className={`relative ${Z_DROP_INSERT_LINE} h-0.5 bg-blue-600 dark:bg-blue-400 ${
         edge === "before" ? "-mb-0.5" : "-mt-0.5"
       }`}
     >
@@ -1495,7 +1496,9 @@ function StoryPanelComponent({
         ref={setDropRef}
         className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
         data-testid={`panel-scroll-${panelIdForTest}`}
-        data-header-scroll
+        // Hiding the app header mid-drag shifts the panels away from the drop
+        // positions measured by dnd-kit.
+        data-header-scroll={drag.activeStoryId === null ? true : undefined}
       >
         {error ? (
           <div className="rounded-md border border-red-200 bg-red-50 p-3">

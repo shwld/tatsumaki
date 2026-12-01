@@ -178,8 +178,10 @@ export interface StoryRepository {
   /**
    * Places a story next to another one in the same Icebox / non-Icebox list,
    * atomically against the order at write time. Stories sharing a position are
-   * ordered by id. Fails when either story cannot take part, and writes nothing
-   * when they are already adjacent. Returns the resulting positions of that list.
+   * ordered by id. The two stories end up with distinct positions, as reordering
+   * by ids cannot swap tied ones. Fails when either story cannot take part, and
+   * writes nothing when they are already adjacent and distinct. Returns the
+   * resulting positions of that list.
    */
   placeNextTo(
     input: PlaceStoryNextToInput,

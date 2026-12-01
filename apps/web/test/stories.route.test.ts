@@ -1950,6 +1950,30 @@ describe("story routes", () => {
     });
     expect(await positions()).toEqual(settled);
 
+    await db
+      .update(storiesTable)
+      .set({ position: 1 })
+      .where(eq(storiesTable.projectId, projectId));
+    const [first, second] = await orderedIds();
+    for (const [storyId, position, anchorStoryId] of [
+      [first, "before", second],
+      [second, "after", first],
+    ]) {
+      await db
+        .update(storiesTable)
+        .set({ position: 1 })
+        .where(eq(storiesTable.projectId, projectId));
+      const tied = await move({
+        storyId,
+        placement: { position, anchorStoryId },
+      });
+      expect(tied.status).toBe(200);
+      await move({ orderedIds: [second, first] });
+      expect((await orderedIds()).indexOf(second)).toBeLessThan(
+        (await orderedIds()).indexOf(first),
+      );
+    }
+
     const unknownAnchor = await move({
       storyId: ids.First,
       placement: { position: "after", anchorStoryId: "missing" },

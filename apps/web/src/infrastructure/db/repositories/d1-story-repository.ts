@@ -1686,7 +1686,7 @@ export class D1StoryRepository implements StoryRepository {
       position === "before"
         ? [sql.raw("moved"), sql.raw("anchor")]
         : [sql.raw("anchor"), sql.raw("moved")];
-    const alreadyPlaced = sql`(${first}.position, ${first}.id) < (${second}.position, ${second}.id)
+    const alreadyPlaced = sql`${first}.position < ${second}.position
       and not exists (
         select 1 from ${storiesTable} as b
         where b.project_id = anchor.project_id and b.is_icebox = anchor.is_icebox
