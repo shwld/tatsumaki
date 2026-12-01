@@ -201,3 +201,58 @@ export async function moveStoryToPosition(
   }
   return ok(reordered.value);
 }
+
+/**
+ * Places a story next to another one regardless of panel (Icebox included),
+ * keeping every other story's relative order.
+ */
+export async function moveStoryNextToStory(
+  repository: StoryRepository,
+  input: {
+    projectId: string;
+    storyId: string;
+    anchorStoryId: string;
+    position: "before" | "after";
+  },
+): Promise<Result<Story[], MoveStoryToPositionError>> {
+  const { projectId, storyId, anchorStoryId, position } = input;
+  if (storyId === anchorStoryId) {
+    return err(STORY_MOVE_ANCHOR_IS_TARGET_ERROR);
+  }
+  const listed = await repository.list({
+    projectId,
+    archived: "exclude",
+    order: "positionAsc",
+    detailLevel: "summary",
+  });
+  if (listed.isErr()) {
+    return err(listed.error);
+  }
+  const ids = listed.value.map((story) => story.id);
+  if (!ids.includes(storyId)) {
+    return err(STORY_MOVE_TARGET_NOT_FOUND_ERROR);
+  }
+  const anchor = listed.value.find((story) => story.id === anchorStoryId);
+  if (!anchor) {
+    return err(STORY_MOVE_ANCHOR_NOT_FOUND_ERROR);
+  }
+
+  const orderedIds = planStoryMove(
+    ids,
+    storyId,
+    { position, relativeToStoryNumber: anchor.storyNumber },
+    anchorStoryId,
+  );
+  if (orderedIds.length <= 1) {
+    return ok(listed.value);
+  }
+  const reordered = await reorderStories(repository, projectId, orderedIds);
+  if (reordered.isErr()) {
+    return err(
+      reordered.error === "INVALID_STORY_ORDER_ERROR"
+        ? STORY_MOVE_TARGET_NOT_FOUND_ERROR
+        : reordered.error,
+    );
+  }
+  return ok(reordered.value);
+}

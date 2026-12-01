@@ -996,4 +996,42 @@ describe("StoryPanel drag feedback", () => {
     );
     expect(screen.queryByTestId("drop-insert-line")).toBeNull();
   });
+
+  it("shows the insertion line after the last row for a panel drop", () => {
+    renderWithDrag({
+      activeStoryId: "other",
+      overId: "drop-zone-Backlog",
+      allowed: true,
+      sourcePanel: "Icebox",
+      targetPanel: "Backlog",
+    });
+    expect(screen.getByTestId("drop-end-zone")).toContainElement(
+      screen.getByTestId("drop-insert-line"),
+    );
+  });
+
+  it("shows the insertion line in an empty panel", () => {
+    renderWithDrag(
+      {
+        activeStoryId: "other",
+        overId: "drop-zone-Backlog",
+        allowed: true,
+        sourcePanel: "Icebox",
+        targetPanel: "Backlog",
+      },
+      { stories: [] },
+    );
+    expect(screen.getByTestId("drop-insert-line")).toBeInTheDocument();
+  });
+
+  it("shows no end line when the panel drop is denied", () => {
+    renderWithDrag({
+      activeStoryId: "other",
+      overId: "drop-zone-Backlog",
+      allowed: false,
+      sourcePanel: "Done",
+      targetPanel: "Backlog",
+    });
+    expect(screen.queryByTestId("drop-insert-line")).toBeNull();
+  });
 });

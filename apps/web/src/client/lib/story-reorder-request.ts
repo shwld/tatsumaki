@@ -2,12 +2,18 @@ import { isAuthError } from "./api-error";
 import { parseErrorMessage } from "./parse-error-message";
 import { projectStoriesApiPath } from "./story-routes";
 import type { PanelType } from "./panel-visibility";
+import type { StoryMovePlacement } from "./story-reorder";
 import type { StoriesResponse, Story } from "../types/story";
 
 type PersistStoryReorderInput = {
   projectId: string;
   sourcePanel: PanelType;
   optimisticReordered: Story[];
+  /**
+   * Required for a story arriving from another panel: reordering by ids only
+   * swaps the listed positions, which would push neighbours past unloaded pages.
+   */
+  move?: { storyId: string; placement: StoryMovePlacement };
   rollbackStories: Story[];
   isLatestRequest: () => boolean;
   replacePanelStories: (panel: PanelType, stories: Story[]) => void;
@@ -24,6 +30,7 @@ export async function persistStoryReorder({
   projectId,
   sourcePanel,
   optimisticReordered,
+  move,
   rollbackStories,
   isLatestRequest,
   replacePanelStories,
@@ -41,9 +48,11 @@ export async function persistStoryReorder({
       {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          orderedIds: optimisticReordered.map((story) => story.id),
-        }),
+        body: JSON.stringify(
+          move ?? {
+            orderedIds: optimisticReordered.map((story) => story.id),
+          },
+        ),
       },
     );
 

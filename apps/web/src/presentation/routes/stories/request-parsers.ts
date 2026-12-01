@@ -48,6 +48,12 @@ export type UpdateStoryRequest = {
   releaseDate?: string | null;
 };
 
+type MoveStoryNextToRequest = {
+  storyId: string;
+  position: "before" | "after";
+  anchorStoryId: string;
+};
+
 export type ReorderStoriesRequest = {
   orderedIds: string[];
 };
@@ -330,6 +336,26 @@ export function parseUpdateStoryRequest(
         : {}),
     },
   };
+}
+
+export function parseMoveStoryNextToRequest(
+  body: unknown,
+): ParseResult<MoveStoryNextToRequest> {
+  if (!isRecord(body) || !isRecord(body.placement)) {
+    return { ok: false, message: "storyId and placement must be valid" };
+  }
+  const { storyId, placement } = body;
+  const { position, anchorStoryId } = placement;
+  if (
+    typeof storyId !== "string" ||
+    storyId.length === 0 ||
+    (position !== "before" && position !== "after") ||
+    typeof anchorStoryId !== "string" ||
+    anchorStoryId.length === 0
+  ) {
+    return { ok: false, message: "storyId and placement must be valid" };
+  }
+  return { ok: true, value: { storyId, position, anchorStoryId } };
 }
 
 export function parseReorderStoriesRequest(

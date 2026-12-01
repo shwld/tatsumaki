@@ -1882,6 +1882,68 @@ describe("story routes", () => {
     });
   });
 
+  it("moves a story next to another without disturbing unlisted stories", async () => {
+    const projectId = await createProject();
+    const ids: Record<string, string> = {};
+    for (const title of ["First", "Second", "Third", "Fourth"]) {
+      const response = await fetchWithAuth(storiesApiPath(projectId), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title, description: title }),
+      });
+      expect(response.status).toBe(201);
+      const payload = (await response.json()) as { story: { id: string } };
+      ids[title] = payload.story.id;
+    }
+    const move = (body: unknown) =>
+      fetchWithAuth(storyReorderApiPath(projectId), {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const titlesAfter = async (response: Response) => {
+      expect(response.status).toBe(200);
+      const payload = (await response.json()) as {
+        stories: Array<{ title: string; position: number }>;
+      };
+      return payload.stories
+        .sort((a, b) => a.position - b.position)
+        .map((story) => story.title);
+    };
+
+    await titlesAfter(await move({ orderedIds: Object.values(ids) }));
+
+    expect(
+      await titlesAfter(
+        await move({
+          storyId: ids.Fourth,
+          placement: { position: "after", anchorStoryId: ids.First },
+        }),
+      ),
+    ).toEqual(["First", "Fourth", "Second", "Third"]);
+    expect(
+      await titlesAfter(
+        await move({
+          storyId: ids.First,
+          placement: { position: "before", anchorStoryId: ids.Third },
+        }),
+      ),
+    ).toEqual(["Fourth", "Second", "First", "Third"]);
+
+    const unknownAnchor = await move({
+      storyId: ids.First,
+      placement: { position: "after", anchorStoryId: "missing" },
+    });
+    expect(unknownAnchor.status).toBe(404);
+    const invalid = await move({ storyId: ids.First });
+    expect(invalid.status).toBe(400);
+    const combined = await move({
+      storyId: ids.First,
+      orderedIds: [ids.First],
+    });
+    expect(combined.status).toBe(400);
+  });
+
   it("reorders stories within the project backlog", async () => {
     const projectId = await createProject();
 

@@ -30,6 +30,7 @@ import { summarizeStories } from "../../application/usecases/summarize-stories";
 import { listStoryAttachments } from "../../application/usecases/list-story-attachments";
 import { listStoryPriorityHistory } from "../../application/usecases/list-story-priority-history";
 import { listStoryTimeline } from "../../application/usecases/list-story-timeline";
+import { moveStoryNextToStory } from "../../application/usecases/move-story-to-position";
 import { reorderStories } from "../../application/usecases/reorder-stories";
 import {
   uploadStoryAttachment,
@@ -67,6 +68,7 @@ import {
   STORY_TYPE_ERROR_MESSAGE,
   toCreateStoryErrorResponse,
   toDeleteStoryErrorResponse,
+  toMoveStoryErrorResponse,
   toReorderStoriesErrorResponse,
   toUpdateStoryErrorResponse,
 } from "./stories/error-responses";
@@ -75,6 +77,7 @@ import {
   parseBulkAddStoryLabelsRequest,
   parseBulkUpdateStoryStatusRequest,
   parseCreateStoryRequest,
+  parseMoveStoryNextToRequest,
   parseReorderStoriesRequest,
   parseUpdateStoryRequest,
 } from "./stories/request-parsers";
@@ -676,12 +679,35 @@ storiesRoute.put("/projects/:projectId/stories/reorder", async (c) => {
     return c.json({ error: "Invalid JSON body" }, 400);
   }
 
+  const repository = new D1StoryRepository(c.env.DB);
+
+  if (typeof body === "object" && body !== null && "storyId" in body) {
+    if ("orderedIds" in body) {
+      return c.json(
+        { error: "orderedIds and storyId cannot be combined" },
+        400,
+      );
+    }
+    const move = parseMoveStoryNextToRequest(body);
+    if (!move.ok) {
+      return c.json({ error: move.message }, 400);
+    }
+    const moved = await moveStoryNextToStory(repository, {
+      projectId,
+      ...move.value,
+    });
+    if (moved.isErr()) {
+      const response = toMoveStoryErrorResponse(moved.error);
+      return c.json({ error: response.message }, response.status);
+    }
+    return c.json({ stories: moved.value });
+  }
+
   const parsed = parseReorderStoriesRequest(body);
   if (!parsed.ok) {
     return c.json({ error: parsed.message }, 400);
   }
 
-  const repository = new D1StoryRepository(c.env.DB);
   const result = await reorderStories(
     repository,
     projectId,

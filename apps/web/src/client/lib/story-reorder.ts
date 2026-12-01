@@ -16,25 +16,67 @@ export function reorderStoriesById<T extends { id: string }>(
   return reordered;
 }
 
+export type StoryMovePlacement = {
+  position: "before" | "after";
+  anchorStoryId: string;
+};
+
 /**
- * Insert a story moved from another panel at the hovered row.
- *
- * Group and panel drop-zone ids represent the destination list rather than a
- * sortable row, so they resolve to the beginning of the list. Appending here
- * makes a drop on the Current sprint header appear ineffective when release
- * markers already occupy the list.
+ * Insert a story moved from another panel: after `groupEndStoryId`, otherwise
+ * before the hovered row or `groupStartStoryId`, otherwise at the end of the
+ * list. `placement` names the neighbour the story has to be saved next to, and
+ * is null when the destination list is empty.
  */
 export function insertStoryAtDropTarget<T extends { id: string }>(
   stories: T[],
   activeStory: T,
-  overId: string,
-): T[] {
-  const withoutActive = stories.filter((story) => story.id !== activeStory.id);
-  const overIndex = withoutActive.findIndex((story) => story.id === overId);
-  const insertionIndex = overIndex >= 0 ? overIndex : 0;
-  const reordered = [...withoutActive];
+  target: {
+    overId: string;
+    groupStartStoryId?: string | null;
+    groupEndStoryId?: string | null;
+  },
+): { reordered: T[]; placement: StoryMovePlacement | null } {
+  const rest = stories.filter((story) => story.id !== activeStory.id);
+  const indexOf = (id: string | null | undefined) =>
+    rest.findIndex((story) => story.id === id);
+  const groupEndIndex = indexOf(target.groupEndStoryId);
+  const beforeIndex = indexOf(target.groupStartStoryId ?? target.overId);
+  const insertionIndex =
+    groupEndIndex >= 0
+      ? groupEndIndex + 1
+      : beforeIndex >= 0
+        ? beforeIndex
+        : rest.length;
+  const reordered = [...rest];
   reordered.splice(insertionIndex, 0, activeStory);
-  return reordered;
+
+  const next = rest[insertionIndex];
+  const previous = rest[insertionIndex - 1];
+  const placement: StoryMovePlacement | null =
+    groupEndIndex < 0 && next
+      ? { position: "before", anchorStoryId: next.id }
+      : previous
+        ? { position: "after", anchorStoryId: previous.id }
+        : null;
+  return { reordered, placement };
+}
+
+/** Returns null when nothing changes. */
+export function moveStoryBeforeAnchor<T extends { id: string }>(
+  stories: T[],
+  activeId: string,
+  anchorId: string,
+): T[] | null {
+  const active = stories.find((story) => story.id === activeId);
+  if (!active || activeId === anchorId) return null;
+  const withoutActive = stories.filter((story) => story.id !== activeId);
+  const anchorIndex = withoutActive.findIndex((story) => story.id === anchorId);
+  if (anchorIndex < 0) return null;
+  const reordered = [...withoutActive];
+  reordered.splice(anchorIndex, 0, active);
+  return reordered.every((story, index) => story.id === stories[index]?.id)
+    ? null
+    : reordered;
 }
 
 /**
