@@ -158,6 +158,7 @@ const STORY_TYPE_ICONS = {
 const Z_PANEL_HEADER_STICKY = "z-30";
 const Z_ITERATION_ROW_STICKY = "z-20";
 const Z_STORY_CARD_HEADER_STICKY = "z-10";
+const Z_DROP_INSERT_LINE = "z-[15]";
 
 const StoryBlockStateBadges = memo(function StoryBlockStateBadges({
   story,
@@ -922,6 +923,27 @@ const StoryCard = memo(function StoryCard(props: StoryCardProps) {
   return <StoryCardStaticMeta {...rest} />;
 });
 
+function DropInsertLine({ edge }: { edge: "before" | "after" }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="presentation"
+      data-testid="drop-insert-line"
+      className={`relative ${Z_DROP_INSERT_LINE} h-0.5 bg-blue-600 dark:bg-blue-400 ${
+        edge === "before" ? "-mb-0.5" : "-mt-0.5"
+      }`}
+    >
+      <span
+        className={`absolute left-1 rounded bg-blue-600 px-1 text-[10px] font-medium leading-4 text-white dark:bg-blue-400 dark:text-gray-900 ${
+          edge === "before" ? "-top-2.5" : "-top-3.5"
+        }`}
+      >
+        {t("storyPanel.dropInsertHere")}
+      </span>
+    </div>
+  );
+}
+
 type SortableStoryItemProps = Omit<StoryCardProps, "dragHandleProps">;
 
 const SortableStoryItem = memo(function SortableStoryItem({
@@ -942,10 +964,12 @@ const SortableStoryItem = memo(function SortableStoryItem({
     id: story.id,
     disabled: Boolean(story.archivedAt) || readOnlyDrag,
   });
-  const { t } = useTranslation();
   const drag = useStoryDragState();
   const showInsertLine =
     drag.allowed && drag.overId === story.id && drag.activeStoryId !== story.id;
+  // The combined list shifts rows as for a reorder, but a move across its
+  // Current / Backlog boundary inserts before the hovered row.
+  const movesAcrossPanels = drag.sourcePanel !== drag.targetPanel;
   const insertsAfterRow =
     drag.sourcePanel === drag.targetPanel &&
     activeIndex >= 0 &&
@@ -956,20 +980,14 @@ const SortableStoryItem = memo(function SortableStoryItem({
       ref={setNodeRef}
       className={isDragging ? "opacity-50" : ""}
       style={{
-        transform: CSS.Transform.toString(transform),
+        transform: movesAcrossPanels
+          ? undefined
+          : CSS.Transform.toString(transform),
         transition,
       }}
     >
       {showInsertLine && !insertsAfterRow ? (
-        <div
-          role="presentation"
-          data-testid="drop-insert-line"
-          className="relative -mb-0.5 h-0.5 bg-blue-600 dark:bg-blue-400"
-        >
-          <span className="absolute -top-2.5 left-1 rounded bg-blue-600 px-1 text-[10px] font-medium leading-4 text-white dark:bg-blue-400 dark:text-gray-900">
-            {t("storyPanel.dropInsertHere")}
-          </span>
-        </div>
+        <DropInsertLine edge="before" />
       ) : null}
       <StoryCard
         story={story}
@@ -977,15 +995,7 @@ const SortableStoryItem = memo(function SortableStoryItem({
         dragHandleProps={{ ...attributes, ...listeners }}
       />
       {showInsertLine && insertsAfterRow ? (
-        <div
-          role="presentation"
-          data-testid="drop-insert-line"
-          className="relative -mt-0.5 h-0.5 bg-blue-600 dark:bg-blue-400"
-        >
-          <span className="absolute -top-3.5 left-1 rounded bg-blue-600 px-1 text-[10px] font-medium leading-4 text-white dark:bg-blue-400 dark:text-gray-900">
-            {t("storyPanel.dropInsertHere")}
-          </span>
-        </div>
+        <DropInsertLine edge="after" />
       ) : null}
     </li>
   );
@@ -994,6 +1004,8 @@ const SortableStoryItem = memo(function SortableStoryItem({
 type GroupHeaderDroppableProps = {
   dropZoneId: string;
   children: ReactNode;
+  /** Story a drop on a split-view header is inserted before. */
+  groupStartStoryId?: string | null;
   /** Report sticky wrapper height so story `top` matches the sprint row exactly. */
   onMeasuredHeight?: (heightPx: number) => void;
 };
@@ -1004,10 +1016,14 @@ const FALLBACK_ITERATION_HEADER_HEIGHT_PX = 34;
 const GroupHeaderDroppable = memo(function GroupHeaderDroppable({
   dropZoneId,
   children,
+  groupStartStoryId = null,
   onMeasuredHeight,
 }: GroupHeaderDroppableProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const { setNodeRef, isOver } = useDroppable({ id: dropZoneId });
+  const { setNodeRef, isOver } = useDroppable({
+    id: dropZoneId,
+    data: { groupStartStoryId },
+  });
   const { t } = useTranslation();
   const drag = useStoryDragState();
   const isActiveDropTarget = isOver && drag.activeStoryId !== null;
@@ -1057,18 +1073,22 @@ const GroupHeaderDroppable = memo(function GroupHeaderDroppable({
       }`}
     >
       {children}
-      {isActiveDropTarget && (!drag.allowed || appendsToGroupEnd) ? (
+      {/* Overlaid: collision detection reads this header's live rect, so a drop
+          indicator that shifts layout flips the target back and forth forever. */}
+      {isActiveDropTarget ? (
         <p
           data-testid="drop-group-label"
-          className={`px-2 py-0.5 text-[10px] font-medium ${
+          className={`absolute inset-x-0 top-full px-2 py-0.5 text-[10px] font-medium ${
             drag.allowed
               ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200"
               : "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200"
           }`}
         >
-          {drag.allowed
-            ? t("storyPanel.dropAtGroupEnd")
-            : t("storyPanel.dropNotAllowed")}
+          {!drag.allowed
+            ? t("storyPanel.dropNotAllowed")
+            : appendsToGroupEnd
+              ? t("storyPanel.dropAtGroupEnd")
+              : t("storyPanel.dropAtGroupStart")}
         </p>
       ) : null}
     </div>
@@ -1077,6 +1097,7 @@ const GroupHeaderDroppable = memo(function GroupHeaderDroppable({
 
 type IterationGroupShellProps = {
   dropZoneId: string;
+  groupStartStoryId?: string | null;
   header: ReactNode;
   children: ReactNode;
 };
@@ -1084,6 +1105,7 @@ type IterationGroupShellProps = {
 /** Wraps iteration sprint header + stories; sets `--story-sticky-offset` to measured header height. */
 const IterationGroupShell = memo(function IterationGroupShell({
   dropZoneId,
+  groupStartStoryId,
   header,
   children,
 }: IterationGroupShellProps) {
@@ -1100,6 +1122,7 @@ const IterationGroupShell = memo(function IterationGroupShell({
     >
       <GroupHeaderDroppable
         dropZoneId={dropZoneId}
+        groupStartStoryId={groupStartStoryId}
         onMeasuredHeight={(h) => setOffsetPx(h)}
       >
         {header}
@@ -1299,6 +1322,15 @@ function StoryPanelComponent({
       (isCombinedPanel && drag.targetPanel === "Current"));
   const isCrossPanelDropAllowed = isCrossPanelDropTarget && drag.allowed;
   const isCrossPanelDropDenied = isCrossPanelDropTarget && !drag.allowed;
+  // Room below the last row to aim at the end of a list that fills the panel.
+  const dropEndZone =
+    sortable && drag.activeStoryId !== null ? (
+      <div className="h-10 pt-1" data-testid="drop-end-zone">
+        {drag.allowed && drag.overId === `drop-zone-${panelType}` ? (
+          <DropInsertLine edge="after" />
+        ) : null}
+      </div>
+    ) : null;
   const toggleGroup = useCallback((groupKey: string) => {
     setCollapsedGroupKeys((current) => {
       const next = new Set(current);
@@ -1466,7 +1498,9 @@ function StoryPanelComponent({
         ref={setDropRef}
         className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
         data-testid={`panel-scroll-${panelIdForTest}`}
-        data-header-scroll
+        // Hiding the app header mid-drag shifts the panels away from the drop
+        // positions measured by dnd-kit.
+        data-header-scroll={drag.activeStoryId === null ? true : undefined}
       >
         {error ? (
           <div className="rounded-md border border-red-200 bg-red-50 p-3">
@@ -1487,9 +1521,12 @@ function StoryPanelComponent({
             {t("storyPanel.loading")}
           </p>
         ) : stories.length === 0 && !hasCurrentAcceptedStories ? (
-          <p className="rounded-md border border-dashed border-gray-300 px-3 py-6 text-center text-xs text-gray-500">
-            {t("storyPanel.empty")}
-          </p>
+          <>
+            <p className="rounded-md border border-dashed border-gray-300 px-3 py-6 text-center text-xs text-gray-500">
+              {t("storyPanel.empty")}
+            </p>
+            {dropEndZone}
+          </>
         ) : (
           <>
             {onLoadMore && hasNextPage && reverseOrder ? (
@@ -1551,6 +1588,7 @@ function StoryPanelComponent({
             {panelType === "Icebox" ? (
               sortable ? (
                 <SortableContext
+                  id={`drop-zone-${panelType}`}
                   items={sortedStories.map((s) => s.id)}
                   strategy={verticalListSortingStrategy}
                 >
@@ -1583,16 +1621,26 @@ function StoryPanelComponent({
               )
             ) : sortable ? (
               <SortableContext
+                id={`drop-zone-${panelType}`}
                 items={sortableStoryIds}
                 strategy={verticalListSortingStrategy}
               >
-                {groupedStories.map((group) => {
+                {groupedStories.map((group, groupIndex) => {
                   const isCollapsed = collapsedGroupKeys.has(group.key);
                   const groupDropZoneId = `drop-zone-group:${panelIdForTest}:${encodeURIComponent(group.key)}`;
                   return (
                     <IterationGroupShell
                       key={group.key}
                       dropZoneId={groupDropZoneId}
+                      groupStartStoryId={
+                        isCombinedPanel
+                          ? null
+                          : (groupedStories
+                              .slice(groupIndex)
+                              .flatMap((g) => g.stories)
+                              .find((story) => story.status !== "Accepted")
+                              ?.id ?? null)
+                      }
                       header={
                         <button
                           type="button"
@@ -1807,6 +1855,7 @@ function StoryPanelComponent({
                 );
               })
             )}
+            {dropEndZone}
             {onLoadMore && hasNextPage && !reverseOrder ? (
               <Button
                 type="button"

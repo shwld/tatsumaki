@@ -996,4 +996,56 @@ describe("StoryPanel drag feedback", () => {
     );
     expect(screen.queryByTestId("drop-insert-line")).toBeNull();
   });
+
+  it("shows the insertion line after the last row for a panel drop", () => {
+    renderWithDrag({
+      activeStoryId: "other",
+      overId: "drop-zone-Backlog",
+      allowed: true,
+      sourcePanel: "Icebox",
+      targetPanel: "Backlog",
+    });
+    expect(screen.getByTestId("drop-end-zone")).toContainElement(
+      screen.getByTestId("drop-insert-line"),
+    );
+  });
+
+  it("shows the insertion line in an empty panel", () => {
+    renderWithDrag(
+      {
+        activeStoryId: "other",
+        overId: "drop-zone-Backlog",
+        allowed: true,
+        sourcePanel: "Icebox",
+        targetPanel: "Backlog",
+      },
+      { stories: [] },
+    );
+    expect(screen.getByTestId("drop-insert-line")).toBeInTheDocument();
+  });
+
+  it("keeps the app header still while a drag scrolls the panel", () => {
+    renderWithDrag({ ...IDLE_STORY_DRAG_STATE, activeStoryId: "other" });
+    expect(screen.getByTestId("panel-scroll-Backlog")).not.toHaveAttribute(
+      "data-header-scroll",
+    );
+  });
+
+  it("lets panel scrolling move the app header while idle", () => {
+    renderWithDrag(IDLE_STORY_DRAG_STATE);
+    expect(screen.getByTestId("panel-scroll-Backlog")).toHaveAttribute(
+      "data-header-scroll",
+    );
+  });
+
+  it("shows no end line when the panel drop is denied", () => {
+    renderWithDrag({
+      activeStoryId: "other",
+      overId: "drop-zone-Backlog",
+      allowed: false,
+      sourcePanel: "Done",
+      targetPanel: "Backlog",
+    });
+    expect(screen.queryByTestId("drop-insert-line")).toBeNull();
+  });
 });

@@ -10,6 +10,7 @@ import {
   DragOverlay,
   type DragEndEvent,
   type DragMoveEvent,
+  type DragOverEvent,
   type DragStartEvent,
   PointerSensor,
   useSensor,
@@ -88,15 +89,14 @@ import {
   calculateTotalPoints,
   groupStoriesByIteration,
 } from "../lib/story-panel-grouping";
-import {
-  describeStoryMultiPanelDrop,
-  panelTypeFromDropZoneGroupId,
-} from "../lib/story-multi-panel-drop-allowed";
+import { describeStoryMultiPanelDrop } from "../lib/story-multi-panel-drop-allowed";
 import {
   insertStoryAtDropTarget,
+  moveStoryBeforeAnchor,
   moveStoryAfterAnchor,
   reorderStoriesById,
   reindexStoriesPosition,
+  type StoryMovePlacement,
 } from "../lib/story-reorder";
 import { persistStoryReorder } from "../lib/story-reorder-request";
 import {
@@ -1093,6 +1093,7 @@ export function StoryMultiPanelScreen() {
     panel: PanelType,
     reordered: Story[],
     rollbackStories: Story[],
+    move?: { storyId: string; placement: StoryMovePlacement },
   ) => {
     if (!projectId) return;
 
@@ -1108,10 +1109,12 @@ export function StoryMultiPanelScreen() {
       projectId,
       sourcePanel: panel,
       optimisticReordered,
+      move,
       rollbackStories,
       isLatestRequest,
       replacePanelStories: panelQueries.replacePanelStories,
       applyExistingStoriesInPanel: panelQueries.applyExistingStoriesInPanel,
+      applyStoryPositions: panelQueries.applyStoryPositions,
       invalidatePanel: (targetPanel) =>
         panelQueries.invalidatePanels({
           panels: [targetPanel],
@@ -1158,132 +1161,6 @@ export function StoryMultiPanelScreen() {
     return candidates[candidates.length - 1]?.id ?? null;
   };
 
-  const handleDragEnd = async (event: DragEndEvent) => {
-    const overId = event.over?.id;
-    if (!overId || !projectId) return;
-
-    const activeId = String(event.active.id);
-    const overIdStr = String(overId);
-    const sourcePanel = findPanelByStoryId(activeId);
-    if (!sourcePanel) return;
-    let targetPanel: PanelType | null = null;
-    if (
-      shouldCombineCurrentBacklog &&
-      overIdStr.startsWith(COMBINED_GROUP_DROP_ZONE_PREFIX)
-    ) {
-      const encodedGroupKey = overIdStr.slice(
-        COMBINED_GROUP_DROP_ZONE_PREFIX.length,
-      );
-      let decodedGroupKey = encodedGroupKey;
-      try {
-        decodedGroupKey = decodeURIComponent(encodedGroupKey);
-      } catch {
-        decodedGroupKey = encodedGroupKey;
-      }
-      targetPanel = combinedTargetPanelByGroupKey.get(decodedGroupKey) ?? null;
-    } else if (overIdStr.startsWith("drop-zone-group:")) {
-      targetPanel = panelTypeFromDropZoneGroupId(overIdStr);
-    } else if (overIdStr.startsWith("drop-zone-")) {
-      targetPanel = overIdStr.replace("drop-zone-", "") as PanelType;
-    } else {
-      targetPanel = findPanelByStoryId(overIdStr);
-    }
-    if (
-      shouldCombineCurrentBacklog &&
-      overIdStr === "drop-zone-Backlog" &&
-      sourcePanel !== "Done"
-    ) {
-      targetPanel = sourcePanel;
-    }
-    if (!targetPanel) return;
-
-    // Cross-panel transfer matrix
-    if (sourcePanel !== targetPanel) {
-      if (
-        targetPanel === "Backlog" ||
-        targetPanel === "Current" ||
-        targetPanel === "Icebox"
-      ) {
-        const movedStory = await moveStoryToPanel(activeId, targetPanel);
-        if (!movedStory) return;
-
-        const targetStories =
-          targetPanel === "Backlog"
-            ? groupedStories.Backlog
-            : targetPanel === "Current"
-              ? currentUnacceptedStories
-              : groupedStories.Icebox;
-        const groupLastStoryId = resolveCombinedGroupLastStoryId(
-          overIdStr,
-          activeId,
-          targetPanel,
-        );
-        const anchorIndex = groupLastStoryId
-          ? targetStories.findIndex((story) => story.id === groupLastStoryId)
-          : -1;
-        const reordered =
-          anchorIndex >= 0
-            ? [
-                ...targetStories.slice(0, anchorIndex + 1),
-                movedStory,
-                ...targetStories.slice(anchorIndex + 1),
-              ]
-            : insertStoryAtDropTarget(targetStories, movedStory, overIdStr);
-        const rollbackStories = [...targetStories, movedStory].sort(
-          (a, b) => a.position - b.position,
-        );
-        await persistPanelOrder(targetPanel, reordered, rollbackStories);
-      }
-      // Done panel is read-only.
-      return;
-    }
-
-    // Within-panel reorder (Backlog / Current / Icebox).
-    // In combined mode, keep same-logical-panel reorder enabled so behavior
-    // stays consistent with split mode.
-    const reorderTargetStories =
-      sourcePanel === "Backlog"
-        ? groupedStories.Backlog
-        : sourcePanel === "Current"
-          ? currentUnacceptedStories
-          : sourcePanel === "Icebox"
-            ? groupedStories.Icebox
-            : null;
-    if (!reorderTargetStories) return;
-
-    const sorted = [...reorderTargetStories].sort(
-      (a, b) => a.position - b.position,
-    );
-    // When over.id is the panel drop-zone sentinel (e.g. story dropped on a sprint
-    // group header), @dnd-kit reports the panel droppable instead of a story id.
-    // Resolve to the last story so the reorder completes rather than silently reverting.
-    const groupLastStoryId = resolveCombinedGroupLastStoryId(
-      overIdStr,
-      activeId,
-      sourcePanel,
-    );
-    if (
-      !groupLastStoryId &&
-      shouldCombineCurrentBacklog &&
-      overIdStr.startsWith(COMBINED_GROUP_DROP_ZONE_PREFIX)
-    ) {
-      return;
-    }
-    const reordered = groupLastStoryId
-      ? moveStoryAfterAnchor(sorted, activeId, groupLastStoryId)
-      : reorderStoriesById(
-          sorted,
-          activeId,
-          overIdStr.startsWith("drop-zone-")
-            ? (sorted[sorted.length - 1]?.id ?? overIdStr)
-            : overIdStr,
-        );
-    if (!reordered) return;
-
-    const rollbackStories = panelQueries.panels[sourcePanel].stories;
-    await persistPanelOrder(sourcePanel, reordered, rollbackStories);
-  };
-
   const dropAllowanceBase = useMemo(
     () => ({
       projectId,
@@ -1308,12 +1185,117 @@ export function StoryMultiPanelScreen() {
     ],
   );
 
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const overId = event.over?.id;
+    if (!overId || !projectId) return;
+
+    const activeId = String(event.active.id);
+    const overIdStr = String(overId);
+    const { sourcePanel, targetPanel } = describeStoryMultiPanelDrop({
+      ...dropAllowanceBase,
+      activeStoryId: activeId,
+      overId,
+    });
+    if (!sourcePanel || !targetPanel) return;
+    const groupStartStoryId = event.over?.data.current?.groupStartStoryId as
+      | string
+      | null
+      | undefined;
+
+    // Cross-panel transfer matrix
+    if (sourcePanel !== targetPanel) {
+      if (
+        targetPanel === "Backlog" ||
+        targetPanel === "Current" ||
+        targetPanel === "Icebox"
+      ) {
+        const movedStory = await moveStoryToPanel(activeId, targetPanel);
+        if (!movedStory) return;
+
+        const targetStories =
+          targetPanel === "Backlog"
+            ? groupedStories.Backlog
+            : targetPanel === "Current"
+              ? currentUnacceptedStories
+              : groupedStories.Icebox;
+        const groupLastStoryId = resolveCombinedGroupLastStoryId(
+          overIdStr,
+          activeId,
+          targetPanel,
+        );
+        const { reordered, placement } = insertStoryAtDropTarget(
+          [...targetStories].sort((a, b) => a.position - b.position),
+          movedStory,
+          {
+            overId: overIdStr,
+            groupStartStoryId,
+            groupEndStoryId: groupLastStoryId,
+          },
+        );
+        if (!placement) return;
+        const rollbackStories = [...targetStories, movedStory].sort(
+          (a, b) => a.position - b.position,
+        );
+        await persistPanelOrder(targetPanel, reordered, rollbackStories, {
+          storyId: movedStory.id,
+          placement,
+        });
+      }
+      // Done panel is read-only.
+      return;
+    }
+
+    // Within-panel reorder (Backlog / Current / Icebox).
+    // In combined mode, keep same-logical-panel reorder enabled so behavior
+    // stays consistent with split mode.
+    const reorderTargetStories =
+      sourcePanel === "Backlog"
+        ? groupedStories.Backlog
+        : sourcePanel === "Current"
+          ? currentUnacceptedStories
+          : sourcePanel === "Icebox"
+            ? groupedStories.Icebox
+            : null;
+    if (!reorderTargetStories) return;
+
+    const sorted = [...reorderTargetStories].sort(
+      (a, b) => a.position - b.position,
+    );
+    const groupLastStoryId = resolveCombinedGroupLastStoryId(
+      overIdStr,
+      activeId,
+      sourcePanel,
+    );
+    if (
+      !groupLastStoryId &&
+      shouldCombineCurrentBacklog &&
+      overIdStr.startsWith(COMBINED_GROUP_DROP_ZONE_PREFIX)
+    ) {
+      return;
+    }
+    const reordered = groupLastStoryId
+      ? moveStoryAfterAnchor(sorted, activeId, groupLastStoryId)
+      : groupStartStoryId
+        ? moveStoryBeforeAnchor(sorted, activeId, groupStartStoryId)
+        : reorderStoriesById(
+            sorted,
+            activeId,
+            overIdStr.startsWith("drop-zone-")
+              ? (sorted[sorted.length - 1]?.id ?? overIdStr)
+              : overIdStr,
+          );
+    if (!reordered) return;
+
+    const rollbackStories = panelQueries.panels[sourcePanel].stories;
+    await persistPanelOrder(sourcePanel, reordered, rollbackStories);
+  };
+
   const [dragState, setDragState] = useState<StoryDragState>(
     IDLE_STORY_DRAG_STATE,
   );
 
-  const handleDndDragMove = useCallback(
-    (event: DragMoveEvent) => {
+  const handleDndDragTarget = useCallback(
+    (event: DragMoveEvent | DragOverEvent) => {
       const activeStoryId = String(event.active.id);
       const description = describeStoryMultiPanelDrop({
         ...dropAllowanceBase,
@@ -2537,7 +2519,8 @@ export function StoryMultiPanelScreen() {
               sensors={sensors}
               collisionDetection={storyPanelCollisionDetection}
               onDragStart={handleDndDragStart}
-              onDragMove={handleDndDragMove}
+              onDragMove={handleDndDragTarget}
+              onDragOver={handleDndDragTarget}
               onDragEnd={(event) => {
                 resetDndBodyCursor();
                 if (readOnly) return;

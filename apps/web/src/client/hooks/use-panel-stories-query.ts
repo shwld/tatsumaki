@@ -793,6 +793,25 @@ export function usePanelStoriesQuery({
     });
   };
 
+  /** Updates every loaded list without refetching, so no loaded row drops out. */
+  const applyStoryPositions = (
+    positions: Array<{ id: string; position: number }>,
+  ) => {
+    const positionById = new Map(
+      positions.map((story) => [story.id, story.position]),
+    );
+    for (const panel of [...ALL_PANELS, "CurrentAccepted"] as const) {
+      patchPanelData(panel, (stories) =>
+        stories.map((story) => {
+          const position = positionById.get(story.id);
+          return position === undefined || position === story.position
+            ? story
+            : { ...story, position };
+        }),
+      );
+    }
+  };
+
   const isAnyLoading =
     panels.Done.isLoading ||
     panels.Current.isLoading ||
@@ -912,5 +931,6 @@ export function usePanelStoriesQuery({
     removeStory,
     replacePanelStories,
     applyExistingStoriesInPanel,
+    applyStoryPositions,
   };
 }

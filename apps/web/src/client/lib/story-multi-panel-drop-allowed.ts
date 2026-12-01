@@ -48,7 +48,7 @@ const NOT_DROPPABLE: StoryMultiPanelDropDescription = {
 };
 
 /**
- * Mirrors drag-end target resolution in StoryMultiPanelScreen to drive cursor / hover feedback.
+ * Shared by drag-end and hover feedback so the indicated target is the saved one.
  */
 export function isStoryMultiPanelDropAllowed(
   ctx: StoryMultiPanelDropValidationContext,
@@ -89,12 +89,14 @@ export function describeStoryMultiPanelDrop(
   } else {
     targetPanel = ctx.findPanelByStoryId(overIdStr);
   }
+  // The combined list ends with its Backlog rows; without any, it ends in Current.
   if (
     ctx.shouldCombineCurrentBacklog &&
     overIdStr === "drop-zone-Backlog" &&
-    sourcePanel !== "Done"
+    sourcePanel === "Current" &&
+    ctx.groupedStories.Backlog.length === 0
   ) {
-    targetPanel = sourcePanel;
+    targetPanel = "Current";
   }
   if (!targetPanel) return { ...NOT_DROPPABLE, sourcePanel };
   const result = (allowed: boolean): StoryMultiPanelDropDescription => ({

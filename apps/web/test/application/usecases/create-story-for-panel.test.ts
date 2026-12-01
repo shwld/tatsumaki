@@ -52,6 +52,7 @@ function createStoryRepository() {
     summarize: vi.fn(async () =>
       ok({ total: 0, totalPoints: 0, pointsByIterationId: {} }),
     ),
+    placeNextTo: vi.fn(),
     reorder: vi.fn(async () => ok([])),
     reassignStoriesAcrossIterations: vi.fn(async () => ok(0)),
     listPriorityHistory: vi.fn(async () => ok([])),

@@ -1882,6 +1882,112 @@ describe("story routes", () => {
     });
   });
 
+  it("moves a story next to another without disturbing unlisted stories", async () => {
+    const projectId = await createProject();
+    const ids: Record<string, string> = {};
+    for (const title of ["First", "Second", "Third", "Fourth"]) {
+      const response = await fetchWithAuth(storiesApiPath(projectId), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title, description: title }),
+      });
+      expect(response.status).toBe(201);
+      const payload = (await response.json()) as { story: { id: string } };
+      ids[title] = payload.story.id;
+    }
+    const move = (body: unknown) =>
+      fetchWithAuth(storyReorderApiPath(projectId), {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const db = createDb(env.DB);
+    // Positions tie when a story crosses between Icebox and Backlog.
+    await db
+      .update(storiesTable)
+      .set({ position: 1 })
+      .where(eq(storiesTable.projectId, projectId));
+    const orderedIds = async () => {
+      const stories = await db
+        .select({ id: storiesTable.id })
+        .from(storiesTable)
+        .where(eq(storiesTable.projectId, projectId))
+        .orderBy(storiesTable.position, storiesTable.id)
+        .all();
+      return stories.map((story) => story.id);
+    };
+    const [a, b, c, d] = await orderedIds();
+
+    const before = await move({
+      storyId: d,
+      placement: { position: "before", anchorStoryId: b },
+    });
+    expect(before.status).toBe(200);
+    expect(await orderedIds()).toEqual([a, d, b, c]);
+
+    const after = await move({
+      storyId: a,
+      placement: { position: "after", anchorStoryId: b },
+    });
+    expect(after.status).toBe(200);
+    expect(await orderedIds()).toEqual([d, b, a, c]);
+
+    const positions = async () =>
+      db
+        .select({ id: storiesTable.id, position: storiesTable.position })
+        .from(storiesTable)
+        .where(eq(storiesTable.projectId, projectId))
+        .orderBy(storiesTable.position, storiesTable.id)
+        .all();
+    const settled = await positions();
+    const retried = await move({
+      storyId: a,
+      placement: { position: "after", anchorStoryId: b },
+    });
+    expect(retried.status).toBe(200);
+    expect(await retried.json()).toEqual({
+      positions: expect.arrayContaining(settled),
+    });
+    expect(await positions()).toEqual(settled);
+
+    await db
+      .update(storiesTable)
+      .set({ position: 1 })
+      .where(eq(storiesTable.projectId, projectId));
+    const [first, second] = await orderedIds();
+    for (const [storyId, position, anchorStoryId] of [
+      [first, "before", second],
+      [second, "after", first],
+    ]) {
+      await db
+        .update(storiesTable)
+        .set({ position: 1 })
+        .where(eq(storiesTable.projectId, projectId));
+      const tied = await move({
+        storyId,
+        placement: { position, anchorStoryId },
+      });
+      expect(tied.status).toBe(200);
+      await move({ orderedIds: [second, first] });
+      expect((await orderedIds()).indexOf(second)).toBeLessThan(
+        (await orderedIds()).indexOf(first),
+      );
+    }
+
+    const unknownAnchor = await move({
+      storyId: ids.First,
+      placement: { position: "after", anchorStoryId: "missing" },
+    });
+    expect(unknownAnchor.status).toBe(404);
+    const invalid = await move({ storyId: ids.First });
+    expect(invalid.status).toBe(400);
+    const combined = await move({
+      storyId: ids.First,
+      orderedIds: [ids.First],
+    });
+    expect(combined.status).toBe(400);
+  });
+
   it("reorders stories within the project backlog", async () => {
     const projectId = await createProject();
 

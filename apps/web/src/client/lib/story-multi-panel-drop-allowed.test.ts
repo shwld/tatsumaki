@@ -229,3 +229,33 @@ describe("describeStoryMultiPanelDrop", () => {
     ).toEqual({ allowed: false, sourcePanel: "Current", targetPanel: "Done" });
   });
 });
+
+describe("combined Current + Backlog bottom drop", () => {
+  const target = (backlog: Story[]) => {
+    const story = mkStory({});
+    const grouped = emptyGrouped();
+    grouped.Current = [story];
+    grouped.Backlog = backlog;
+    return describeStoryMultiPanelDrop({
+      projectId: "p1",
+      activeStoryId: story.id,
+      overId: "drop-zone-Backlog",
+      findPanelByStoryId: (id) => (id === story.id ? "Current" : null),
+      shouldCombineCurrentBacklog: true,
+      combinedGroupDropZonePrefix: "drop-zone-group:CurrentBacklogCombined:",
+      combinedTargetPanelByGroupKey: new Map(),
+      allStories: [story, ...backlog],
+      currentIterationId: "iter-current",
+      groupedStories: grouped,
+      currentUnacceptedStories: grouped.Current,
+    }).targetPanel;
+  };
+
+  it("targets the Backlog rows that end the list", () => {
+    expect(target([{ ...mkStory({}), id: "backlog-story" }])).toBe("Backlog");
+  });
+
+  it("stays in Current when there are no Backlog rows", () => {
+    expect(target([])).toBe("Current");
+  });
+});

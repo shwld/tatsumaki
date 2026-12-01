@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   insertStoryAtDropTarget,
   moveStoryAfterAnchor,
+  moveStoryBeforeAnchor,
   reindexStoriesPosition,
   reorderStoriesById,
 } from "./story-reorder";
@@ -43,39 +44,79 @@ describe("reorderStoriesById", () => {
 });
 
 describe("insertStoryAtDropTarget", () => {
-  it("inserts a cross-panel story before a release marker target", () => {
-    const release = { id: "release", position: 2 };
-    const moved = { id: "moved", position: 10 };
+  const list = ["a", "b", "c"].map((id) => ({ id }));
+  const moved = { id: "moved" };
+  const drop = (
+    target: Parameters<typeof insertStoryAtDropTarget>[2],
+    stories = list,
+  ) => {
+    const result = insertStoryAtDropTarget(stories, moved, target);
+    return {
+      ids: result.reordered.map((story) => story.id),
+      placement: result.placement,
+    };
+  };
 
-    expect(insertStoryAtDropTarget([release], moved, release.id)).toEqual([
-      moved,
-      release,
+  it("inserts before the hovered row", () => {
+    expect(drop({ overId: "b" })).toEqual({
+      ids: ["a", "moved", "b", "c"],
+      placement: { position: "before", anchorStoryId: "b" },
+    });
+  });
+
+  it("appends when dropped on the panel below the last row", () => {
+    expect(drop({ overId: "drop-zone-Backlog" })).toEqual({
+      ids: ["a", "b", "c", "moved"],
+      placement: { position: "after", anchorStoryId: "c" },
+    });
+  });
+
+  it("inserts before the first story of a split-view group header", () => {
+    expect(
+      drop({
+        overId: "drop-zone-group:Backlog:iter-2",
+        groupStartStoryId: "c",
+      }),
+    ).toEqual({
+      ids: ["a", "b", "moved", "c"],
+      placement: { position: "before", anchorStoryId: "c" },
+    });
+  });
+
+  it("saves a group-end drop next to the group's last story", () => {
+    expect(
+      drop({
+        overId: "drop-zone-group:CurrentBacklogCombined:iter-1",
+        groupEndStoryId: "a",
+      }),
+    ).toEqual({
+      ids: ["a", "moved", "b", "c"],
+      placement: { position: "after", anchorStoryId: "a" },
+    });
+  });
+
+  it("needs no placement in an empty destination", () => {
+    expect(drop({ overId: "drop-zone-Current" }, [])).toEqual({
+      ids: ["moved"],
+      placement: null,
+    });
+  });
+});
+
+describe("moveStoryBeforeAnchor", () => {
+  const list = ["a", "b", "c"].map((id) => ({ id }));
+
+  it("lands before the anchor when moving down", () => {
+    expect(moveStoryBeforeAnchor(list, "a", "c")?.map((s) => s.id)).toEqual([
+      "b",
+      "a",
+      "c",
     ]);
   });
 
-  it("inserts at the start for a Current sprint group drop zone", () => {
-    const release = { id: "release", position: 2 };
-    const moved = { id: "moved", position: 10 };
-
-    expect(
-      insertStoryAtDropTarget(
-        [release],
-        moved,
-        "drop-zone-group:Current:iter-current",
-      ),
-    ).toEqual([moved, release]);
-  });
-
-  it("supports an empty destination when Current only has Accepted stories", () => {
-    const moved = { id: "moved", position: 10 };
-
-    expect(
-      insertStoryAtDropTarget(
-        [],
-        moved,
-        "drop-zone-group:Current:iter-current",
-      ),
-    ).toEqual([moved]);
+  it("returns null when nothing changes", () => {
+    expect(moveStoryBeforeAnchor(list, "a", "b")).toBeNull();
+    expect(moveStoryBeforeAnchor(list, "a", "a")).toBeNull();
   });
 });
 

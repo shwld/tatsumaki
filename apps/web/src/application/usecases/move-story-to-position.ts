@@ -4,7 +4,9 @@ import {
   STORY_ARCHIVED_ERROR,
   STORY_PLACEMENT_ANCHOR_NOT_FOUND_ERROR,
   STORY_PLACEMENT_ANCHOR_NOT_IN_BACKLOG_ERROR,
+  type PlaceStoryNextToInput,
   type StoryPlacementTarget,
+  type StoryPosition,
   type StoryRepository,
   type StoryRepositoryError,
 } from "../../domain/repositories/story-repository";
@@ -200,4 +202,15 @@ export async function moveStoryToPosition(
     );
   }
   return ok(reordered.value);
+}
+
+/** Places a story next to another one, Icebox included. */
+export async function moveStoryNextToStory(
+  repository: StoryRepository,
+  input: PlaceStoryNextToInput,
+): Promise<Result<StoryPosition[], MoveStoryToPositionError>> {
+  if (input.storyId === input.anchorStoryId) {
+    return err(STORY_MOVE_ANCHOR_IS_TARGET_ERROR);
+  }
+  return repository.placeNextTo(input);
 }

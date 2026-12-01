@@ -37,6 +37,7 @@ type Harness = {
   applyExistingStoriesInPanel: Mock<
     (panel: PanelType, stories: Story[]) => void
   >;
+  applyStoryPositions: Mock<() => void>;
   invalidatePanel: Mock<(panel: PanelType) => Promise<void> | void>;
   setError: Mock<(message: string) => void>;
   notifySessionExpired: Mock<() => void>;
@@ -52,6 +53,7 @@ function createHarness(): Harness {
     replacePanelStories: vi.fn<(panel: PanelType, stories: Story[]) => void>(),
     applyExistingStoriesInPanel:
       vi.fn<(panel: PanelType, stories: Story[]) => void>(),
+    applyStoryPositions: vi.fn(),
     invalidatePanel: vi.fn<(panel: PanelType) => Promise<void> | void>(),
     setError: vi.fn<(message: string) => void>(),
     notifySessionExpired: vi.fn<() => void>(),
@@ -198,5 +200,38 @@ describe("persistStoryReorder", () => {
     );
     expect(h.showErrorToast).toHaveBeenCalledTimes(1);
     expect(h.showSuccessToast).not.toHaveBeenCalled();
+  });
+});
+
+describe("persistStoryReorder cross-panel move", () => {
+  it("sends the neighbour placement instead of the loaded ids", async () => {
+    const fetchImpl = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(JSON.stringify({ positions: [] }), { status: 200 }),
+    );
+    const move = {
+      storyId: "moved",
+      placement: { position: "after" as const, anchorStoryId: "a" },
+    };
+
+    await persistStoryReorder({
+      projectId: "project-1",
+      sourcePanel: "Backlog",
+      optimisticReordered: [makeStory("a", 1), makeStory("moved", 2)],
+      move,
+      rollbackStories: [],
+      isLatestRequest: () => true,
+      replacePanelStories: vi.fn(),
+      applyExistingStoriesInPanel: vi.fn(),
+      applyStoryPositions: vi.fn(),
+      invalidatePanel: vi.fn(),
+      setError: vi.fn(),
+      notifySessionExpired: vi.fn(),
+      showSuccessToast: vi.fn(),
+      showErrorToast: vi.fn(),
+      fetchImpl,
+    });
+
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual(move);
   });
 });
