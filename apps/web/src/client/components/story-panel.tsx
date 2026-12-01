@@ -1073,10 +1073,12 @@ const GroupHeaderDroppable = memo(function GroupHeaderDroppable({
       }`}
     >
       {children}
+      {/* Overlaid: collision detection reads this header's live rect, so a drop
+          indicator that shifts layout flips the target back and forth forever. */}
       {isActiveDropTarget ? (
         <p
           data-testid="drop-group-label"
-          className={`px-2 py-0.5 text-[10px] font-medium ${
+          className={`absolute inset-x-0 top-full px-2 py-0.5 text-[10px] font-medium ${
             drag.allowed
               ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200"
               : "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200"
