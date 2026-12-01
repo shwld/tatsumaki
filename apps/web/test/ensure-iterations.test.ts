@@ -271,6 +271,9 @@ describe("backfillIncompleteStoriesIntoCurrentIteration", () => {
       list: async () => ok([]),
       summarize: async () =>
         ok({ total: 0, totalPoints: 0, pointsByIterationId: {} }),
+      placeNextTo: async () => {
+        throw new Error("not used");
+      },
       reorder: async () => ok([]),
       reassignStoriesAcrossIterations: async (input) => {
         calls.push(input as (typeof calls)[number]);

@@ -63,6 +63,13 @@ export type UpdateStoryInput = {
   releaseDate?: string | null;
 };
 
+export type PlaceStoryNextToInput = {
+  projectId: string;
+  storyId: string;
+  anchorStoryId: string;
+  position: "before" | "after";
+};
+
 export type ReorderStoriesInput = {
   projectId: string;
   /** Subset of story IDs in desired order. Only these stories are repositioned; others retain their positions. */
@@ -166,6 +173,14 @@ export interface StoryRepository {
   summarize(
     input: ListStoriesInput,
   ): Promise<Result<ListStoriesSummary, StoryRepositoryError>>;
+  /**
+   * Places a story next to another one in the same Icebox / non-Icebox list,
+   * atomically against the order at write time. Stories sharing a position are
+   * ordered by id. Fails when either story cannot take part.
+   */
+  placeNextTo(
+    input: PlaceStoryNextToInput,
+  ): Promise<Result<void, StoryRepositoryError>>;
   reorder(
     input: ReorderStoriesInput,
   ): Promise<Result<Story[] | null, StoryRepositoryError>>;

@@ -97,4 +97,11 @@ describe("storyPanelCollisionDetection", () => {
     expect(detect(50, undefined, header)).toBe("drop-zone-group:Backlog:g");
     expect(detect(100, undefined, header)).toBe("row-2");
   });
+
+  it("ignores a header clipped out of the panel", () => {
+    const header = rect(-30, 0) as DOMRect;
+    expect(detect(-10, undefined, header)).not.toBe(
+      "drop-zone-group:Backlog:g",
+    );
+  });
 });

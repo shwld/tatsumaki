@@ -1113,11 +1113,13 @@ export function StoryMultiPanelScreen() {
       isLatestRequest,
       replacePanelStories: panelQueries.replacePanelStories,
       applyExistingStoriesInPanel: panelQueries.applyExistingStoriesInPanel,
+      // A move shifts positions the response does not carry.
       invalidatePanel: (targetPanel) =>
-        panelQueries.invalidatePanels({
-          panels: [targetPanel],
-          refetchType: "none",
-        }),
+        panelQueries.invalidatePanels(
+          move
+            ? { refetchType: "active" }
+            : { panels: [targetPanel], refetchType: "none" },
+        ),
       setError,
       notifySessionExpired,
       showSuccessToast: () =>

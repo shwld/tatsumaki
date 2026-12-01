@@ -56,10 +56,16 @@ function findGroupHeaderAtPointer({
  * so it is reported only below the last row; gaps resolve to the nearest row.
  */
 export const storyPanelCollisionDetection: CollisionDetection = (args) => {
-  const header = findGroupHeaderAtPointer(args);
+  const pointerHits = pointerWithin(args);
+  const panelHit = pointerHits.find(
+    (hit) =>
+      !String(hit.id).startsWith("drop-zone-group:") &&
+      isShellDropZoneId(hit.id),
+  );
+  // A header scrolled out of the panel is clipped but keeps its rect.
+  const header = panelHit ? findGroupHeaderAtPointer(args) : null;
   if (header) return [{ id: header.id }];
 
-  const pointerHits = pointerWithin(args);
   if (pointerHits.length === 0) {
     return pickPreferredStoryCollisions(closestCenter(args));
   }
@@ -67,9 +73,6 @@ export const storyPanelCollisionDetection: CollisionDetection = (args) => {
   const rowHits = pointerHits.filter((hit) => !isShellDropZoneId(hit.id));
   if (rowHits.length > 0) return rowHits;
 
-  const panelHit = pointerHits.find(
-    (hit) => !String(hit.id).startsWith("drop-zone-group:"),
-  );
   const pointer = args.pointerCoordinates;
   if (!panelHit || !pointer) return pointerHits;
 

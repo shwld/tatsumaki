@@ -35,6 +35,7 @@ import type {
   ListStoriesInput,
   ListStoriesSummary,
   ReassignStoriesAcrossIterationsInput,
+  PlaceStoryNextToInput,
   ReorderStoriesInput,
   StoryBlockerPair,
   StoryPlacementTarget,
@@ -1669,6 +1670,48 @@ export class D1StoryRepository implements StoryRepository {
       .returning({ id: storiesTable.id });
 
     return ok(updated.length);
+  }
+
+  async placeNextTo({
+    projectId,
+    storyId,
+    anchorStoryId,
+    position,
+  }: PlaceStoryNextToInput): Promise<Result<void, StoryRepositoryError>> {
+    const comparison = sql.raw(position === "before" ? ">=" : ">");
+    // Making room by two leaves a free position even among tied stories.
+    const changes = sql`
+      select s.id as id, s.position as from_position,
+        case when s.id = moved.id then anchor.position + 1 else s.position + 2 end as to_position
+      from ${storiesTable} as anchor
+      join ${storiesTable} as moved
+        on moved.id = ${storyId} and moved.project_id = anchor.project_id
+        and moved.is_icebox = anchor.is_icebox and moved.archived_at is null
+      join ${storiesTable} as s
+        on s.project_id = anchor.project_id and s.is_icebox = anchor.is_icebox
+        and s.archived_at is null
+        and (s.id = moved.id or (s.position, s.id) ${comparison} (anchor.position, anchor.id))
+      where anchor.id = ${anchorStoryId} and anchor.project_id = ${projectId}
+        and anchor.archived_at is null`;
+    const [, updated] = await this.db.batch([
+      this.db
+        .insert(storyPriorityHistoryTable)
+        .select(
+          sql`select lower(hex(randomblob(16))), c.id, c.from_position, c.to_position, CURRENT_TIMESTAMP from (${changes}) as c`,
+        ),
+      this.db
+        .update(storiesTable)
+        .set({
+          position: sql`c.to_position`,
+          updatedAt: sql`CURRENT_TIMESTAMP`,
+        })
+        .from(sql`(${changes}) as c`)
+        .where(sql`${storiesTable.id} = c.id`)
+        .returning({ id: storiesTable.id }),
+    ]);
+    return updated.length > 0
+      ? ok(undefined)
+      : err(STORY_PLACEMENT_ANCHOR_NOT_FOUND_ERROR);
   }
 
   async reorder(

@@ -1901,34 +1901,36 @@ describe("story routes", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-    const titlesAfter = async (response: Response) => {
-      expect(response.status).toBe(200);
-      const payload = (await response.json()) as {
-        stories: Array<{ title: string; position: number }>;
-      };
-      return payload.stories
-        .sort((a, b) => a.position - b.position)
-        .map((story) => story.title);
+    const db = createDb(env.DB);
+    // Positions tie when a story crosses between Icebox and Backlog.
+    await db
+      .update(storiesTable)
+      .set({ position: 1 })
+      .where(eq(storiesTable.projectId, projectId));
+    const orderedIds = async () => {
+      const stories = await db
+        .select({ id: storiesTable.id })
+        .from(storiesTable)
+        .where(eq(storiesTable.projectId, projectId))
+        .orderBy(storiesTable.position, storiesTable.id)
+        .all();
+      return stories.map((story) => story.id);
     };
+    const [a, b, c, d] = await orderedIds();
 
-    await titlesAfter(await move({ orderedIds: Object.values(ids) }));
+    const before = await move({
+      storyId: d,
+      placement: { position: "before", anchorStoryId: b },
+    });
+    expect(before.status).toBe(200);
+    expect(await orderedIds()).toEqual([a, d, b, c]);
 
-    expect(
-      await titlesAfter(
-        await move({
-          storyId: ids.Fourth,
-          placement: { position: "after", anchorStoryId: ids.First },
-        }),
-      ),
-    ).toEqual(["First", "Fourth", "Second", "Third"]);
-    expect(
-      await titlesAfter(
-        await move({
-          storyId: ids.First,
-          placement: { position: "before", anchorStoryId: ids.Third },
-        }),
-      ),
-    ).toEqual(["Fourth", "Second", "First", "Third"]);
+    const after = await move({
+      storyId: a,
+      placement: { position: "after", anchorStoryId: b },
+    });
+    expect(after.status).toBe(200);
+    expect(await orderedIds()).toEqual([d, b, a, c]);
 
     const unknownAnchor = await move({
       storyId: ids.First,
