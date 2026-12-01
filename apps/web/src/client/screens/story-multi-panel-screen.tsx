@@ -10,6 +10,7 @@ import {
   DragOverlay,
   type DragEndEvent,
   type DragMoveEvent,
+  type DragOverEvent,
   type DragStartEvent,
   PointerSensor,
   useSensor,
@@ -1113,13 +1114,12 @@ export function StoryMultiPanelScreen() {
       isLatestRequest,
       replacePanelStories: panelQueries.replacePanelStories,
       applyExistingStoriesInPanel: panelQueries.applyExistingStoriesInPanel,
-      // A move shifts positions the response does not carry.
+      applyStoryPositions: panelQueries.applyStoryPositions,
       invalidatePanel: (targetPanel) =>
-        panelQueries.invalidatePanels(
-          move
-            ? { refetchType: "active" }
-            : { panels: [targetPanel], refetchType: "none" },
-        ),
+        panelQueries.invalidatePanels({
+          panels: [targetPanel],
+          refetchType: "none",
+        }),
       setError,
       notifySessionExpired,
       showSuccessToast: () =>
@@ -1294,8 +1294,8 @@ export function StoryMultiPanelScreen() {
     IDLE_STORY_DRAG_STATE,
   );
 
-  const handleDndDragMove = useCallback(
-    (event: DragMoveEvent) => {
+  const handleDndDragTarget = useCallback(
+    (event: DragMoveEvent | DragOverEvent) => {
       const activeStoryId = String(event.active.id);
       const description = describeStoryMultiPanelDrop({
         ...dropAllowanceBase,
@@ -2519,7 +2519,8 @@ export function StoryMultiPanelScreen() {
               sensors={sensors}
               collisionDetection={storyPanelCollisionDetection}
               onDragStart={handleDndDragStart}
-              onDragMove={handleDndDragMove}
+              onDragMove={handleDndDragTarget}
+              onDragOver={handleDndDragTarget}
               onDragEnd={(event) => {
                 resetDndBodyCursor();
                 if (readOnly) return;

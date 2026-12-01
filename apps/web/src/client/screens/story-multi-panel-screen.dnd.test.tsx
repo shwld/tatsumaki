@@ -70,7 +70,13 @@ describe("StoryMultiPanelScreen cross-panel drop", () => {
         const url = String(input);
         if (url.endsWith("/stories/reorder")) {
           reorderBodies.push(JSON.parse(String(init?.body)));
-          return Response.json({ stories: [] });
+          return Response.json({
+            positions: [
+              { id: "backlog-1", position: 1 },
+              { id: "backlog-2", position: 2 },
+              { id: "iced", position: 3 },
+            ],
+          });
         }
         if (init?.method && init.method !== "GET") {
           return Response.json({ story: { ...STORIES[2], isIcebox: false } });

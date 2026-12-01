@@ -18,6 +18,9 @@ type PersistStoryReorderInput = {
   isLatestRequest: () => boolean;
   replacePanelStories: (panel: PanelType, stories: Story[]) => void;
   applyExistingStoriesInPanel: (panel: PanelType, stories: Story[]) => void;
+  applyStoryPositions: (
+    positions: Array<{ id: string; position: number }>,
+  ) => void;
   invalidatePanel: (panel: PanelType) => Promise<void> | void;
   setError: (message: string) => void;
   notifySessionExpired: () => void;
@@ -35,6 +38,7 @@ export async function persistStoryReorder({
   isLatestRequest,
   replacePanelStories,
   applyExistingStoriesInPanel,
+  applyStoryPositions,
   invalidatePanel,
   setError,
   notifySessionExpired,
@@ -70,13 +74,18 @@ export async function persistStoryReorder({
       return;
     }
 
-    const data = (await response.json()) as StoriesResponse;
+    const data = (await response.json()) as Partial<StoriesResponse> & {
+      positions?: Array<{ id: string; position: number }>;
+    };
     if (!isLatestRequest()) {
       return;
     }
     if (Array.isArray(data.stories)) {
       // Reorder response can include off-screen stories; only sync already visible rows.
       applyExistingStoriesInPanel(sourcePanel, data.stories);
+    }
+    if (data.positions) {
+      applyStoryPositions(data.positions);
     }
     showSuccessToast();
     await invalidatePanel(sourcePanel);

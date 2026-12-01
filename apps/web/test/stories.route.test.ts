@@ -1932,6 +1932,24 @@ describe("story routes", () => {
     expect(after.status).toBe(200);
     expect(await orderedIds()).toEqual([d, b, a, c]);
 
+    const positions = async () =>
+      db
+        .select({ id: storiesTable.id, position: storiesTable.position })
+        .from(storiesTable)
+        .where(eq(storiesTable.projectId, projectId))
+        .orderBy(storiesTable.position, storiesTable.id)
+        .all();
+    const settled = await positions();
+    const retried = await move({
+      storyId: a,
+      placement: { position: "after", anchorStoryId: b },
+    });
+    expect(retried.status).toBe(200);
+    expect(await retried.json()).toEqual({
+      positions: expect.arrayContaining(settled),
+    });
+    expect(await positions()).toEqual(settled);
+
     const unknownAnchor = await move({
       storyId: ids.First,
       placement: { position: "after", anchorStoryId: "missing" },

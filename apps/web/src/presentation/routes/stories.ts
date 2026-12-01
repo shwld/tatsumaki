@@ -700,7 +700,7 @@ storiesRoute.put("/projects/:projectId/stories/reorder", async (c) => {
       const response = toMoveStoryErrorResponse(moved.error);
       return c.json({ error: response.message }, response.status);
     }
-    return c.json({});
+    return c.json({ positions: moved.value });
   }
 
   const parsed = parseReorderStoriesRequest(body);

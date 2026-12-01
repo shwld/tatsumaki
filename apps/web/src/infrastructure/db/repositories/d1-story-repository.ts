@@ -36,6 +36,7 @@ import type {
   ListStoriesSummary,
   ReassignStoriesAcrossIterationsInput,
   PlaceStoryNextToInput,
+  StoryPosition,
   ReorderStoriesInput,
   StoryBlockerPair,
   StoryPlacementTarget,
@@ -1677,8 +1678,22 @@ export class D1StoryRepository implements StoryRepository {
     storyId,
     anchorStoryId,
     position,
-  }: PlaceStoryNextToInput): Promise<Result<void, StoryRepositoryError>> {
+  }: PlaceStoryNextToInput): Promise<
+    Result<StoryPosition[], StoryRepositoryError>
+  > {
     const comparison = sql.raw(position === "before" ? ">=" : ">");
+    const [first, second] =
+      position === "before"
+        ? [sql.raw("moved"), sql.raw("anchor")]
+        : [sql.raw("anchor"), sql.raw("moved")];
+    const alreadyPlaced = sql`(${first}.position, ${first}.id) < (${second}.position, ${second}.id)
+      and not exists (
+        select 1 from ${storiesTable} as b
+        where b.project_id = anchor.project_id and b.is_icebox = anchor.is_icebox
+          and b.archived_at is null
+          and (b.position, b.id) > (${first}.position, ${first}.id)
+          and (b.position, b.id) < (${second}.position, ${second}.id)
+      )`;
     // Making room by two leaves a free position even among tied stories.
     const changes = sql`
       select s.id as id, s.position as from_position,
@@ -1692,8 +1707,8 @@ export class D1StoryRepository implements StoryRepository {
         and s.archived_at is null
         and (s.id = moved.id or (s.position, s.id) ${comparison} (anchor.position, anchor.id))
       where anchor.id = ${anchorStoryId} and anchor.project_id = ${projectId}
-        and anchor.archived_at is null`;
-    const [, updated] = await this.db.batch([
+        and anchor.archived_at is null and not (${alreadyPlaced})`;
+    const [, , positions] = await this.db.batch([
       this.db
         .insert(storyPriorityHistoryTable)
         .select(
@@ -1706,11 +1721,21 @@ export class D1StoryRepository implements StoryRepository {
           updatedAt: sql`CURRENT_TIMESTAMP`,
         })
         .from(sql`(${changes}) as c`)
-        .where(sql`${storiesTable.id} = c.id`)
-        .returning({ id: storiesTable.id }),
+        .where(sql`${storiesTable.id} = c.id`),
+      this.db
+        .select({ id: storiesTable.id, position: storiesTable.position })
+        .from(storiesTable)
+        .where(
+          and(
+            eq(storiesTable.projectId, projectId),
+            isNull(storiesTable.archivedAt),
+            sql`${storiesTable.isIcebox} = (select a.is_icebox from ${storiesTable} as a where a.id = ${anchorStoryId} and a.project_id = ${projectId} and a.archived_at is null)`,
+          ),
+        ),
     ]);
-    return updated.length > 0
-      ? ok(undefined)
+    const listed = new Set(positions.map((story) => story.id));
+    return listed.has(storyId) && listed.has(anchorStoryId)
+      ? ok(positions)
       : err(STORY_PLACEMENT_ANCHOR_NOT_FOUND_ERROR);
   }
 
