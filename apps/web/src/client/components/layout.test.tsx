@@ -1,7 +1,13 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { Layout } from "./layout";
 import { i18n, LANGUAGE_STORAGE_KEY } from "../i18n/config";
 
@@ -347,6 +353,135 @@ describe("Layout", () => {
     Object.defineProperty(window, "innerWidth", {
       value: originalWidth,
       configurable: true,
+    });
+  });
+
+  describe("project history link in the notification panel", () => {
+    const user = { id: "u1", email: "test@example.com", displayName: "Taro" };
+
+    function mockNotifications(notifications: () => Promise<Response>) {
+      vi.mocked(fetch).mockImplementation(async (input) => {
+        const url = String(input);
+        if (url === "/api/auth/me") {
+          return new Response(JSON.stringify(user), { status: 200 });
+        }
+        if (url.includes("/api/auth/me/notifications?")) {
+          return notifications();
+        }
+        return new Response(null, { status: 404 });
+      });
+    }
+
+    const empty = async () =>
+      new Response(
+        JSON.stringify({
+          notifications: [],
+          page: { nextCursor: null, hasNext: false },
+        }),
+        { status: 200 },
+      );
+
+    async function openPanel(path: string, children = <p>main</p>) {
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <Layout>{children}</Layout>
+        </MemoryRouter>,
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "通知" }),
+      );
+    }
+
+    it.each([
+      { state: "empty", response: empty, text: "新しい通知はありません。" },
+      {
+        state: "loading",
+        response: () => new Promise<Response>(() => {}),
+        text: "読み込み中...",
+      },
+      {
+        state: "error",
+        response: async () => new Response(null, { status: 500 }),
+        text: "通知一覧の読み込みに失敗しました",
+      },
+    ])("is available while the list is $state", async ({ response, text }) => {
+      mockNotifications(response);
+      await openPanel("/projects/p1/epics");
+
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "プロジェクト履歴" }),
+      ).toHaveAttribute("href", "/projects/p1/history");
+    });
+
+    it.each([
+      1280, 500,
+    ])("navigates by keyboard and closes the panel at width %i", async (width) => {
+      const originalWidth = window.innerWidth;
+      Object.defineProperty(window, "innerWidth", {
+        value: width,
+        configurable: true,
+      });
+      mockNotifications(empty);
+      await openPanel(
+        "/projects/p1/epics",
+        <Routes>
+          <Route path="/projects/:projectId/history" element="history page" />
+          <Route path="*" element="other page" />
+        </Routes>,
+      );
+
+      screen.getByRole("link", { name: "プロジェクト履歴" }).focus();
+      await userEvent.keyboard("{Enter}");
+
+      expect(screen.getByText("history page")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "通知" })).toBeNull();
+
+      await userEvent.click(screen.getByRole("button", { name: "通知" }));
+      expect(
+        screen.getByRole("link", { name: "プロジェクト履歴" }),
+      ).toHaveAttribute("aria-current", "page");
+      Object.defineProperty(window, "innerWidth", {
+        value: originalWidth,
+        configurable: true,
+      });
+    });
+
+    it("follows the current project and the display language", async () => {
+      mockNotifications(empty);
+      await openPanel(
+        "/projects/p1/epics",
+        <Link to="/projects/p2/epics">switch</Link>,
+      );
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(screen.getByRole("link", { name: "switch" }));
+      await act(async () => {
+        await i18n.changeLanguage("en");
+      });
+      await userEvent.click(
+        screen.getByRole("button", { name: "Notifications" }),
+      );
+
+      expect(
+        screen.getByRole("link", { name: "Project History" }),
+      ).toHaveAttribute("href", "/projects/p2/history");
+    });
+
+    it.each([
+      "/projects",
+      "/projects/new",
+      "/account",
+      "/projects/p1/invitations/i1/accept",
+    ])("is not shown on %s", async (path) => {
+      mockNotifications(empty);
+      await openPanel(path);
+
+      expect(
+        await screen.findByText("新しい通知はありません。"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "プロジェクト履歴" }),
+      ).toBeNull();
     });
   });
 });

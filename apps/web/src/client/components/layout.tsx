@@ -4,13 +4,17 @@ import { Bell, Tornado } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 import { HeaderToolbarContext } from "./header-toolbar";
-import { ProjectNameScope } from "../contexts/project-name-context";
+import {
+  ProjectNameScope,
+  useProjectName,
+} from "../contexts/project-name-context";
 import { ProjectNav } from "./project-nav";
 import { useScrollHeader } from "../hooks/use-scroll-header";
 import type { Notification } from "../types/notification";
 import {
   myNotificationsReadApiPath,
   myNotificationsApiPath,
+  projectHistoryPath,
   projectInvitationAcceptPath,
   projectStoryEditPath,
 } from "../lib/story-routes";
@@ -94,6 +98,7 @@ export function Layout({ children }: LayoutProps) {
 function LayoutContent({ children }: LayoutProps) {
   const { t, i18n } = useTranslation();
   const { pathname } = useLocation();
+  const { projectId } = useProjectName();
   const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -239,6 +244,20 @@ function LayoutContent({ children }: LayoutProps) {
                           {t("layout.notifications.close")}
                         </Button>
                       </header>
+                      {projectId ? (
+                        <Link
+                          to={projectHistoryPath(projectId)}
+                          aria-current={
+                            pathname === projectHistoryPath(projectId)
+                              ? "page"
+                              : undefined
+                          }
+                          className="ui-link ui-focus ui-hit-target mb-2 flex items-center text-xs"
+                          onClick={() => setNotificationOpen(false)}
+                        >
+                          {t("layout.notifications.projectHistory")}
+                        </Link>
+                      ) : null}
                       {notificationError ? (
                         <p className="rounded-md bg-red-50 px-2 py-2 text-xs text-red-700">
                           {t("layout.notifications.loadError")}
