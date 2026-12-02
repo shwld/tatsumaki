@@ -67,6 +67,17 @@ describe("ProjectCreateCompleteScreen", () => {
     expect(screen.queryByRole("button", { name: "もう一度確認" })).toBeNull();
   });
 
+  it.each([
+    [409, { status: "denied" }],
+    [404, { error: "not found" }],
+  ])("does not send an invited user to paid creation (%s)", async (status, body) => {
+    vi.mocked(fetch).mockResolvedValueOnce(json(body, status));
+    renderScreen("/projects/new/complete?request=p1&from=gift");
+
+    expect(await screen.findByText(/この招待は利用できません/)).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   it("offers a retry when the server fails", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(json({ error: "down" }, 503));
     renderScreen();

@@ -1,12 +1,14 @@
 import { err, ok, type Result } from "neverthrow";
 import { ulid } from "ulid";
 import { INVALID_PROJECT_NAME_ERROR } from "./create-project";
+import { hashInvitationLinkToken } from "./invitation-link-crypto";
 import type { Project } from "../../domain/entities/project";
 import type { ProjectCreationRequestRepository } from "../../domain/repositories/project-creation-request-repository";
 import type { ProjectRepository } from "../../domain/repositories/project-repository";
 import type { ProjectCreationAcquisition } from "../ports/project-creation-acquisition";
 import type {
   ProjectCreationEligibilityGateway,
+  ProjectCreationInvitationGateway,
   ProjectCreationOutcomeGateway,
 } from "../ports/project-creation-eligibility";
 
@@ -18,6 +20,8 @@ export const PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR =
   "PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR" as const;
 export const PROJECT_CREATION_FAILED_ERROR =
   "PROJECT_CREATION_FAILED_ERROR" as const;
+export const PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR =
+  "PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR" as const;
 
 export type StartProjectCreationError =
   | typeof INVALID_PROJECT_NAME_ERROR
@@ -103,6 +107,71 @@ export async function startProjectCreation(
   } catch {
     return err(PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR);
   }
+}
+
+export type StartInvitedProjectCreationError =
+  | typeof INVALID_PROJECT_NAME_ERROR
+  | typeof PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR
+  | typeof PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR
+  | typeof PROJECT_CREATION_FAILED_ERROR;
+
+export async function startInvitedProjectCreation(
+  deps: {
+    requests: ProjectCreationRequestRepository;
+    invitation: ProjectCreationInvitationGateway;
+  },
+  input: { userId: string; name: string; token: string },
+): Promise<Result<{ projectId: string }, StartInvitedProjectCreationError>> {
+  const name = input.name.trim();
+  if (!name) {
+    return err(INVALID_PROJECT_NAME_ERROR);
+  }
+
+  const opened = await deps.requests.openInvited({
+    projectId: ulid(),
+    acquisitionRequestId: crypto.randomUUID(),
+    requesterUserId: input.userId,
+    name,
+    idempotencyKey: crypto.randomUUID(),
+    invitationDigest: await hashInvitationLinkToken(input.token),
+  });
+  if (opened.isErr()) {
+    return err(PROJECT_CREATION_FAILED_ERROR);
+  }
+  const request = opened.value;
+  const ready = ok({ projectId: request.projectId });
+  if (request.status === "created") return ready;
+
+  // 予約前に通信が途切れた要求は作成可否の確認では予約されないため、再送のたびに秘密を渡す。
+  let eligibility: Awaited<
+    ReturnType<ProjectCreationInvitationGateway["startInvitation"]>
+  >;
+  try {
+    eligibility = await deps.invitation.startInvitation({
+      token: input.token,
+      creationRequestId: request.acquisitionRequestId,
+      accountId: request.requesterUserId,
+      projectId: request.projectId,
+      projectName: request.name,
+      requestedAt: requestedAt(request.createdAt),
+    });
+  } catch {
+    return err(PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR);
+  }
+  if (eligibility.status !== "denied") return ready;
+
+  const failed = await deps.requests.markFailed(
+    request.projectId,
+    new Date().toISOString(),
+  );
+  if (failed.isErr()) return err(PROJECT_CREATION_FAILED_ERROR);
+  if (failed.value) return err(PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR);
+  // 同時の再送が先に作成を確定すると、提供者はその要求を締め切って denied を返す。
+  const current = await deps.requests.findById(request.projectId);
+  if (current.isErr()) return err(PROJECT_CREATION_FAILED_ERROR);
+  return current.value?.status === "created"
+    ? ready
+    : err(PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR);
 }
 
 export type CompleteProjectCreationError =

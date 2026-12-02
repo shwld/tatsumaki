@@ -17,6 +17,7 @@ export function ProjectCreateCompleteScreen() {
   const { notifySessionExpired } = useAuthError();
   const [searchParams] = useSearchParams();
   const requestId = searchParams.get("request");
+  const invited = searchParams.get("from") === "gift";
   const [phase, setPhase] = useState<Phase>(requestId ? "waiting" : "notFound");
   const [round, setRound] = useState(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -93,7 +94,9 @@ export function ProjectCreateCompleteScreen() {
           className="text-sm text-gray-700"
           role={phase === "waiting" ? "status" : "alert"}
         >
-          {t(`projectCreateCompleteScreen.${phase}`)}
+          {invited && (phase === "denied" || phase === "notFound")
+            ? t("giftScreen.unavailable")
+            : t(`projectCreateCompleteScreen.${phase}`)}
         </p>
         {phase === "waiting" || phase === "delayed" ? (
           <p className="text-sm text-gray-600">
@@ -105,7 +108,7 @@ export function ProjectCreateCompleteScreen() {
             {t("projectCreateCompleteScreen.retry")}
           </Button>
         ) : null}
-        {phase !== "waiting" ? (
+        {phase !== "waiting" && !invited ? (
           <Link
             className="ui-link ui-focus ui-hit-target flex w-fit items-center text-sm font-medium"
             to="/projects/new"

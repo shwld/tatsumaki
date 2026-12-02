@@ -36,6 +36,7 @@ import { InstallScreen } from "./screens/install-screen";
 import { ProjectHistoryScreen } from "./screens/project-history-screen";
 import { ProjectInvitationAcceptScreen } from "./screens/project-invitation-accept-screen";
 import { SingleUseInvitationAcceptScreen } from "./screens/single-use-invitation-accept-screen";
+import { GiftScreen } from "./screens/gift-screen";
 
 function ReturnToRedirect() {
   const navigate = useNavigate();
@@ -84,6 +85,14 @@ export function App() {
                         element={
                           <PageTitle titleKey="pageTitle.projectInvitation">
                             <SingleUseInvitationAcceptScreen />
+                          </PageTitle>
+                        }
+                      />
+                      <Route
+                        path="/gift"
+                        element={
+                          <PageTitle titleKey="giftScreen.title">
+                            <GiftScreen />
                           </PageTitle>
                         }
                       />

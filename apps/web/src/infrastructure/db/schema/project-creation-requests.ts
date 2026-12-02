@@ -9,6 +9,7 @@ export const projectCreationRequestsTable = sqliteTable(
     name: text("name").notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
     acquisitionRequestId: text("acquisition_request_id").notNull(),
+    invitationDigest: text("invitation_digest"),
     status: text("status").notNull().default("pending"),
     attemptCount: integer("attempt_count").notNull().default(0),
     materializeFailureCount: integer("materialize_failure_count")

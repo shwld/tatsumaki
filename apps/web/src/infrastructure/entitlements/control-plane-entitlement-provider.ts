@@ -28,6 +28,14 @@ export interface ControlPlaneRpc {
     cancelUrl: string;
   }): Promise<unknown>;
   recordProjectDeleted(input: { projectId: string }): Promise<void>;
+  startInvitationAcquisition(input: {
+    token: string;
+    creationRequestId: string;
+    accountId: string;
+    projectId: string;
+    projectName: string;
+    requestedAt: string;
+  }): Promise<unknown>;
   getOwnershipEligibility(input: {
     projectId: string;
     transferId: string;

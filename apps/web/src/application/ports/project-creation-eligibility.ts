@@ -11,6 +11,17 @@ export interface ProjectCreationEligibilityGateway {
   }): Promise<ProjectCreationEligibility>;
 }
 
+export interface ProjectCreationInvitationGateway {
+  startInvitation(input: {
+    token: string;
+    creationRequestId: string;
+    accountId: string;
+    projectId: string;
+    projectName: string;
+    requestedAt: string;
+  }): Promise<ProjectCreationEligibility>;
+}
+
 export interface ProjectCreationOutcomeGateway {
   recordOutcome(
     input: import("../../domain/repositories/project-creation-request-repository").ProjectCreationOutcome,

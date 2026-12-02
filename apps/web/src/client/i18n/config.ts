@@ -71,6 +71,7 @@ import {
   projectCreateCompleteScreenEn,
   projectCreateCompleteScreenJa,
 } from "../screens/project-create-complete-screen.i18n";
+import { giftScreenEn, giftScreenJa } from "../screens/gift-screen.i18n";
 import {
   projectCreateScreenEn,
   projectCreateScreenJa,
@@ -141,6 +142,7 @@ i18n.use(initReactI18next).init({
         ...projectListItemJa,
         ...projectCreateScreenJa,
         ...projectCreateCompleteScreenJa,
+        ...giftScreenJa,
         ...projectCreateFormJa,
         ...projectLabelsScreenJa,
         ...projectEpicsScreenJa,
@@ -177,6 +179,7 @@ i18n.use(initReactI18next).init({
         ...projectListItemEn,
         ...projectCreateScreenEn,
         ...projectCreateCompleteScreenEn,
+        ...giftScreenEn,
         ...projectCreateFormEn,
         ...projectLabelsScreenEn,
         ...projectEpicsScreenEn,

@@ -132,4 +132,18 @@ for (const theme of themeVariants) {
       page.getByText("プロジェクトを作成できるか確認しています..."),
     ).toBeVisible();
   });
+
+  test(`gift screen (${theme})`, async ({ page }) => {
+    await setThemeMode(page, theme);
+    await mockAuthMe(page);
+
+    await page.goto("/gift#test-gift-secret");
+    await expect(
+      page.getByRole("heading", { name: "無料プロジェクトの招待" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "無料で作成" }),
+    ).toBeVisible();
+    await expect(page).toHaveScreenshot(resolveSnapshotName("gift.png", theme));
+  });
 }
