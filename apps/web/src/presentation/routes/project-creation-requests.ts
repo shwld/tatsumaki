@@ -4,7 +4,9 @@ import {
   completeProjectCreation,
   PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR,
   PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR,
+  PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR,
   PROJECT_CREATION_REQUEST_NOT_FOUND_ERROR,
+  startInvitedProjectCreation,
   startProjectCreation,
 } from "../../application/usecases/project-creation-request";
 import { D1ProjectCreationRequestRepository } from "../../infrastructure/db/repositories/d1-project-creation-request-repository";
@@ -14,6 +16,8 @@ import { ControlPlaneCreationEligibility } from "../../infrastructure/entitlemen
 import type { Env } from "../../index";
 
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const INVITATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{1,256}$/;
+const INVITED_PROJECT_NAME_MAX_LENGTH = 200;
 
 export const projectCreationRequestsRoute = new Hono<Env>();
 
@@ -71,6 +75,73 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
       return c.json({ error: "Failed to start project creation" }, 500);
   }
 });
+
+projectCreationRequestsRoute.post(
+  "/project-creation-requests/invitation",
+  async (c) => {
+    if (c.env.ENTITLEMENT_MODE !== "control-plane" || !c.env.CONTROL_PLANE) {
+      return c.json({ error: "Creation is not available" }, 409);
+    }
+
+    let body: { name?: unknown; token?: unknown };
+    try {
+      body = await c.req.json<{ name?: unknown; token?: unknown }>();
+    } catch {
+      return c.json({ error: "Invalid JSON body" }, 400);
+    }
+    if (
+      typeof body.name !== "string" ||
+      body.name.trim().length > INVITED_PROJECT_NAME_MAX_LENGTH
+    ) {
+      return c.json({ error: "Project name is invalid" }, 400);
+    }
+    if (
+      typeof body.token !== "string" ||
+      !INVITATION_TOKEN_PATTERN.test(body.token)
+    ) {
+      return c.json(
+        {
+          error: "Invitation is not available",
+          code: "invitation_unavailable",
+        },
+        409,
+      );
+    }
+
+    const result = await startInvitedProjectCreation(
+      {
+        requests: new D1ProjectCreationRequestRepository(c.env.DB),
+        invitation: new ControlPlaneCreationEligibility(c.env.CONTROL_PLANE),
+      },
+      {
+        userId: c.get("currentUser").id,
+        name: body.name,
+        token: body.token,
+      },
+    );
+
+    if (result.isOk()) {
+      return c.json(result.value, 201);
+    }
+    switch (result.error) {
+      case INVALID_PROJECT_NAME_ERROR:
+        return c.json({ error: "Project name is required" }, 400);
+      case PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR:
+        return c.json(
+          {
+            error: "Invitation is not available",
+            code: "invitation_unavailable",
+          },
+          409,
+        );
+      case PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR:
+        console.error("Invited project creation unavailable");
+        return c.json({ error: "Creation is temporarily unavailable" }, 503);
+      default:
+        return c.json({ error: "Failed to start project creation" }, 500);
+    }
+  },
+);
 
 projectCreationRequestsRoute.post(
   "/project-creation-requests/:projectId/complete",

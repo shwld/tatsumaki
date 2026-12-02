@@ -19,6 +19,9 @@ export type OpenProjectCreationRequestInput = {
   idempotencyKey: string;
 };
 
+export type OpenInvitedProjectCreationRequestInput =
+  OpenProjectCreationRequestInput & { invitationDigest: string };
+
 export type RecordCreationAttemptInput = {
   projectId: string;
   attemptCount: number;
@@ -55,6 +58,12 @@ export interface ProjectCreationRequestRepository {
   // 同じ (requesterUserId, idempotencyKey) は最初の要求をそのまま返す。
   open(
     input: OpenProjectCreationRequestInput,
+  ): Promise<
+    Result<ProjectCreationRequest, ProjectCreationRequestRepositoryError>
+  >;
+  // 失敗していない要求は (requesterUserId, invitationDigest) ごとに 1 件。失敗後は新しい要求を作れる。
+  openInvited(
+    input: OpenInvitedProjectCreationRequestInput,
   ): Promise<
     Result<ProjectCreationRequest, ProjectCreationRequestRepositoryError>
   >;

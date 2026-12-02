@@ -8,6 +8,7 @@ import type {
 } from "../../../domain/entities/project-creation-request";
 import {
   PROJECT_CREATION_REQUEST_REPOSITORY_ERROR,
+  type OpenInvitedProjectCreationRequestInput,
   type OpenProjectCreationRequestInput,
   type ProjectCreationRequestRepository,
   type ProjectCreationRequestRepositoryError,
@@ -140,6 +141,41 @@ export class D1ProjectCreationRequestRepository
               projectCreationRequestsTable.idempotencyKey,
               input.idempotencyKey,
             ),
+          ),
+        )
+        .get();
+      return row
+        ? ok(toRequest(row))
+        : err(PROJECT_CREATION_REQUEST_REPOSITORY_ERROR);
+    } catch {
+      return err(PROJECT_CREATION_REQUEST_REPOSITORY_ERROR);
+    }
+  }
+
+  async openInvited(
+    input: OpenInvitedProjectCreationRequestInput,
+  ): Promise<
+    Result<ProjectCreationRequest, ProjectCreationRequestRepositoryError>
+  > {
+    try {
+      await this.db
+        .insert(projectCreationRequestsTable)
+        .values(input)
+        .onConflictDoNothing();
+      const row = await this.db
+        .select()
+        .from(projectCreationRequestsTable)
+        .where(
+          and(
+            eq(
+              projectCreationRequestsTable.requesterUserId,
+              input.requesterUserId,
+            ),
+            eq(
+              projectCreationRequestsTable.invitationDigest,
+              input.invitationDigest,
+            ),
+            isNull(projectCreationRequestsTable.stalledReason),
           ),
         )
         .get();

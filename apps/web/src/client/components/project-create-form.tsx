@@ -9,6 +9,7 @@ type ProjectCreateFormProps = {
   fieldErrors: FieldErrors;
   requestError: string | null;
   isSubmitting: boolean;
+  submitLabel?: string;
   onNameChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 };
@@ -18,6 +19,7 @@ export function ProjectCreateForm({
   fieldErrors,
   requestError,
   isSubmitting,
+  submitLabel,
   onNameChange,
   onSubmit,
 }: ProjectCreateFormProps) {
@@ -90,7 +92,7 @@ export function ProjectCreateForm({
             <span>{t("projectCreateForm.creating")}</span>
           </>
         ) : (
-          t("projectCreateForm.create")
+          (submitLabel ?? t("projectCreateForm.create"))
         )}
       </Button>
     </form>

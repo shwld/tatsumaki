@@ -3,6 +3,8 @@ import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bindings, Env } from "../src/index";
 import type { CurrentUser } from "../src/presentation/middleware/access-auth";
+import { notifyProjectCreationOutcomes } from "../src/application/usecases/project-creation-request";
+import { ControlPlaneCreationEligibility } from "../src/infrastructure/entitlements/control-plane-creation-eligibility";
 import { D1ProjectCreationRequestRepository } from "../src/infrastructure/db/repositories/d1-project-creation-request-repository";
 import { projectCreationRequestsRoute } from "../src/presentation/routes/project-creation-requests";
 import { projectsRoute } from "../src/presentation/routes/projects";
@@ -27,6 +29,8 @@ type Fake = {
   acquisitionFail: boolean;
   entitlementProjectId: string | null;
   creationDenied: boolean;
+  invitationFail: boolean;
+  invitationDenied: boolean;
 };
 
 const setup = () => {
@@ -36,7 +40,27 @@ const setup = () => {
     acquisitionFail: false,
     entitlementProjectId: null,
     creationDenied: false,
+    invitationFail: false,
+    invitationDenied: false,
   };
+  const startInvitationAcquisition = vi.fn(
+    async (input: {
+      token: string;
+      creationRequestId: string;
+      accountId: string;
+      projectId: string;
+    }) => {
+      if (fake.invitationFail) throw new Error("down");
+      return fake.invitationDenied
+        ? { projectId: input.projectId, status: "denied" }
+        : {
+            projectId: input.projectId,
+            status: "pending",
+            deadline: "2099-01-01T00:00:00.000Z",
+          };
+    },
+  );
+  const recordProjectCreationOutcome = vi.fn(async () => {});
   const startAcquisition = vi.fn(async () => {
     if (fake.acquisitionFail) throw new Error("down");
     return { url: "https://provider.example/session" };
@@ -74,6 +98,8 @@ const setup = () => {
       getProjectEntitlement,
       getCreationEligibility,
       startCreationAcquisition: startAcquisition,
+      startInvitationAcquisition,
+      recordProjectCreationOutcome,
     },
   } as unknown as Bindings;
   const post = (
@@ -91,7 +117,14 @@ const setup = () => {
       },
       { ...bindings, ...overrides },
     );
-  return { fake, startAcquisition, getProjectEntitlement, post };
+  return {
+    fake,
+    startAcquisition,
+    startInvitationAcquisition,
+    recordProjectCreationOutcome,
+    getProjectEntitlement,
+    post,
+  };
 };
 
 const countProjects = async () =>
@@ -507,6 +540,186 @@ describe("project creation requests", () => {
       );
       expect(response.status).toBe(202);
       expect(await countProjects()).toBe(0);
+    });
+  });
+
+  describe("invitation", () => {
+    const TOKEN = "gift-secret_123";
+    const submit = (
+      ctx: ReturnType<typeof setup>,
+      userId = "user-1",
+      body: Record<string, unknown> = {},
+    ) =>
+      ctx.post(userId, "/project-creation-requests/invitation", {
+        name: " Alpha ",
+        token: TOKEN,
+        ...body,
+      });
+    const projectIdOf = async (response: Response) =>
+      ((await response.json()) as { projectId: string }).projectId;
+    const rows = async () =>
+      (
+        await env.DB.prepare("SELECT * FROM project_creation_requests").all<
+          Record<string, unknown>
+        >()
+      ).results;
+    const complete = (
+      ctx: ReturnType<typeof setup>,
+      projectId: string,
+      userId = "user-1",
+    ) =>
+      ctx.post(userId, `/project-creation-requests/${projectId}/complete`, {});
+
+    it("hands the secret to the provider without storing or purchasing", async () => {
+      const ctx = setup();
+
+      const response = await submit(ctx);
+
+      expect(response.status).toBe(201);
+      const projectId = await projectIdOf(response);
+      const [row] = await rows();
+      expect(ctx.startInvitationAcquisition).toHaveBeenCalledWith({
+        token: TOKEN,
+        creationRequestId: row.acquisition_request_id,
+        accountId: "user-1",
+        projectId,
+        projectName: "Alpha",
+        requestedAt: expect.any(String),
+      });
+      expect(JSON.stringify(row)).not.toContain(TOKEN);
+      expect(ctx.startAcquisition).not.toHaveBeenCalled();
+      expect(await countProjects()).toBe(0);
+    });
+
+    it("keeps one request for concurrent and repeated submits", async () => {
+      const ctx = setup();
+
+      const responses = await Promise.all([submit(ctx), submit(ctx)]);
+      responses.push(await submit(ctx, "user-1", { name: "Renamed" }));
+
+      const ids = await Promise.all(responses.map(projectIdOf));
+      expect(new Set(ids).size).toBe(1);
+      expect(await rows()).toHaveLength(1);
+      const calls = ctx.startInvitationAcquisition.mock.calls;
+      expect(calls).toHaveLength(3);
+      expect(new Set(calls.map(([call]) => call.creationRequestId)).size).toBe(
+        1,
+      );
+    });
+
+    it("sends the secret again after a failure before the reservation", async () => {
+      const ctx = setup();
+      ctx.fake.invitationFail = true;
+      expect((await submit(ctx)).status).toBe(503);
+
+      ctx.fake.invitationFail = false;
+      const response = await submit(ctx);
+
+      expect(response.status).toBe(201);
+      const [first, second] = ctx.startInvitationAcquisition.mock.calls;
+      expect(second[0]).toEqual(first[0]);
+      expect(await rows()).toHaveLength(1);
+    });
+
+    it("records a denial as a failed creation to be notified", async () => {
+      const ctx = setup();
+      ctx.fake.invitationDenied = true;
+
+      const response = await submit(ctx);
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        code: "invitation_unavailable",
+      });
+      const repository = new D1ProjectCreationRequestRepository(env.DB);
+      await notifyProjectCreationOutcomes({
+        requests: repository,
+        outcomes: new ControlPlaneCreationEligibility({
+          recordProjectCreationOutcome: ctx.recordProjectCreationOutcome,
+        } as never),
+      });
+      expect(ctx.recordProjectCreationOutcome).toHaveBeenCalledWith(
+        expect.objectContaining({ accountId: "user-1", outcome: "failed" }),
+      );
+    });
+
+    it("lets the same user retry the same link after a final failure", async () => {
+      const ctx = setup();
+      const first = await projectIdOf(await submit(ctx));
+      ctx.fake.creationDenied = true;
+      expect((await complete(ctx, first)).status).toBe(409);
+
+      ctx.fake.creationDenied = false;
+      const second = await projectIdOf(await submit(ctx));
+
+      expect(second).not.toBe(first);
+      expect(await rows()).toHaveLength(2);
+    });
+
+    it("keeps users and links apart", async () => {
+      const ctx = setup();
+      const mine = await projectIdOf(await submit(ctx));
+      const theirs = await projectIdOf(await submit(ctx, "user-2"));
+      const another = await projectIdOf(
+        await submit(ctx, "user-1", { token: "another-secret" }),
+      );
+
+      expect(new Set([mine, theirs, another]).size).toBe(3);
+      ctx.fake.state = "active";
+      expect((await complete(ctx, mine, "user-2")).status).toBe(404);
+    });
+
+    it("returns the created project and never recreates a deleted one", async () => {
+      const ctx = setup();
+      const projectId = await projectIdOf(await submit(ctx));
+      ctx.fake.state = "active";
+      expect((await complete(ctx, projectId)).status).toBe(200);
+      await env.DB.prepare("DELETE FROM projects WHERE id = ?")
+        .bind(projectId)
+        .run();
+      ctx.startInvitationAcquisition.mockClear();
+
+      expect(await projectIdOf(await submit(ctx))).toBe(projectId);
+      expect(ctx.startInvitationAcquisition).not.toHaveBeenCalled();
+      expect((await complete(ctx, projectId)).status).toBe(404);
+      expect(await countProjects()).toBe(0);
+    });
+
+    it("succeeds when a concurrent submit completed before the denial", async () => {
+      const ctx = setup();
+      const projectId = await projectIdOf(await submit(ctx));
+      ctx.startInvitationAcquisition.mockImplementationOnce(async () => {
+        ctx.fake.state = "active";
+        await complete(ctx, projectId);
+        return { projectId, status: "denied" };
+      });
+
+      const response = await submit(ctx);
+
+      expect(response.status).toBe(201);
+      expect(await projectIdOf(response)).toBe(projectId);
+    });
+
+    it("rejects bad input and self-hosted deployments without calling the provider", async () => {
+      const ctx = setup();
+
+      expect((await submit(ctx, "user-1", { name: " " })).status).toBe(400);
+      expect(
+        (await submit(ctx, "user-1", { name: "a".repeat(201) })).status,
+      ).toBe(400);
+      expect((await submit(ctx, "user-1", { token: "" })).status).toBe(409);
+      expect(
+        (
+          await ctx.post(
+            "user-1",
+            "/project-creation-requests/invitation",
+            { name: "Alpha", token: TOKEN },
+            { ENTITLEMENT_MODE: undefined },
+          )
+        ).status,
+      ).toBe(409);
+      expect(ctx.startInvitationAcquisition).not.toHaveBeenCalled();
+      expect(await rows()).toHaveLength(0);
     });
   });
 
