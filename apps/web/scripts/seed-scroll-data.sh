@@ -9,7 +9,7 @@ WRANGLER_CONFIG="${WRANGLER_CONFIG:-wrangler.dev.toml}"
 PERSIST_TO="${PERSIST_TO:-.wrangler/state}"
 SEED_PREFIX="${SEED_PREFIX:-seed-scroll}"
 DEV_USER_ID="${DEV_USER_ID:-dev|local}"
-DEV_USER_EMAIL="${DEV_USER_EMAIL:-dev@localhost}"
+DEV_USER_EMAIL="${DEV_USER_EMAIL:-dev@localhost.test}"
 
 if ! [[ "$PROJECT_COUNT" =~ ^[0-9]+$ ]] || ! [[ "$STORIES_PER_PROJECT" =~ ^[0-9]+$ ]]; then
   echo "Usage: $0 [PROJECT_COUNT] [STORIES_PER_PROJECT]" >&2
@@ -31,13 +31,11 @@ trap 'rm -f "$SQL_FILE"' EXIT
 cat > "$SQL_FILE" <<SQL
 BEGIN TRANSACTION;
 
-INSERT OR IGNORE INTO users (id, display_name, email, avatar_url)
-VALUES ('${DEV_USER_ID}', 'Dev Local User', '${DEV_USER_EMAIL}', NULL);
-
-UPDATE users
-SET
-  display_name = 'Dev Local User',
-  email = '${DEV_USER_EMAIL}',
+INSERT INTO users (id, display_name, email, access_status)
+VALUES ('${DEV_USER_ID}', 'Dev Local User', '${DEV_USER_EMAIL}', 'allowed')
+ON CONFLICT (id) DO UPDATE SET
+  email = excluded.email,
+  access_status = excluded.access_status,
   updated_at = CURRENT_TIMESTAMP;
 
 DELETE FROM stories
@@ -139,9 +137,7 @@ INSERT INTO stories (
   status_changed_at,
   completed_at,
   story_point,
-  labels,
   requester_id,
-  epic_id,
   iteration_id,
   release_date,
   is_icebox,
@@ -177,9 +173,7 @@ SELECT
     WHEN 5 THEN 0
     ELSE NULL
   END,
-  json_array('seed', 'scroll'),
   '${DEV_USER_ID}',
-  NULL,
   CASE
     WHEN (s % 5) = 4 AND s > 12 THEN printf('${SEED_PREFIX}-iteration-%03d-past', p)
     WHEN s <= 12 OR (s % 5) IN (1, 2, 3) THEN printf('${SEED_PREFIX}-iteration-%03d-current', p)

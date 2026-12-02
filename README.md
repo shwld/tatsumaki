@@ -47,7 +47,7 @@ bash .claude/skills/self-hosting-setup/scripts/safe-local-setup.sh
 bun run dev
 ```
 
-Open `http://localhost:8787`. Local development uses `apps/web/wrangler.dev.toml`, including local dev auth as `dev@localhost`.
+Open `http://localhost:8787`. Local development uses `apps/web/wrangler.dev.toml`, including local dev auth as `dev@localhost.test`.
 
 For an agent-guided setup from local first run through Cloudflare self-hosting readiness, use the repository skill `self-hosting-setup`.
 
