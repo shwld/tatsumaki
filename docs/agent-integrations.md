@@ -37,10 +37,11 @@ agent-integrations/
 
 Codex の repo marketplace は `.agents/plugins/marketplace.json` に置く。plugin source は repository root からの相対 path として `./agent-integrations/codex/plugins/tatsumaki` を指す。
 
-ローカル導入例:
+GitHub から marketplace を追加し、plugin をインストールする。
 
 ```bash
-codex plugin marketplace add .
+codex plugin marketplace add shwld/tatsumaki
+codex plugin add tatsumaki@tatsumaki
 ```
 
 ## Claude Code
@@ -59,6 +60,13 @@ agent-integrations/
             └── skills/
                 └── tatsumaki/
                     └── SKILL.md
+```
+
+GitHub から marketplace を追加し、plugin をインストールする。
+
+```bash
+claude plugin marketplace add shwld/tatsumaki
+claude plugin install tatsumaki@tatsumaki
 ```
 
 開発中は plugin directory を直接読み込んで検証する。
@@ -110,7 +118,7 @@ Cursor rule は初版では作らない。tatsumaki の integration は常時適
 
 ## Sources
 
-- [Codex plugin build docs](https://developers.openai.com/codex/plugins/build)
+- [Codex plugin commands](https://learn.chatgpt.com/docs/developer-commands)
 - [Codex plugins overview](https://help.openai.com/nl-nl/articles/20001256-plugins-in-codex)
 - [Claude Code plugin docs](https://code.claude.com/docs/en/plugins)
 - [Claude Code marketplace docs](https://code.claude.com/docs/en/plugin-marketplaces)
