@@ -26,18 +26,18 @@ export const installScreenJa = {
     agent: {
       title: "Agent 連携",
       intro:
-        "配布物は tm CLI を操作面とする手順ガイドです。リポジトリを取得したうえで、利用する agent ごとに導入します。",
+        "配布物は tm CLI を操作面とする手順ガイドです。利用する agent ごとに導入します。",
       codex: {
         title: "Codex (Plugin)",
-        body: "リポジトリのルートで次を実行して marketplace を追加します。配布物は agent-integrations/codex/plugins/tatsumaki/ にあります。",
+        body: "GitHub から marketplace を追加し、plugin をインストールします。",
       },
       claude: {
         title: "Claude Code (Plugin)",
-        body: "開発中は次のコマンドで plugin ディレクトリを直接読み込みます。配布用 marketplace は .claude-plugin/marketplace.json です。",
+        body: "GitHub から marketplace を追加し、plugin をインストールします。",
       },
       cursor: {
         title: "Cursor (Agent Skill)",
-        body: "Plugin ではなく Agent Skill として配布します。agent-integrations/cursor/skills/tatsumaki/ を .cursor/skills/ または ~/.cursor/skills/ にコピーまたは symlink します。",
+        body: "リポジトリを取得し、agent-integrations/cursor/skills/tatsumaki/ を .cursor/skills/ または ~/.cursor/skills/ にコピーまたは symlink します。",
       },
       detail: "Agent 連携の詳細",
     },
@@ -68,18 +68,18 @@ export const installScreenEn = {
     agent: {
       title: "Agent integrations",
       intro:
-        "The distributions are operating guides that use the tm CLI. Get the repository, then install the one for the agent you use.",
+        "The distributions are operating guides that use the tm CLI. Install the one for the agent you use.",
       codex: {
         title: "Codex (Plugin)",
-        body: "Run this at the repository root to add the marketplace. The plugin lives in agent-integrations/codex/plugins/tatsumaki/.",
+        body: "Add the marketplace from GitHub, then install the plugin.",
       },
       claude: {
         title: "Claude Code (Plugin)",
-        body: "During development, load the plugin directory directly with this command. The distribution marketplace is .claude-plugin/marketplace.json.",
+        body: "Add the marketplace from GitHub, then install the plugin.",
       },
       cursor: {
         title: "Cursor (Agent Skill)",
-        body: "Distributed as an Agent Skill, not a plugin. Copy or symlink agent-integrations/cursor/skills/tatsumaki/ into .cursor/skills/ or ~/.cursor/skills/.",
+        body: "Get the repository, then copy or symlink agent-integrations/cursor/skills/tatsumaki/ into .cursor/skills/ or ~/.cursor/skills/.",
       },
       detail: "Agent integration details",
     },

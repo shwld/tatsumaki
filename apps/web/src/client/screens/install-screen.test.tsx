@@ -38,8 +38,11 @@ describe("InstallScreen", () => {
       screen.getByRole("heading", { name: "Cursor (Agent Skill)" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("codex plugin marketplace add ."),
-    ).toBeInTheDocument();
+      screen.getByText(/codex plugin marketplace add shwld\/tatsumaki/),
+    ).toHaveTextContent("codex plugin add tatsumaki@tatsumaki");
+    expect(
+      screen.getByText(/claude plugin marketplace add shwld\/tatsumaki/),
+    ).toHaveTextContent("claude plugin install tatsumaki@tatsumaki");
     expect(
       screen.getByRole("link", { name: "Agent 連携の詳細" }),
     ).toHaveAttribute(

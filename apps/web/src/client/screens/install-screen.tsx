@@ -100,7 +100,8 @@ tm --version`}</Code>
           <p className="text-sm text-gray-700">
             {t("installScreen.agent.codex.body")}
           </p>
-          <Code>codex plugin marketplace add .</Code>
+          <Code>{`codex plugin marketplace add shwld/tatsumaki
+codex plugin add tatsumaki@tatsumaki`}</Code>
 
           <h3 className="text-sm font-semibold text-gray-900">
             {t("installScreen.agent.claude.title")}
@@ -108,9 +109,8 @@ tm --version`}</Code>
           <p className="text-sm text-gray-700">
             {t("installScreen.agent.claude.body")}
           </p>
-          <Code>
-            claude --plugin-dir ./agent-integrations/claude/plugins/tatsumaki
-          </Code>
+          <Code>{`claude plugin marketplace add shwld/tatsumaki
+claude plugin install tatsumaki@tatsumaki`}</Code>
 
           <h3 className="text-sm font-semibold text-gray-900">
             {t("installScreen.agent.cursor.title")}
