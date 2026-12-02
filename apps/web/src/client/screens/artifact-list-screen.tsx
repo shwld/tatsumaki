@@ -65,13 +65,23 @@ export function ArtifactListScreen() {
           {t("artifactScreens.list.loadError")}
         </p>
       ) : query.data.artifacts.length === 0 ? (
-        <p role="status" className="text-sm text-gray-600">
-          {t(
-            showArchived
-              ? "artifactScreens.list.archivedEmpty"
-              : "artifactScreens.list.empty",
+        <div role="status" className="text-sm text-gray-600">
+          <p>
+            {t(
+              showArchived
+                ? "artifactScreens.list.archivedEmpty"
+                : "artifactScreens.list.empty",
+            )}
+          </p>
+          {!showArchived && (
+            <p className="mt-2">
+              {t("artifactScreens.list.emptyInstall")}{" "}
+              <Link className="ui-link ui-focus ui-hit-target" to="/install">
+                {t("artifactScreens.list.installLink")}
+              </Link>
+            </p>
           )}
-        </p>
+        </div>
       ) : (
         <>
           {setPinned.isError ? (

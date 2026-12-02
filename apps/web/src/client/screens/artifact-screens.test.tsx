@@ -149,7 +149,7 @@ describe("artifact screens", () => {
       expect(screen.getByText(/版なし/)).toBeInTheDocument();
     });
 
-    it("shows an empty state and an error state", async () => {
+    it("links to CLI installation when the active list is empty", async () => {
       mockApi({
         ...baseRoutes(),
         "GET /api/projects/p1/artifacts": () => json({ artifacts: [] }),
@@ -160,6 +160,22 @@ describe("artifact screens", () => {
           "このプロジェクトにはまだArtifactsがありません。",
         ),
       ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "CLIのインストール方法を見る" }),
+      ).toHaveAttribute("href", "/install");
+    });
+
+    it("does not show installation guidance for an empty archive", async () => {
+      mockApi({
+        ...baseRoutes(),
+        "GET /api/projects/p1/artifacts?archived=true": () =>
+          json({ artifacts: [] }),
+      });
+      renderAt("/projects/p1/artifacts?archived=true");
+      expect(
+        await screen.findByText("アーカイブ済みのArtifactsはありません。"),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /インストール/ })).toBeNull();
     });
 
     it("shows a load error", async () => {
@@ -212,6 +228,11 @@ describe("artifact screens", () => {
       expect(
         await screen.findByText("This project has no artifacts yet."),
       ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", {
+          name: "View CLI installation instructions",
+        }),
+      ).toHaveAttribute("href", "/install");
     });
   });
 
