@@ -1,5 +1,6 @@
 import { err, type Result } from "neverthrow";
 import type {
+  ListStoriesInput,
   ListStoriesSummary,
   StoryRepository,
   StoryRepositoryError,
@@ -39,11 +40,7 @@ export async function summarizeStories(
     includeUnassignedIteration?: boolean;
     limit?: number;
     offset?: number;
-    order?:
-      | "positionAsc"
-      | "statusChangedAtAsc"
-      | "statusChangedAtDesc"
-      | "currentAcceptedFirst";
+    order?: ListStoriesInput["order"];
     detailLevel?: "full" | "summary";
   },
 ): Promise<Result<ListStoriesSummary, SummarizeStoriesError>> {

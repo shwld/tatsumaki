@@ -18,7 +18,6 @@ import {
   unassignStoryIterationByNumber,
 } from "../../../../application/usecases/unassign-story-iteration";
 import {
-  compareByPanelOrder,
   findCurrentIterationId,
   resolveStorySection,
 } from "../../../../domain/entities/story-section";
@@ -149,6 +148,14 @@ cliV1StoriesRoute.get("/:projectId/stories", async (c) => {
     limit = Math.min(parsed, CLI_MAX_LIMIT);
   }
 
+  const iterations = await new D1IterationRepository(c.env.DB).list(projectId);
+  if (iterations.isErr()) {
+    return c.json({ error: "Failed to fetch stories" }, 500);
+  }
+  const currentIterationId = findCurrentIterationId(
+    iterations.value,
+    todayIso(),
+  );
   const storyRepository = new D1StoryRepository(c.env.DB);
   const result = await listStories(storyRepository, {
     projectId,
@@ -159,6 +166,8 @@ cliV1StoriesRoute.get("/:projectId/stories", async (c) => {
       : {}),
     ...(iceboxRaw === "true" ? { isIcebox: true } : {}),
     ...(labelIds.length > 0 ? { labelIds } : {}),
+    order: { panelCurrentIterationId: currentIterationId },
+    limit,
     detailLevel: "summary",
   });
 
@@ -169,27 +178,19 @@ cliV1StoriesRoute.get("/:projectId/stories", async (c) => {
     return c.json({ error: "Failed to fetch stories" }, 500);
   }
 
-  const iterations = await new D1IterationRepository(c.env.DB).list(projectId);
-  if (iterations.isErr()) {
-    return c.json({ error: "Failed to fetch stories" }, 500);
-  }
-  const currentIterationId = findCurrentIterationId(
-    iterations.value,
-    todayIso(),
-  );
   const iterationNumberById = new Map(
     iterations.value.map((iteration) => [
       iteration.id,
       iteration.iterationNumber,
     ]),
   );
-  const withSection = result.value.map((story) => ({
-    ...story,
-    section: resolveStorySection(story, currentIterationId),
-    iterationNumber: iterationNumberById.get(story.iterationId ?? "") ?? null,
-  }));
-  withSection.sort(compareByPanelOrder);
-  return c.json({ stories: withSection.slice(0, limit) });
+  return c.json({
+    stories: result.value.map((story) => ({
+      ...story,
+      section: resolveStorySection(story, currentIterationId),
+      iterationNumber: iterationNumberById.get(story.iterationId ?? "") ?? null,
+    })),
+  });
 });
 
 cliV1StoriesRoute.post("/:projectId/stories", async (c) => {

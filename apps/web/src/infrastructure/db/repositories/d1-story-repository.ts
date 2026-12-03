@@ -420,6 +420,58 @@ function buildListFilters(input: ListStoriesInput): SQL[] {
   return filters;
 }
 
+const CURRENT_PANEL_STATUSES: ReadonlySet<StoryStatus> = new Set([
+  "Started",
+  "Finished",
+  "Delivered",
+]);
+
+function currentAcceptedFirstOrder(): SQL[] {
+  return [
+    sql`case when ${storiesTable.status} = 'Accepted' then 0 else 1 end`,
+    sql`case when ${storiesTable.status} = 'Accepted' then ${storiesTable.statusChangedAt} end asc`,
+    asc(storiesTable.position),
+    asc(storiesTable.id),
+  ];
+}
+
+/** Sections must stay the same as `resolveStorySection`. */
+function panelOrder(currentIterationId: string | null): SQL[] {
+  const inCurrentIteration = sql`coalesce(${storiesTable.iterationId} = ${currentIterationId}, 0)`;
+  const isDone = sql`${storiesTable.status} = 'Accepted' and not ${inCurrentIteration}`;
+  const inProgress = and(
+    eq(storiesTable.isIcebox, 0),
+    inArray(storiesTable.status, [...CURRENT_PANEL_STATUSES]),
+  );
+  return [
+    sql`case
+      when ${isDone} then 0
+      when ${storiesTable.status} = 'Accepted' or ${inProgress} or ${inCurrentIteration} then 1
+      when ${storiesTable.isIcebox} = 0 then 2
+      else 3
+    end`,
+    sql`case when ${isDone} then ${storiesTable.statusChangedAt} end desc`,
+    sql`case when ${isDone} then ${storiesTable.id} end desc`,
+    ...currentAcceptedFirstOrder(),
+  ];
+}
+
+function listOrder(order: ListStoriesInput["order"]): SQL[] {
+  if (typeof order === "object") {
+    return panelOrder(order.panelCurrentIterationId);
+  }
+  switch (order) {
+    case "statusChangedAtAsc":
+      return [asc(storiesTable.statusChangedAt), asc(storiesTable.id)];
+    case "statusChangedAtDesc":
+      return [desc(storiesTable.statusChangedAt), desc(storiesTable.id)];
+    case "currentAcceptedFirst":
+      return currentAcceptedFirstOrder();
+    default:
+      return [asc(storiesTable.position), asc(storiesTable.id)];
+  }
+}
+
 function toStoryPriorityHistory(
   row: StoryPriorityHistoryRow,
 ): StoryPriorityHistory {
@@ -433,11 +485,6 @@ function toStoryPriorityHistory(
   };
 }
 
-const CURRENT_PANEL_STATUSES: ReadonlySet<StoryStatus> = new Set([
-  "Started",
-  "Finished",
-  "Delivered",
-]);
 const BACKLOG_PANEL_STATUSES: ReadonlySet<StoryStatus> = new Set([
   "Unstarted",
   "Rejected",
@@ -1560,33 +1607,11 @@ export class D1StoryRepository implements StoryRepository {
   ): Promise<Result<Story[], StoryRepositoryError>> {
     const filters = buildListFilters(input);
 
-    const baseQuery = this.db
+    const sortedQuery = this.db
       .select()
       .from(storiesTable)
-      .where(and(...filters));
-
-    const sortedQuery =
-      input.order === "statusChangedAtAsc"
-        ? baseQuery.orderBy(
-            asc(storiesTable.statusChangedAt),
-            asc(storiesTable.id),
-          )
-        : input.order === "statusChangedAtDesc"
-          ? baseQuery.orderBy(
-              desc(storiesTable.statusChangedAt),
-              desc(storiesTable.id),
-            )
-          : input.order === "currentAcceptedFirst"
-            ? baseQuery.orderBy(
-                sql`case when ${storiesTable.status} = 'Accepted' then 0 else 1 end`,
-                sql`case when ${storiesTable.status} = 'Accepted' then ${storiesTable.statusChangedAt} end asc`,
-                asc(storiesTable.position),
-                asc(storiesTable.id),
-              )
-            : baseQuery.orderBy(
-                asc(storiesTable.position),
-                asc(storiesTable.id),
-              );
+      .where(and(...filters))
+      .orderBy(...listOrder(input.order));
 
     const pagedQuery =
       input.limit !== undefined
