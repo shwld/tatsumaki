@@ -59,6 +59,7 @@ import { StoryAccordionBlockersSection } from "./story-accordion-blockers-sectio
 import type { ProjectMemberProfile } from "../types/project";
 import { useProjectReadOnly } from "../contexts/project-usage-context";
 import { ActorLabel } from "./actor-label";
+import { LoadingSkeleton, SkeletonList } from "./loading-skeleton";
 
 const fieldClass =
   "ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-2 py-1 text-sm text-gray-900 dark:border-slate-600 dark:text-slate-100";
@@ -1100,11 +1101,6 @@ function StoryAccordionDetailComponent({
           >
             {t("storyAccordion.timeline.title")}
           </h4>
-          {isTimelineLoading && !isTimelineLoadingMore ? (
-            <span className="text-xs text-gray-500">
-              {t("storyAccordion.timeline.updating")}
-            </span>
-          ) : null}
         </div>
         {hasMoreTimeline ? (
           <div className="mt-1">
@@ -1122,6 +1118,14 @@ function StoryAccordionDetailComponent({
                 : t("storyAccordion.timeline.loadMore")}
             </Button>
           </div>
+        ) : null}
+        {isTimelineLoading ? (
+          <LoadingSkeleton
+            label={t("storyAccordion.timeline.loading")}
+            className="mt-2"
+          >
+            <SkeletonList rows={2} />
+          </LoadingSkeleton>
         ) : null}
         {timeline.length === 0 && !isTimelineLoading ? (
           <p className="mt-1 text-xs text-gray-500">

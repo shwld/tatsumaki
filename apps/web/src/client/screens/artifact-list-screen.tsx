@@ -11,6 +11,7 @@ import {
 } from "../hooks/use-artifact-queries";
 import { isAuthError, isHttpStatusError } from "../lib/api-error";
 import { artifactPath } from "../lib/artifact-routes";
+import { LoadingSkeleton, SkeletonList } from "../components/loading-skeleton";
 
 export function ArtifactListScreen() {
   const { t, i18n } = useTranslation();
@@ -57,9 +58,9 @@ export function ArtifactListScreen() {
         ))}
       </div>
       {query.isPending ? (
-        <p role="status" className="text-sm text-gray-600">
-          {t("artifactScreens.list.loading")}
-        </p>
+        <LoadingSkeleton label={t("artifactScreens.list.loading")}>
+          <SkeletonList />
+        </LoadingSkeleton>
       ) : query.isError ? (
         <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {t("artifactScreens.list.loadError")}

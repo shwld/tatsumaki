@@ -20,6 +20,11 @@ import {
   projectArtifactsPath,
 } from "../lib/artifact-routes";
 import { formatBytes } from "../lib/format-bytes";
+import {
+  LoadingSkeleton,
+  SkeletonBlock,
+  SkeletonText,
+} from "../components/loading-skeleton";
 
 const VERSION_PATTERN = /^[1-9][0-9]*$/;
 
@@ -53,9 +58,13 @@ export function ArtifactDetailScreen() {
     if (!detail.isError && !versions.isError) {
       return (
         <ProjectPage title={t("artifactScreens.list.title")} width="full">
-          <p role="status" className="text-sm text-gray-600">
-            {t("artifactScreens.detail.loading")}
-          </p>
+          <LoadingSkeleton
+            label={t("artifactScreens.detail.loading")}
+            className="space-y-4"
+          >
+            <SkeletonText lines={2} />
+            <SkeletonBlock className="h-96 w-full" />
+          </LoadingSkeleton>
         </ProjectPage>
       );
     }

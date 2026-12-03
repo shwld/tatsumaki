@@ -392,6 +392,26 @@ describe("Layout", () => {
       );
     }
 
+    it("replaces the skeleton when the delayed notifications arrive", async () => {
+      let respond!: (value: Response) => void;
+      mockNotifications(
+        () =>
+          new Promise<Response>((resolve) => {
+            respond = resolve;
+          }),
+      );
+      await openPanel("/projects/p1/epics");
+
+      expect(screen.getByTestId("skeleton-shape")).toBeInTheDocument();
+
+      await act(async () => respond(await empty()));
+
+      expect(
+        await screen.findByText("新しい通知はありません。"),
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("skeleton-shape")).not.toBeInTheDocument();
+    });
+
     it.each([
       { state: "empty", response: empty, text: "新しい通知はありません。" },
       {

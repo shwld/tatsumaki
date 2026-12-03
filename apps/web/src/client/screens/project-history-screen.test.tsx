@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -275,5 +275,50 @@ describe("ProjectHistoryScreen", () => {
         screen.getByText("Failed to load project history"),
       ).toBeInTheDocument();
     });
+  });
+
+  it("shows a table skeleton first and keeps rows while loading more", async () => {
+    const entry = {
+      __typename: "ProjectHistoryEntry",
+      id: "act-1",
+      storyId: "story-1",
+      storyTitle: "Kept story",
+      actorUserId: null,
+      actorName: "Alice",
+      action: "created",
+      fieldName: "story",
+      oldValue: null,
+      newValue: "Kept story",
+      createdAt: "2026-01-03T10:00:00.000Z",
+    };
+    let historyRequests = 0;
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : (input as Request).url;
+      if (!url.includes("/history")) {
+        return new Response(JSON.stringify({ projects: [] }), { status: 200 });
+      }
+      historyRequests += 1;
+      if (historyRequests > 1) return new Promise<Response>(() => {});
+      return new Response(
+        JSON.stringify({
+          history: [entry],
+          hasMore: true,
+          nextCursor: "next",
+        }),
+        { status: 200 },
+      );
+    });
+
+    renderScreen();
+
+    expect(screen.getByTestId("skeleton-shape")).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("button", { name: "さらに表示" }));
+
+    expect(
+      await screen.findByRole("button", { name: "読み込み中..." }),
+    ).toBeDisabled();
+    expect(screen.getAllByText("Kept story")).not.toHaveLength(0);
+    expect(screen.queryByTestId("skeleton-shape")).not.toBeInTheDocument();
   });
 });

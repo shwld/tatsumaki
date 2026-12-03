@@ -6,6 +6,7 @@ import { useUsageMode } from "../hooks/use-usage-mode";
 import { ProjectAccessSummary } from "./project-access-summary";
 import { ProjectOperationControls } from "./project-operation-controls";
 import { ProjectSection } from "./project-section";
+import { LoadingSkeleton, SkeletonText } from "./loading-skeleton";
 
 /** owner 専用。セルフホストでは何も描画しない。 */
 export function ProjectUsageSection({
@@ -43,7 +44,9 @@ export function ProjectUsageSection({
           </p>
         ) : null}
         {state.status === "loading" && mode !== "unavailable" ? (
-          <p className="text-gray-600">{t("projectUsage.loading")}</p>
+          <LoadingSkeleton label={t("projectUsage.loading")}>
+            <SkeletonText lines={2} />
+          </LoadingSkeleton>
         ) : null}
         {project ? (
           <>

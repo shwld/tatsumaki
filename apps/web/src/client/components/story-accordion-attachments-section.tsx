@@ -7,6 +7,7 @@ import {
 import { projectStoryAttachmentContentApiPath } from "../lib/story-routes";
 import type { StoryAttachment } from "../types/story";
 import { Button } from "./ui/button";
+import { LoadingSkeleton, SkeletonText } from "./loading-skeleton";
 
 export type StoryAccordionAttachmentsSectionProps = {
   storyId: string;
@@ -80,9 +81,12 @@ export function StoryAccordionAttachmentsSection({
         </p>
       ) : null}
       {isAttachmentsLoading ? (
-        <p className="mt-2 text-xs text-gray-500 dark:text-slate-400">
-          {t("storyAccordion.attachments.loading")}
-        </p>
+        <LoadingSkeleton
+          label={t("storyAccordion.attachments.loading")}
+          className="mt-2"
+        >
+          <SkeletonText lines={2} />
+        </LoadingSkeleton>
       ) : null}
       {!isAttachmentsLoading && attachments.length === 0 ? (
         <p className="mt-2 text-xs text-gray-500 dark:text-slate-400">

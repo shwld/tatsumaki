@@ -4,6 +4,7 @@ import { Project } from "../types/project";
 import { ErrorRetry } from "./error-retry";
 import { ProjectListItem } from "./project-list-item";
 import { buttonClassName } from "./ui/button";
+import { LoadingSkeleton, SkeletonList } from "./loading-skeleton";
 
 type ProjectListContentProps = {
   projects: Project[];
@@ -22,9 +23,9 @@ export function ProjectListContent({
 
   if (isLoading) {
     return (
-      <p className="text-sm text-gray-600" role="status">
-        {t("projectListContent.loading")}
-      </p>
+      <LoadingSkeleton label={t("projectListContent.loading")}>
+        <SkeletonList />
+      </LoadingSkeleton>
     );
   }
 

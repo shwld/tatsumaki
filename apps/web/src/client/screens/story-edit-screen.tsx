@@ -18,6 +18,7 @@ import { parseErrorMessage } from "../lib/parse-error-message";
 import { projectStoriesApiPath, projectStoriesPath } from "../lib/story-routes";
 import type { Story } from "../types/story";
 import type { ProjectMemberProfile } from "../types/project";
+import { LoadingSkeleton, SkeletonForm } from "../components/loading-skeleton";
 
 function draftKey(projectId: string, storyNumber: string): string {
   return `story-edit:${projectId}:${storyNumber}`;
@@ -268,7 +269,9 @@ export function StoryEditScreen() {
       </p>
 
       {isLoading ? (
-        <p className="text-sm text-gray-600">{t("storyEditScreen.loading")}</p>
+        <LoadingSkeleton label={t("storyEditScreen.loading")}>
+          <SkeletonForm />
+        </LoadingSkeleton>
       ) : null}
 
       {!isLoading && displayLoadError && !loadedStory ? (

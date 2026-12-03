@@ -8,6 +8,7 @@ import { useAuthError } from "../contexts/auth-error-context";
 import { useStoryDetail } from "../hooks/use-story-detail";
 import { parseStoryNumber, projectStoriesPath } from "../lib/story-routes";
 import type { Story } from "../types/story";
+import { LoadingSkeleton, SkeletonForm } from "../components/loading-skeleton";
 
 export function StoryDetailScreen() {
   const { projectId, storyNumber } = useParams();
@@ -106,7 +107,9 @@ export function StoryDetailScreen() {
   return (
     <ProjectPage title="ストーリー詳細">
       {isLoading ? (
-        <p className="text-sm text-gray-600">ストーリーを読み込み中です...</p>
+        <LoadingSkeleton label="ストーリーを読み込み中です...">
+          <SkeletonForm />
+        </LoadingSkeleton>
       ) : null}
 
       {!isLoading && requestError && !loadedStory ? (

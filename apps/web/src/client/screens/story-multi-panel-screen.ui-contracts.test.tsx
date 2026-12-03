@@ -44,6 +44,36 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     window.dispatchEvent(new Event("resize"));
   });
 
+  it("shows a board skeleton until the delayed board arrives", async () => {
+    const baseFetch = createStoryMultiPanelFetchMock({
+      stories: BASE_STORIES,
+    });
+    let release!: () => void;
+    const delayed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        await delayed;
+        return baseFetch(input, init);
+      }),
+    );
+    renderStoryMultiPanel();
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "ストーリーを読み込み中...",
+    );
+    expect(screen.queryByTestId("panel-container")).not.toBeInTheDocument();
+
+    await act(async () => release());
+
+    expect(await screen.findByTestId("panel-container")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByTestId("skeleton-shape")).not.toBeInTheDocument(),
+    );
+  });
+
   it("preserves each rapid status transition while the first save is pending", async () => {
     const story = BASE_STORIES[1]!;
     const baseFetch = createStoryMultiPanelFetchMock({ stories: [story] });
