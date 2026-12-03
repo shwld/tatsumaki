@@ -710,7 +710,7 @@ export function StoryMultiPanelScreen() {
     if (!shouldCombineCurrentBacklog) return [];
     return groupStoriesByIteration(currentBacklogCombinedStories, iterations, {
       panelType: "Backlog",
-      velocity: effectiveVelocity > 0 ? effectiveVelocity : null,
+      velocity: velocity > 0 ? velocity : null,
       currentTotalPoints: useLocalFilteredPoints
         ? calculateTotalPoints(groupedStories.Current)
         : (panelQueries.panels.Current.totalPoints ??
@@ -730,7 +730,7 @@ export function StoryMultiPanelScreen() {
     currentBacklogCombinedStories,
     shouldCombineCurrentBacklog,
     iterations,
-    effectiveVelocity,
+    velocity,
     groupedStories.Current,
     panelQueries.panels.Current.totalPoints,
     projectData?.project?.sprintDurationDays,
@@ -1979,8 +1979,8 @@ export function StoryMultiPanelScreen() {
       }
       replenishmentVelocity={
         (panel === "Backlog" || panel === "CurrentBacklogCombined") &&
-        effectiveVelocity > 0
-          ? effectiveVelocity
+        velocity > 0
+          ? velocity
           : null
       }
       currentTotalPoints={

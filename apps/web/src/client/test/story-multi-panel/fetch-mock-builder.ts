@@ -7,6 +7,7 @@ import { BASE_ITERATIONS, BASE_STORIES, PROJECT_ID } from "./fixtures";
 type FetchBuilderOptions = {
   stories?: Story[];
   iterations?: Iteration[];
+  velocity?: number;
 };
 
 export function createStoryMultiPanelFetchMock(
@@ -90,10 +91,13 @@ export function createStoryMultiPanelFetchMock(
     }
 
     if (url === `/api/projects/${PROJECT_ID}/iterations`) {
-      return new Response(JSON.stringify({ iterations }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
+      return new Response(
+        JSON.stringify({ iterations, velocity: options.velocity }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      );
     }
 
     if (url === `/api/projects/${PROJECT_ID}/members`) {
