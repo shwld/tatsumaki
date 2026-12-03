@@ -121,7 +121,9 @@ describe("ActorLabel with an AI agent", () => {
       await user.keyboard(input);
     }
 
-    expect(screen.getByText("my-agent 経由")).toBeVisible();
+    expect(
+      screen.getByRole("dialog", { name: "my-agent 経由" }),
+    ).toHaveTextContent("my-agent 経由");
   });
 
   it("describes the agent in English", async () => {
