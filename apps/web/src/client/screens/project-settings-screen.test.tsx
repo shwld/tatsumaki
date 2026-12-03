@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { AuthErrorProvider } from "../contexts/auth-error-context";
+import { ProjectUsageScope } from "../contexts/project-usage-context";
 import { ToastProvider } from "../contexts/toast-context";
 import { i18n } from "../i18n/config";
 import { ProjectSettingsScreen } from "./project-settings-screen";
@@ -29,7 +30,8 @@ const mockProject = {
   updatedAt: "2024-01-01",
 };
 
-function renderScreen(hash = "") {
+function renderScreen(hash = "", { withUsage = false } = {}) {
+  const screenElement = <ProjectSettingsScreen />;
   return render(
     <MemoryRouter initialEntries={[`/projects/p1/settings${hash}`]}>
       <AuthErrorProvider>
@@ -37,7 +39,13 @@ function renderScreen(hash = "") {
           <Routes>
             <Route
               path="/projects/:projectId/settings"
-              element={<ProjectSettingsScreen />}
+              element={
+                withUsage ? (
+                  <ProjectUsageScope>{screenElement}</ProjectUsageScope>
+                ) : (
+                  screenElement
+                )
+              }
             />
             <Route path="/projects" element={<p>Projects Screen</p>} />
           </Routes>
@@ -531,6 +539,150 @@ describe("ProjectSettingsScreen", () => {
     expect(
       screen.queryByText("このプロジェクトは閲覧のみ可能です。"),
     ).not.toBeInTheDocument();
+  });
+
+  describe("project usage state", () => {
+    function mockUsage(role: "owner" | "member", state: () => string) {
+      vi.mocked(fetch).mockImplementation(async (input) => {
+        const url = typeof input === "string" ? input : (input as Request).url;
+        const body =
+          url === "/api/projects/p1/usage"
+            ? { access: { kind: state() }, role }
+            : url.startsWith("/api/usage/operations")
+              ? { projects: [], operationsAvailable: true }
+              : url.endsWith("/members")
+                ? { currentMemberRole: role, members: [] }
+                : { project: { ...mockProject, currentUserRole: role } };
+        return new Response(JSON.stringify(body), { status: 200 });
+      });
+    }
+
+    const label = (key: string) => screen.getByLabelText(i18n.t(key));
+    const pointScale = (type: string) =>
+      screen.getByRole("radio", {
+        name: i18n.t(`projectSettingsScreen.pointScale.types.${type}`),
+      });
+    const ownerFields = () => [
+      label("projectSettingsScreen.general.name"),
+      label("projectSettingsScreen.general.description"),
+      label("projectSettingsScreen.general.isPublic"),
+      label("projectSettingsScreen.general.timezone"),
+      label("projectSettingsScreen.estimate.bugs"),
+      label("projectSettingsScreen.estimate.chores"),
+      label("projectSettingsScreen.iteration.length"),
+      label("projectSettingsScreen.iteration.startDay"),
+    ];
+    const saveButtons = () =>
+      screen.getAllByRole("button", {
+        name: i18n.t("projectSettingsScreen.save"),
+      });
+    const patchCalls = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([, init]) => init?.method === "PATCH");
+    const submitAllForms = () => {
+      for (const field of [
+        label("projectSettingsScreen.general.name"),
+        pointScale("fibonacci"),
+        label("projectSettingsScreen.iteration.length"),
+      ]) {
+        fireEvent.submit(field);
+      }
+      fireEvent.click(label("projectSettingsScreen.estimate.bugs"));
+    };
+
+    beforeEach(async () => {
+      await i18n.changeLanguage("ja");
+    });
+
+    it.each([
+      { state: "read_only", role: "owner" },
+      { state: "read_only", role: "member" },
+      { state: "unknown", role: "owner" },
+      { state: "unknown", role: "member" },
+    ] as const)("disables every setting and sends no PATCH ($state, $role)", async ({
+      state,
+      role,
+    }) => {
+      mockUsage(role, () => state);
+      renderScreen("", { withUsage: true });
+      await screen.findByTestId("project-usage-banner");
+      await screen.findByLabelText(
+        i18n.t("projectSettingsScreen.general.name"),
+      );
+
+      expect(label("projectSettingsScreen.general.name")).toHaveValue(
+        "Test Project",
+      );
+      for (const field of ownerFields()) expect(field).toBeDisabled();
+      expect(pointScale("fibonacci")).toBeDisabled();
+      expect(pointScale("custom")).toBeDisabled();
+      for (const button of saveButtons()) expect(button).toBeDisabled();
+
+      submitAllForms();
+
+      expect(patchCalls()).toHaveLength(0);
+    });
+
+    it.each([
+      "read_only",
+      "unknown",
+    ])("keeps project deletion available to the owner (%s)", async (state) => {
+      mockUsage("owner", () => state);
+      renderScreen("", { withUsage: true });
+      await screen.findByTestId("project-usage-banner");
+
+      const confirm = await screen.findByLabelText(
+        i18n.t("projectSettingsScreen.danger.confirmName"),
+      );
+      expect(confirm).toBeEnabled();
+      fireEvent.change(confirm, { target: { value: "Test Project" } });
+      expect(
+        screen.getByRole("button", {
+          name: i18n.t("projectSettingsScreen.danger.delete"),
+        }),
+      ).toBeEnabled();
+    });
+
+    it.each([
+      { role: "owner", ownerFieldsEnabled: true },
+      { role: "member", ownerFieldsEnabled: false },
+    ] as const)("follows the role permission when available ($role)", async ({
+      role,
+      ownerFieldsEnabled,
+    }) => {
+      mockUsage(role, () => "available");
+      renderScreen("", { withUsage: true });
+      await waitFor(() => expect(pointScale("fibonacci")).toBeEnabled());
+
+      for (const field of ownerFields()) {
+        expect(field.matches(":disabled")).toBe(!ownerFieldsEnabled);
+      }
+
+      fireEvent.submit(pointScale("fibonacci"));
+
+      await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    });
+
+    it("re-enables editing once the project becomes available again", async () => {
+      let state = "read_only";
+      mockUsage("owner", () => state);
+      renderScreen("", { withUsage: true });
+      await screen.findByTestId("project-usage-banner");
+      await screen.findByLabelText(
+        i18n.t("projectSettingsScreen.general.name"),
+      );
+      expect(label("projectSettingsScreen.general.name")).toBeDisabled();
+
+      state = "available";
+      fireEvent(document, new Event("visibilitychange"));
+
+      await waitFor(() =>
+        expect(label("projectSettingsScreen.general.name")).toBeEnabled(),
+      );
+      fireEvent.submit(label("projectSettingsScreen.general.name"));
+      await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    });
   });
 
   describe("section index", () => {

@@ -10,6 +10,7 @@ import { ProjectUsageSection } from "../components/project-usage-section";
 import { SectionIndex } from "../components/section-index";
 import { useAuthError } from "../contexts/auth-error-context";
 import { useProjectName } from "../contexts/project-name-context";
+import { useProjectReadOnly } from "../contexts/project-usage-context";
 import {
   SectionIndexContext,
   useSectionIndex,
@@ -70,6 +71,7 @@ export function ProjectSettingsScreen() {
   const { showToast } = useToast();
   const { refresh: refreshProjectName } = useProjectName();
   const sectionIndex = useSectionIndex();
+  const readOnly = useProjectReadOnly();
   const [project, setProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -139,7 +141,7 @@ export function ProjectSettingsScreen() {
   const handleGeneralSubmit = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
-      if (!projectId || isSavingGeneral) return;
+      if (!projectId || isSavingGeneral || readOnly) return;
 
       const trimmedName = nameInput.trim();
       if (trimmedName.length === 0) {
@@ -193,6 +195,7 @@ export function ProjectSettingsScreen() {
     [
       projectId,
       isSavingGeneral,
+      readOnly,
       nameInput,
       descriptionInput,
       isPublicInput,
@@ -208,7 +211,7 @@ export function ProjectSettingsScreen() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!projectId) return;
+    if (!projectId || readOnly) return;
 
     setIsSaving(true);
     setError(null);
@@ -268,7 +271,7 @@ export function ProjectSettingsScreen() {
     field: "estimateBugs" | "estimateChores",
     value: boolean,
   ) => {
-    if (!projectId || isSavingEstimate) return;
+    if (!projectId || isSavingEstimate || readOnly) return;
 
     setIsSavingEstimate(true);
 
@@ -308,7 +311,7 @@ export function ProjectSettingsScreen() {
 
   const handleIterationSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!projectId || isSavingIteration || !project) return;
+    if (!projectId || isSavingIteration || !project || readOnly) return;
 
     const hasChanged =
       project.sprintDurationDays !== sprintDurationInput ||
@@ -456,7 +459,7 @@ export function ProjectSettingsScreen() {
               title={t("projectSettingsScreen.general.title")}
             >
               <form onSubmit={handleGeneralSubmit} className="mt-3 space-y-4">
-                <fieldset>
+                <fieldset disabled={readOnly}>
                   <legend className="sr-only">
                     {t("projectSettingsScreen.general.title")}
                   </legend>
@@ -533,7 +536,7 @@ export function ProjectSettingsScreen() {
                 </fieldset>
 
                 {isOwner && (
-                  <Button type="submit" disabled={isSavingGeneral}>
+                  <Button type="submit" disabled={isSavingGeneral || readOnly}>
                     {isSavingGeneral
                       ? t("projectSettingsScreen.saving")
                       : t("projectSettingsScreen.save")}
@@ -554,7 +557,7 @@ export function ProjectSettingsScreen() {
             title={t("projectSettingsScreen.pointScale.title")}
           >
             <form onSubmit={handleSubmit} className="mt-3 space-y-6">
-              <fieldset>
+              <fieldset disabled={readOnly}>
                 <legend className="sr-only">
                   {t("projectSettingsScreen.pointScale.title")}
                 </legend>
@@ -603,7 +606,7 @@ export function ProjectSettingsScreen() {
                 </p>
               ) : null}
 
-              <Button type="submit" disabled={isSaving}>
+              <Button type="submit" disabled={isSaving || readOnly}>
                 {isSaving
                   ? t("projectSettingsScreen.saving")
                   : t("projectSettingsScreen.save")}
@@ -626,7 +629,7 @@ export function ProjectSettingsScreen() {
                     type="checkbox"
                     className="ui-field ui-focus size-4"
                     checked={project.estimateBugs}
-                    disabled={isSavingEstimate || !isOwner}
+                    disabled={isSavingEstimate || !isOwner || readOnly}
                     onChange={(e) =>
                       handleEstimateToggle("estimateBugs", e.target.checked)
                     }
@@ -641,7 +644,7 @@ export function ProjectSettingsScreen() {
                     type="checkbox"
                     className="ui-field ui-focus size-4"
                     checked={project.estimateChores}
-                    disabled={isSavingEstimate || !isOwner}
+                    disabled={isSavingEstimate || !isOwner || readOnly}
                     onChange={(e) =>
                       handleEstimateToggle("estimateChores", e.target.checked)
                     }
@@ -680,7 +683,7 @@ export function ProjectSettingsScreen() {
                     id="sprintDuration"
                     className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                     value={sprintDurationInput}
-                    disabled={isSavingIteration || !isOwner}
+                    disabled={isSavingIteration || !isOwner || readOnly}
                     onChange={(e) =>
                       setSprintDurationInput(
                         Number(e.target.value) as SprintDuration,
@@ -706,7 +709,7 @@ export function ProjectSettingsScreen() {
                     id="iterationStartDay"
                     className="ui-field ui-focus ui-hit-target mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                     value={iterationStartDayInput}
-                    disabled={isSavingIteration || !isOwner}
+                    disabled={isSavingIteration || !isOwner || readOnly}
                     onChange={(e) =>
                       setIterationStartDayInput(
                         Number(e.target.value) as IterationStartDay,
@@ -722,7 +725,10 @@ export function ProjectSettingsScreen() {
                 </div>
 
                 {isOwner ? (
-                  <Button type="submit" disabled={isSavingIteration}>
+                  <Button
+                    type="submit"
+                    disabled={isSavingIteration || readOnly}
+                  >
                     {isSavingIteration
                       ? t("projectSettingsScreen.iteration.recalculating")
                       : t("projectSettingsScreen.save")}
