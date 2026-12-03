@@ -192,6 +192,31 @@ describe("ProjectSettingsScreen", () => {
     });
   });
 
+  it("keeps the delete form disabled while the request is in flight", async () => {
+    vi.mocked(fetch).mockImplementation(async (_input, init) => {
+      if (init?.method === "DELETE") {
+        return new Promise<Response>(() => {});
+      }
+      return new Response(JSON.stringify({ project: mockProject }), {
+        status: 200,
+      });
+    });
+
+    renderScreen();
+
+    const submitButton = await screen.findByRole("button", {
+      name: "プロジェクトを削除する",
+    });
+    const input = screen.getByLabelText("確認用プロジェクト名");
+    fireEvent.change(input, { target: { value: "Test Project" } });
+    fireEvent.click(submitButton);
+
+    await waitFor(() => {
+      expect(input).toBeDisabled();
+    });
+    expect(submitButton).toBeDisabled();
+  });
+
   it("shows specific error message when project is not found on delete", async () => {
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : (input as Request).url;
