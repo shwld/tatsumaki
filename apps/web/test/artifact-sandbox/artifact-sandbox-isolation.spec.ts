@@ -457,7 +457,7 @@ test.describe("artifact isolation in a real browser", () => {
     for (const [probe, urlPart] of REFUSED_BY_CSP) {
       const host = probe.endsWith("External")
         ? "canary.example.invalid"
-        : "127.0.0.1:8788";
+        : new URL(CANARY_SAME_ORIGIN).host;
       await expect
         .poll(
           async () =>

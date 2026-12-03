@@ -25,10 +25,14 @@ document.addEventListener("securitypolicyviolation", (event) => {
   window.__violations.push({ directive: event.effectiveDirective, blocked: event.blockedURI });
 });
 
-window.__messages = [];
-window.addEventListener("message", (event) => window.__messages.push(event.data));
-
 const jitter = { max: 0, samples: 0 };
+window.__messages = [];
+window.__messageSamples = [];
+window.addEventListener("message", (event) => {
+  window.__messages.push(event.data);
+  window.__messageSamples.push(jitter.samples);
+});
+
 let last = performance.now();
 setInterval(() => {
   const now = performance.now();

@@ -44,6 +44,11 @@ test("how an artifact busy loop affects the embedding page", async ({
     page.evaluate(
       () => (window as unknown as { __messages: Message[] }).__messages,
     );
+  const messageSamples = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __messageSamples: number[] }).__messageSamples,
+    );
   const maxDelay = () =>
     page.evaluate(
       () =>
@@ -68,7 +73,10 @@ test("how an artifact busy loop affects the embedding page", async ({
     document.querySelector("iframe")?.contentWindow?.postMessage("spin", "*");
   });
   await expect.poll(async () => (await messages()).length).toBe(2);
-  await expect.poll(async () => (await maxDelay()).samples).toBeGreaterThan(10);
+  const samplesAtReply = (await messageSamples())[1] ?? 0;
+  await expect
+    .poll(async () => (await maxDelay()).samples)
+    .toBeGreaterThan(samplesAtReply);
   const spinning = await maxDelay();
   const message = (await messages())[1];
 
@@ -96,7 +104,7 @@ test("how an artifact busy loop affects the embedding page", async ({
   expect(idle.max).toBeLessThan(500);
   // The loop ran for 3s; a frozen parent would report about that delay.
   expect(message?.spunFor).toBeGreaterThanOrEqual(BUSY_LOOP_MS);
-  expect(spinning.samples).toBeGreaterThan(10);
+  expect(spinning.samples).toBeGreaterThan(samplesAtReply);
   if (EXPECTED[browserName].separatesContentProcess) {
     expect(spinning.max).toBeLessThan(MAX_PARENT_DELAY_MS);
   } else {
