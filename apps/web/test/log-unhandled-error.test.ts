@@ -42,6 +42,23 @@ describe("logUnhandledError", () => {
     expect(logged).not.toContain("private");
   });
 
+  it("names a known runtime error without logging the rest of its message", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await buildApp(
+      new Error(
+        "Cannot perform I/O on behalf of a different request. someone@example.com",
+      ),
+    ).request("/api/items/1");
+
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        runtimeError: "Cannot perform I/O on behalf of a different request",
+      }),
+    );
+    expect(JSON.stringify(log.mock.calls)).not.toContain("someone@example.com");
+  });
+
   it("keeps the response of an HTTPException", async () => {
     const response = await buildApp(new HTTPException(418)).request(
       "/api/items/1",

@@ -24,6 +24,16 @@ const setup = (responses: Array<ProjectUsage | Error>, startMs = 1_000_000) => {
   };
 };
 
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
 describe("ProjectUsageCache", () => {
   it("allows an available project and reuses the answer until maxAgeSeconds", async () => {
     const { cache, get, advance } = setup([usage()]);
@@ -59,10 +69,51 @@ describe("ProjectUsageCache", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it("shares one fetch between concurrent callers", async () => {
-    const { cache, get } = setup([usage()]);
-    await Promise.all([cache.decideWrite("p1"), cache.decideWrite("p1")]);
-    expect(get).toHaveBeenCalledTimes(1);
+  it("does not make a caller wait for another caller's lookup", async () => {
+    const first = deferred<ProjectUsage>();
+    const get = vi
+      .fn<(projectId: string) => Promise<ProjectUsage>>()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue(usage("available", { projectId: "p1" }));
+    const cache = new ProjectUsageCache({ getProjectUsage: get });
+
+    const pending = cache.decideWrite("p1");
+    expect(await cache.decideWrite("p1")).toEqual({ kind: "allow" });
+
+    first.resolve(usage("available", { projectId: "p1" }));
+    await pending;
+  });
+
+  it("answers with the newer revision when an older one arrives later", async () => {
+    const older = deferred<ProjectUsage>();
+    const get = vi
+      .fn<(projectId: string) => Promise<ProjectUsage>>()
+      .mockReturnValueOnce(older.promise)
+      .mockResolvedValue(usage("read_only", { projectId: "p1", revision: 2 }));
+    const cache = new ProjectUsageCache({ getProjectUsage: get });
+
+    const pending = cache.decideWrite("p1");
+    await cache.decideWrite("p1");
+    older.resolve(usage("available", { projectId: "p1", revision: 1 }));
+
+    expect(await pending).toEqual({ kind: "read_only" });
+  });
+
+  it("keeps an answer another caller received when its own lookup fails", async () => {
+    const failing = deferred<ProjectUsage>();
+    const get = vi
+      .fn<(projectId: string) => Promise<ProjectUsage>>()
+      .mockReturnValueOnce(failing.promise)
+      .mockResolvedValue(usage("available", { projectId: "p1" }));
+    const cache = new ProjectUsageCache({ getProjectUsage: get });
+
+    const pending = cache.decideWrite("p1");
+    await cache.decideWrite("p1");
+    failing.reject(new Error("down"));
+
+    expect(await pending).toEqual({ kind: "allow" });
+    await cache.decideWrite("p1");
+    expect(get).toHaveBeenCalledTimes(2);
   });
 
   it("fails closed when there is no cached answer and the fetch fails", async () => {
