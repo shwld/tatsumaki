@@ -321,4 +321,49 @@ describe("ProjectHistoryScreen", () => {
     expect(screen.getAllByText("Kept story")).not.toHaveLength(0);
     expect(screen.queryByTestId("skeleton-shape")).not.toBeInTheDocument();
   });
+
+  it("marks only the entries made through an agent, on the same actor", async () => {
+    const base = {
+      __typename: "ProjectHistoryEntry",
+      storyId: "story-1",
+      storyTitle: "Story",
+      actorUserId: "user-1",
+      actorName: "Alice",
+      action: "created",
+      fieldName: "story",
+      oldValue: null,
+      newValue: "Story",
+      createdAt: "2026-01-03T10:00:00.000Z",
+    };
+    const history = [
+      { ...base, id: "past" },
+      { ...base, id: "plain", agentName: null },
+      { ...base, id: "agent", agentName: "claude-code" },
+      { ...base, id: "other", agentName: "my-agent" },
+    ];
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : (input as Request).url;
+      const body = url.includes("/history")
+        ? { history, hasMore: false, nextCursor: null }
+        : { projects: [] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+
+    renderScreen();
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Alice")).toHaveLength(4);
+    });
+    expect(
+      screen
+        .getAllByRole("button", { name: /経由$/ })
+        .map((badge) => [
+          badge.getAttribute("aria-label"),
+          badge.dataset.agent,
+        ]),
+    ).toEqual([
+      ["Claude Code 経由", "claude-code"],
+      ["my-agent 経由", "unknown"],
+    ]);
+  });
 });

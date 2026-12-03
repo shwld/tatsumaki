@@ -22,7 +22,7 @@ impl HttpArtifactGateway {
     pub fn new(base_url: String) -> Self {
         Self {
             base_url,
-            client: reqwest::Client::builder()
+            client: crate::infrastructure::user_agent::client_builder()
                 .timeout(REQUEST_TIMEOUT)
                 .build()
                 .unwrap_or_default(),

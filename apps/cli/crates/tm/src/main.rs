@@ -1262,15 +1262,15 @@ fn build_service(
         config_store: FileConfigStore,
         auth_gateway: HttpAuthGateway {
             base_url: base_url.clone(),
-            client: reqwest::Client::new(),
+            client: crate::infrastructure::user_agent::client(),
         },
         story_gateway: HttpStoryGateway {
             base_url: base_url.clone(),
-            client: reqwest::Client::new(),
+            client: crate::infrastructure::user_agent::client(),
         },
         user_gateway: HttpUserGateway {
             base_url: base_url.clone(),
-            client: reqwest::Client::new(),
+            client: crate::infrastructure::user_agent::client(),
         },
         version_gateway: HttpVersionGateway {
             base_url: base_url.clone(),

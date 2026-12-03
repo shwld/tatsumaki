@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { ProjectMemberProfile } from "../types/project";
+import { AgentBadge } from "./agent-badge";
 import { Avatar } from "./avatar";
 
 type ActorLabelProps = {
@@ -9,6 +10,8 @@ type ActorLabelProps = {
     | null
     | undefined;
   actorName: string | null;
+  /** Set when the operation shown was made through an AI agent. */
+  agentName?: string | null;
 };
 
 const OPAQUE_ID_PATTERN =
@@ -22,22 +25,29 @@ function isReadableActorName(actorName: string | null): actorName is string {
   );
 }
 
-export function ActorLabel({ member, actorName }: ActorLabelProps) {
+export function ActorLabel({ member, actorName, agentName }: ActorLabelProps) {
   const { t } = useTranslation();
   const knownName =
     member?.displayName ??
     (isReadableActorName(actorName) ? actorName.trim() : null);
   const displayName = knownName ?? t("actorLabel.unknownUser");
+  const avatar = (
+    <Avatar
+      displayName={displayName}
+      avatarUrl={member?.avatarUrl ?? null}
+      gravatarUrl={member?.gravatarUrl ?? null}
+      size="sm"
+      initials={knownName ? undefined : "?"}
+    />
+  );
 
   return (
     <span className="inline-flex max-w-full items-center gap-2 whitespace-nowrap">
-      <Avatar
-        displayName={displayName}
-        avatarUrl={member?.avatarUrl ?? null}
-        gravatarUrl={member?.gravatarUrl ?? null}
-        size="sm"
-        initials={knownName ? undefined : "?"}
-      />
+      {agentName ? (
+        <AgentBadge agentName={agentName}>{avatar}</AgentBadge>
+      ) : (
+        avatar
+      )}
       <span className="truncate">{displayName}</span>
     </span>
   );

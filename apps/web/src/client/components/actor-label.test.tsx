@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import "../i18n/config";
+import { i18n } from "../i18n/config";
 import { ActorLabel } from "./actor-label";
 
 const alice = {
@@ -69,5 +70,69 @@ describe("ActorLabel", () => {
     expect(screen.getByText("不明なユーザー")).toBeInTheDocument();
     expect(screen.getByLabelText("不明なユーザー")).toHaveTextContent("?");
     expect(screen.queryByText("alice@example.com")).not.toBeInTheDocument();
+  });
+});
+
+describe("ActorLabel with an AI agent", () => {
+  it.each([
+    ["claude-code", "Claude Code 経由", "claude-code"],
+    ["codex", "Codex 経由", "codex"],
+    ["copilot-cli", "GitHub Copilot CLI 経由", "copilot-cli"],
+    ["cursor", "Cursor 経由", "cursor"],
+    ["my-agent", "my-agent 経由", "unknown"],
+    ["constructor", "constructor 経由", "unknown"],
+  ])("marks %s on the unchanged actor", (agentName, label, icon) => {
+    render(
+      <ActorLabel member={alice} actorName={null} agentName={agentName} />,
+    );
+
+    expect(screen.getByRole("img", { name: "Alice" })).toHaveAttribute(
+      "src",
+      alice.avatarUrl,
+    );
+    expect(screen.getByText("Alice")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: label })).toHaveAttribute(
+      "data-agent",
+      icon,
+    );
+  });
+
+  it.each([null, undefined])("shows only the actor for %s", (agentName) => {
+    render(
+      <ActorLabel member={alice} actorName={null} agentName={agentName} />,
+    );
+
+    expect(screen.getAllByRole("img")).toHaveLength(1);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    "{Enter}",
+    "pointer",
+  ])("shows the agent name as text on %s", async (input) => {
+    const user = userEvent.setup();
+    render(<ActorLabel member={alice} actorName={null} agentName="my-agent" />);
+    expect(screen.queryByText("my-agent 経由")).not.toBeInTheDocument();
+
+    if (input === "pointer") {
+      await user.click(screen.getByRole("button"));
+    } else {
+      await user.tab();
+      await user.keyboard(input);
+    }
+
+    expect(
+      screen.getByRole("dialog", { name: "my-agent 経由" }),
+    ).toHaveTextContent("my-agent 経由");
+  });
+
+  it("describes the agent in English", async () => {
+    await i18n.changeLanguage("en");
+    render(<ActorLabel member={alice} actorName={null} agentName="codex" />);
+
+    expect(
+      screen.getByRole("button", { name: "Via Codex" }),
+    ).toBeInTheDocument();
+    await i18n.changeLanguage("ja");
   });
 });

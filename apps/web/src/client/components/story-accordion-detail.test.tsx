@@ -380,6 +380,7 @@ describe("StoryAccordionDetail", () => {
       storyId: "story-1",
       actorUserId: "github|author",
       actorName: "Author",
+      agentName: null,
       action: "field_changed",
       fieldName: "title",
       oldValue: "Old",
@@ -427,6 +428,36 @@ describe("StoryAccordionDetail", () => {
     expect(
       screen.getByText("Changed Title from Old to New"),
     ).toBeInTheDocument();
+  });
+
+  it("marks only the timeline entries made through an agent", () => {
+    const activity = {
+      __typename: "StoryTimelineActivityEntry",
+      entryType: "activity",
+      storyId: "story-1",
+      actorUserId: "github|author",
+      actorName: "Author",
+      action: "field_changed",
+      fieldName: "title",
+      oldValue: "Old",
+      newValue: "New",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    } as const;
+    mockedTimeline.push(
+      { ...activity, id: "plain", agentName: null },
+      { ...activity, id: "agent", agentName: "codex" },
+      { ...createComment("past"), agentName: null },
+      { ...createComment("by-agent"), agentName: "my-agent" },
+    );
+
+    renderDetail();
+
+    expect(screen.getAllByText("Author")).toHaveLength(2);
+    expect(
+      screen
+        .getAllByRole("button", { name: /経由$/ })
+        .map((badge) => badge.getAttribute("aria-label")),
+    ).toEqual(["Codex 経由", "my-agent 経由"]);
   });
 
   it("shows comment controls when author id matches viewer after trimming whitespace", () => {
@@ -959,6 +990,7 @@ function createComment(
     storyId: "story-1",
     actorUserId,
     actorName: "author@example.com",
+    agentName: null,
     body,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",

@@ -599,7 +599,7 @@ pub async fn run_story_map<T: TokenProvider + Sync>(
         base_url,
         project: crate::infrastructure::project_file::require_project(command.project)?,
         tokens,
-        client: reqwest::Client::new(),
+        client: crate::infrastructure::user_agent::client(),
     };
     let invalid = |m: String| (CliError::Message(m), EXIT_INVALID_ARGUMENT);
     let command = command.command;

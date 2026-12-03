@@ -549,7 +549,7 @@ pub async fn resolve_label_ids<T: TokenProvider + Sync>(
         base_url,
         project: project.to_string(),
         tokens,
-        client: reqwest::Client::new(),
+        client: crate::infrastructure::user_agent::client(),
     };
     let body: LabelsBody = client
         .send(reqwest::Method::GET, client.url("/labels"), None)
@@ -588,7 +588,7 @@ pub async fn run_label<T: TokenProvider + Sync>(
         base_url,
         project: require_project(command.project_slot().take())?,
         tokens,
-        client: reqwest::Client::new(),
+        client: crate::infrastructure::user_agent::client(),
     };
     match command {
         LabelSubcommand::List { .. } => {
@@ -672,7 +672,7 @@ pub async fn run_epic<T: TokenProvider + Sync>(
         base_url,
         project: require_project(command.project_slot().take())?,
         tokens,
-        client: reqwest::Client::new(),
+        client: crate::infrastructure::user_agent::client(),
     };
     match &command {
         EpicSubcommand::List { .. } => {

@@ -7,7 +7,10 @@ import { getStoryMap } from "../application/usecases/manage-story-maps";
 import type { ProjectMemberRole } from "../domain/entities/project-member";
 import type { StoryMapStructure } from "../domain/entities/story-map";
 import { D1ProjectRepository } from "../infrastructure/db/repositories/d1-project-repository";
-import { D1StoryMapRepository } from "../infrastructure/db/repositories/d1-story-map-repository";
+import {
+  D1StoryMapRepository,
+  type StoryMapOpContext,
+} from "../infrastructure/db/repositories/d1-story-map-repository";
 import {
   decideProjectWrite,
   type ProjectWriteGuardBindings,
@@ -25,6 +28,8 @@ type Attachment = {
   role: ProjectMemberRole;
   projectId: string;
   mapId: string;
+  /** Only HTTP commands carry it; live sockets are Web users. */
+  agentName?: string;
 };
 
 type CommandOutcome =
@@ -74,7 +79,7 @@ export class StoryMapDO {
     private readonly env: Bindings,
   ) {}
 
-  private deps(op?: { opId: string; userId: string }) {
+  private deps(op?: StoryMapOpContext) {
     return {
       storyMapRepository: new D1StoryMapRepository(this.env.DB, op),
       projectRepository: new D1ProjectRepository(this.env.DB),
@@ -114,6 +119,7 @@ export class StoryMapDO {
         role,
         projectId,
         mapId,
+        agentName: request.headers.get("x-agent-name") ?? undefined,
       });
     }
     if (
@@ -355,7 +361,11 @@ export class StoryMapDO {
 
     // Every write of the command carries its seq and op record in its own
     // batch, so a crash can never leave the effect without the op.
-    const deps = this.deps({ opId, userId: attachment.userId });
+    const deps = this.deps({
+      opId,
+      userId: attachment.userId,
+      agentName: attachment.agentName,
+    });
     const structure = await deps.storyMapRepository.getStructure(
       attachment.projectId,
       attachment.mapId,

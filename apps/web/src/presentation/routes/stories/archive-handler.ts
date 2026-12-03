@@ -28,7 +28,7 @@ export async function handleStoryArchive(
   const user = c.get("currentUser");
   const result = await setStoryArchived(
     stories,
-    new D1StoryArchiveRepository(c.env.DB),
+    new D1StoryArchiveRepository(c.env.DB, c.get("agentName")),
     {
       projectId,
       storyId: found.value.id,

@@ -98,6 +98,8 @@ storyMapCommandsRoute.post(
       "x-project-id": projectId,
       "x-map-id": mapId,
     });
+    const agentName = c.get("agentName");
+    if (agentName) headers.set("x-agent-name", agentName);
     const stub = c.env.STORY_MAP_DO.get(c.env.STORY_MAP_DO.idFromName(mapId));
     return stub.fetch(
       new Request("https://story-map/command", {

@@ -76,7 +76,7 @@ fn build_authed_client(base_url: &str, bearer_token: &str) -> Result<Client, Cli
   );
   Ok(Client::new_with_client(
     base_url,
-    reqwest::Client::builder().default_headers(headers).build()?,
+    crate::infrastructure::user_agent::client_builder().default_headers(headers).build()?,
   ))
 }
 
@@ -657,7 +657,7 @@ impl VersionGateway for HttpVersionGateway {
     let mut headers = reqwest::header::HeaderMap::new();
     let auth = format!("Bearer {bearer_token}");
     headers.insert(reqwest::header::AUTHORIZATION, reqwest::header::HeaderValue::from_str(&auth).map_err(|e| CliError::Message(e.to_string()))?);
-    let client = Client::new_with_client(&self.base_url, reqwest::Client::builder().default_headers(headers).build()?);
+    let client = Client::new_with_client(&self.base_url, crate::infrastructure::user_agent::client_builder().default_headers(headers).build()?);
     match client.get_cli_version_compatibility().await {
       Ok(v) => {
         let body: CliVersionCompatibilityResponse = v.into_inner();
