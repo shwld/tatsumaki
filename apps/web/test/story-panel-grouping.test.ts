@@ -427,6 +427,36 @@ describe("groupStoriesByIteration", () => {
     expect(result[1]?.label).toBe("2026-01-22");
   });
 
+  it("applies the current utilization once and keeps later buckets at full velocity", () => {
+    const current = {
+      ...makeIteration("iter-cur", "2026-01-14", "2026-01-21"),
+      effectiveSprintUtilizationPercent: 50,
+    };
+    const result = groupStoriesByIteration(
+      [5, 5, 10, 10].map((storyPoint, index) =>
+        makeStory({
+          id: `b-${index}`,
+          iterationId: null,
+          storyPoint,
+          position: index,
+        }),
+      ),
+      [current],
+      {
+        panelType: "Backlog",
+        velocity: 20,
+        currentTotalPoints: 0,
+        sprintDurationDays: 7,
+        currentIterationEndDate: "2026-01-21",
+        currentIterationId: "iter-cur",
+        todayIso: "2026-01-15",
+      },
+    );
+
+    expect(result[0]?.iterationId).toBe("iter-cur");
+    expect(result.map((group) => group.totalPoints)).toEqual([10, 20]);
+  });
+
   it("does not merge Backlog into a current iteration with zero capacity", () => {
     const current = {
       ...makeIteration("iter-cur", "2026-01-14", "2026-01-21"),

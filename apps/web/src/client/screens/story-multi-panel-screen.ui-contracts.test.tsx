@@ -12,7 +12,12 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createStoryMultiPanelFetchMock } from "../test/story-multi-panel/fetch-mock-builder";
-import { BASE_STORIES, PROJECT_ID } from "../test/story-multi-panel/fixtures";
+import {
+  BASE_ITERATIONS,
+  BASE_STORIES,
+  CURRENT_ITERATION_ID,
+  PROJECT_ID,
+} from "../test/story-multi-panel/fixtures";
 import { renderStoryMultiPanel } from "../test/story-multi-panel/render-harness";
 import { AuthErrorProvider } from "../contexts/auth-error-context";
 import { ToastProvider } from "../contexts/toast-context";
@@ -312,6 +317,40 @@ describe("StoryMultiPanelScreen UI contracts", () => {
       screen.getByRole("dialog", { name: "Keyboard shortcuts" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+
+  it("applies the current sprint utilization to the Backlog capacity only once", async () => {
+    const stories = [1, 2, 3].map((number) => ({
+      ...BASE_STORIES[0]!,
+      id: `story-${number}`,
+      storyNumber: number,
+      title: `Backlog story ${number}`,
+      storyPoint: 5,
+      position: number,
+    }));
+    vi.stubGlobal(
+      "fetch",
+      createStoryMultiPanelFetchMock({
+        stories,
+        iterations: [
+          {
+            ...BASE_ITERATIONS[0]!,
+            id: CURRENT_ITERATION_ID,
+            iterationNumber: 1,
+            effectiveSprintUtilizationPercent: 50,
+          },
+        ],
+        velocity: 20,
+      }),
+    );
+    renderStoryMultiPanel();
+
+    const panel = await screen.findByTestId("panel-Backlog");
+    await within(panel).findByText("Backlog story 3");
+    const groupPoints = within(panel)
+      .getAllByRole("button", { name: /\d+ pt$/ })
+      .map((header) => header.textContent?.match(/(\d+) pt$/)?.[1]);
+    expect(groupPoints).toEqual(["10", "5"]);
   });
 
   it("enables Done panel from actions menu", async () => {
