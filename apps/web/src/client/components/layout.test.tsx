@@ -447,6 +447,38 @@ describe("Layout", () => {
       });
     });
 
+    it.each([
+      { language: "ja", name: "通知", close: "閉じる" },
+      { language: "en", name: "Notifications", close: "Close" },
+    ])("names the heading and closes by button and Escape in $language", async ({
+      language,
+      name,
+      close,
+    }) => {
+      await act(async () => {
+        await i18n.changeLanguage(language);
+      });
+      mockNotifications(empty);
+      render(
+        <MemoryRouter>
+          <Layout>
+            <p>main</p>
+          </Layout>
+        </MemoryRouter>,
+      );
+      const trigger = await screen.findByRole("button", { name });
+
+      await userEvent.click(trigger);
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: close }));
+      expect(screen.queryByRole("dialog", { name })).toBeNull();
+
+      await userEvent.click(trigger);
+      await userEvent.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog", { name })).toBeNull();
+      expect(trigger).toHaveFocus();
+    });
+
     it("follows the current project and the display language", async () => {
       mockNotifications(empty);
       await openPanel(
