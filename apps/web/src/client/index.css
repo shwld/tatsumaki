@@ -150,6 +150,15 @@ body {
 }
 
 @layer components {
+  /*
+   * Tailwind 既定(継承した文字色の 50%)は 4.5:1 に届かない欄がある。
+   * color-mix に currentcolor を使うと Safari 16.4 がクラッシュする。
+   * https://github.com/tailwindlabs/tailwindcss/issues/17194
+   */
+  ::placeholder {
+    color: color-mix(in srgb, var(--color-text) 65%, var(--color-surface));
+  }
+
   .ui-focus:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
@@ -251,16 +260,6 @@ body {
 
   .ui-field:is(select, textarea, input:not([type="checkbox"], [type="radio"])) {
     background-color: var(--color-surface);
-  }
-
-  /*
-   * Tailwind 既定の 50% では 4.5:1 に届かない。color-mix(currentcolor) は
-   * Safari 16.4 がクラッシュするため使わない。
-   * https://github.com/tailwindlabs/tailwindcss/issues/17194
-   */
-  .ui-field::placeholder {
-    color: inherit;
-    opacity: 0.65;
   }
 
   .ui-field:disabled:is(
