@@ -92,6 +92,25 @@ tm logout
 `tm login` uses OAuth Authorization Code + PKCE with a localhost callback.
 Tokens are stored in OS keyring.
 
+## AI agent identification
+
+Requests to the Programmatic API send `User-Agent: tm/<version>`. When `tm` runs inside an AI agent, it sends `tm/<version> Agent/<name>`, and the story timeline and project history mark the operations recorded by that request. The name is display metadata only; it is not used for authentication or authorization, and no session ID is sent.
+
+The name is the first match of:
+
+| Priority | Signal | Name |
+| --- | --- | --- |
+| 1 | `AI_AGENT`, when it is 1-64 characters of `A-Z a-z 0-9 _ -` | its value; `<known name>_...` is reduced to the known name |
+| 2 | `AGENT=amp` | `amp` |
+| 3 | `CODEX_SANDBOX`, `CODEX_CI` or `CODEX_THREAD_ID` | `codex` |
+| 4 | `COPILOT_CLI` | `copilot-cli` |
+| 5 | `CLAUDECODE` or `CLAUDE_CODE` | `claude-code` |
+| 6 | `CURSOR_AGENT`, or `CURSOR_EXTENSION_HOST_ROLE=agent-exec` | `cursor` |
+
+The known names are `claude-code`, `codex`, `copilot-cli` and `cursor`. An empty variable counts as unset. An empty or invalid `AI_AGENT` falls through to the later signals. With no match, including in plain CI, no agent is sent and the operation is shown as the user's alone. `CURSOR_TRACE_ID` is not a signal, because Cursor also sets it in terminals a person types into.
+
+The signals follow [GitHub CLI](https://github.com/cli/cli/blob/trunk/internal/agents/detect.go).
+
 ## Story get
 
 `tm story get` uses the saved token from `tm login`.

@@ -91,6 +91,7 @@ export type ProjectHistoryEntry = {
   storyTitle: string | null;
   actorUserId: string | null;
   actorName: string;
+  agentName: string | null;
   action: ProjectHistoryAction;
   fieldName: StoryTimelineField;
   oldValue: string | null;
@@ -118,6 +119,7 @@ export type StoryTimelineActivityEntry = {
   storyId: string;
   actorUserId: string | null;
   actorName: string;
+  agentName: string | null;
   action: StoryTimelineActivityAction;
   fieldName: StoryTimelineField;
   oldValue: string | null;
@@ -132,6 +134,7 @@ export type StoryTimelineCommentEntry = {
   storyId: string;
   actorUserId: string | null;
   actorName: string;
+  agentName: string | null;
   body: string;
   createdAt: string;
   updatedAt: string;

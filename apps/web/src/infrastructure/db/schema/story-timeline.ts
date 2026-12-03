@@ -19,6 +19,7 @@ export const storyTimelineEntriesTable = sqliteTable("story_timeline_entries", {
   oldValue: text("old_value"),
   newValue: text("new_value"),
   body: text("body"),
+  agentName: text("agent_name"),
   createdAt: text("created_at")
     .notNull()
     .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),

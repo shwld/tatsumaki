@@ -50,6 +50,7 @@ export type StoryTimelineActivityEntry = {
   storyId: string;
   actorUserId: string | null;
   actorName: string;
+  agentName: string | null;
   action: StoryActivityAction;
   fieldName: StoryActivityField;
   oldValue: string | null;
@@ -64,6 +65,7 @@ export type StoryTimelineCommentEntry = {
   storyId: string;
   actorUserId: string | null;
   actorName: string;
+  agentName: string | null;
   body: string;
   createdAt: string;
   updatedAt: string;
@@ -80,6 +82,7 @@ export type ProjectHistoryEntry = {
   storyTitle: string | null;
   actorUserId: string | null;
   actorName: string;
+  agentName: string | null;
   action: StoryActivityAction;
   fieldName: StoryActivityField;
   oldValue: string | null;

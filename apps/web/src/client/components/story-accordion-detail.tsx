@@ -855,6 +855,7 @@ function StoryAccordionDetailComponent({
                   userIdsEqual(member.id, entry.actorUserId),
                 )}
                 actorName={entry.actorName}
+                agentName={entry.agentName}
               />
               <MarkdownPreview
                 content={
@@ -1153,6 +1154,7 @@ function StoryAccordionDetailComponent({
                                 userIdsEqual(m.id, entry.actorUserId),
                               )}
                               actorName={entry.actorName}
+                              agentName={entry.agentName}
                             />
                           </span>
                           <span className="shrink-0 text-xs text-gray-500 dark:text-slate-400">
@@ -1307,6 +1309,7 @@ const CommentItem = memo(function CommentItem({
           <ActorLabel
             member={actorLabelMismatch ? null : authorProfile}
             actorName={comment.actorName}
+            agentName={comment.agentName}
           />
         </span>
         <span className="shrink-0 text-xs text-gray-500 dark:text-slate-400">

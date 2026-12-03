@@ -35,7 +35,10 @@ function toStoryComment(row: CommentRow): StoryComment {
 export class D1StoryCommentRepository implements StoryCommentRepository {
   private readonly db: DbClient;
 
-  constructor(private readonly d1: D1Database) {
+  constructor(
+    private readonly d1: D1Database,
+    private readonly agentName: string | null = null,
+  ) {
     this.db = createDb(d1);
   }
 
@@ -179,13 +182,14 @@ export class D1StoryCommentRepository implements StoryCommentRepository {
 
       const insertComment = this.d1
         .prepare(
-          "INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, body, created_at, updated_at) SELECT ?, ?, id, 'comment', ?, ?, ?, ?, ? FROM stories WHERE id = ? AND project_id = ? AND archived_at IS NULL",
+          "INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, agent_name, body, created_at, updated_at) SELECT ?, ?, id, 'comment', ?, ?, ?, ?, ?, ? FROM stories WHERE id = ? AND project_id = ? AND archived_at IS NULL",
         )
         .bind(
           id,
           projectId,
           input.userId,
           input.actorName,
+          this.agentName,
           input.body,
           now,
           now,

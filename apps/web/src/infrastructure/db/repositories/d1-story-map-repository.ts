@@ -79,7 +79,11 @@ function placementPositionBinds(
     : [placement.anchorId, projectId];
 }
 
-export type StoryMapOpContext = { opId: string; userId: string };
+export type StoryMapOpContext = {
+  opId: string;
+  userId: string;
+  agentName?: string;
+};
 
 export class D1StoryMapRepository implements StoryMapRepository {
   private readonly db: DbClient;
@@ -972,8 +976,8 @@ export class D1StoryMapRepository implements StoryMapRepository {
           .bind(storyId, now, input.cardId, input.mapId, storyId),
         this.d1
           .prepare(
-            `INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, action, field_name, new_value)
-             SELECT ?, ?, id, 'activity', ?, COALESCE((SELECT email FROM users WHERE id = ?), ?), 'created', 'story', title
+            `INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, agent_name, action, field_name, new_value)
+             SELECT ?, ?, id, 'activity', ?, COALESCE((SELECT email FROM users WHERE id = ?), ?), ?, 'created', 'story', title
              FROM stories WHERE id = ?`,
           )
           .bind(
@@ -982,6 +986,7 @@ export class D1StoryMapRepository implements StoryMapRepository {
             input.actorUserId,
             input.actorUserId,
             input.actorUserId,
+            this.op?.agentName ?? null,
             storyId,
           ),
         this.touch(input.mapId),

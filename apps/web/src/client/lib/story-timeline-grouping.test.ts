@@ -10,6 +10,7 @@ function activity(id: string, createdAt: string): StoryTimelineActivityEntry {
     storyId: "s1",
     actorUserId: "u1",
     actorName: "Actor",
+    agentName: null,
     action: "field_changed",
     fieldName: "title",
     oldValue: "a",

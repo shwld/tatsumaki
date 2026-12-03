@@ -46,6 +46,7 @@ function toProjectHistoryEntry(
     storyTitle,
     actorUserId: row.actorUserId,
     actorName: row.actorName,
+    agentName: row.agentName,
     action: row.action as StoryActivityAction,
     fieldName: row.fieldName as ProjectHistoryEntry["fieldName"],
     oldValue: row.oldValue,
@@ -57,7 +58,10 @@ function toProjectHistoryEntry(
 export class D1StoryActivityRepository implements StoryActivityRepository {
   private readonly db: DbClient;
 
-  constructor(d1: D1Database) {
+  constructor(
+    d1: D1Database,
+    private readonly agentName: string | null = null,
+  ) {
     this.db = createDb(d1);
   }
 
@@ -79,6 +83,7 @@ export class D1StoryActivityRepository implements StoryActivityRepository {
             entryType: "activity",
             actorUserId: activity.actorUserId,
             actorName: activity.actorName,
+            agentName: this.agentName,
             action: activity.action,
             fieldName: activity.fieldName,
             oldValue: activity.oldValue,

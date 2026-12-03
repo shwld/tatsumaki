@@ -261,7 +261,10 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
     projectResult.value.pointScaleType,
     projectResult.value.customPointScale,
   );
-  const activityRepository = new D1StoryActivityRepository(c.env.DB);
+  const activityRepository = new D1StoryActivityRepository(
+    c.env.DB,
+    c.get("agentName"),
+  );
   const notificationRepository = new D1NotificationRepository(c.env.DB);
   const result = await createStory(
     repository,
@@ -453,7 +456,10 @@ cliV1StoriesRoute.post(
     if (!resolvedStoryId) {
       return c.json({ error: "Story not found" }, 404);
     }
-    const repository = new D1StoryCommentRepository(c.env.DB);
+    const repository = new D1StoryCommentRepository(
+      c.env.DB,
+      c.get("agentName"),
+    );
     const result = await createStoryComment(repository, {
       projectId,
       storyId: resolvedStoryId,

@@ -133,7 +133,10 @@ export async function handleCliStoryUpdate(
     placementTarget = toPlacementTarget(placement, anchor.value);
   }
 
-  const activityRepository = new D1StoryActivityRepository(c.env.DB);
+  const activityRepository = new D1StoryActivityRepository(
+    c.env.DB,
+    c.get("agentName"),
+  );
   const notificationRepository = new D1NotificationRepository(c.env.DB);
   const result = await updateStory(
     storyRepository,
