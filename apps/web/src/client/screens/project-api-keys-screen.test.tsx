@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthErrorProvider } from "../contexts/auth-error-context";
+import { i18n } from "../i18n/config";
 import { ProjectApiKeysScreen } from "./project-api-keys-screen";
 
 const buildJsonResponse = (body: unknown, status = 200): Response => {
@@ -16,8 +17,118 @@ describe("ProjectApiKeysScreen", () => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.unstubAllGlobals();
+    await i18n.changeLanguage("ja");
+  });
+
+  const renderScreen = () =>
+    render(
+      <MemoryRouter initialEntries={["/projects/project-1/api-keys"]}>
+        <AuthErrorProvider>
+          <Routes>
+            <Route
+              path="/projects/:projectId/api-keys"
+              element={<ProjectApiKeysScreen />}
+            />
+          </Routes>
+        </AuthErrorProvider>
+      </MemoryRouter>,
+    );
+
+  const mockIssue = () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockImplementation(async (_input, init) =>
+      init?.method === "POST"
+        ? buildJsonResponse({ rawKey: "sk_raw" }, 201)
+        : buildJsonResponse({ apiKeys: [] }),
+    );
+    return fetchMock;
+  };
+
+  const postedScopes = (fetchMock: ReturnType<typeof mockIssue>) => {
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => init?.method === "POST",
+    );
+    return JSON.parse(String(post?.[1]?.body)).scopes;
+  };
+
+  it("issues a key with the selected scopes and resets the selection", async () => {
+    const fetchMock = mockIssue();
+    renderScreen();
+
+    const storyWrite = screen.getByRole("checkbox", {
+      name: "ストーリーの書き込み",
+    });
+    expect(storyWrite).toBeChecked();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+
+    fireEvent.click(storyWrite);
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Artifact の読み取り" }),
+    );
+    fireEvent.change(screen.getByLabelText("キー名"), {
+      target: { value: "Reader" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "発行" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("sk_raw")).toBeInTheDocument();
+    });
+    expect(postedScopes(fetchMock)).toEqual(["artifact:read"]);
+    expect(
+      screen.getByRole("checkbox", { name: "ストーリーの書き込み" }),
+    ).toBeChecked();
+  });
+
+  it("offers read access when only artifact write is selected", () => {
+    mockIssue();
+    renderScreen();
+    const artifactRead = screen.getByRole("checkbox", {
+      name: "Artifact の読み取り",
+    });
+
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Artifact の書き込み" }),
+    );
+    expect(artifactRead).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "読み取りも付与する" }));
+
+    expect(artifactRead).toBeChecked();
+    expect(artifactRead).toHaveFocus();
+    expect(
+      screen.queryByRole("button", { name: "読み取りも付与する" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not issue a key without any scope", () => {
+    const fetchMock = mockIssue();
+    renderScreen();
+
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "ストーリーの書き込み" }),
+    );
+    fireEvent.change(screen.getByLabelText("キー名"), {
+      target: { value: "Empty" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "発行" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "権限を1つ以上選んでください",
+    );
+    expect(
+      fetchMock.mock.calls.some(([, init]) => init?.method === "POST"),
+    ).toBe(false);
+  });
+
+  it("shows scope names in English", async () => {
+    await i18n.changeLanguage("en");
+    mockIssue();
+    renderScreen();
+
+    expect(
+      screen.getByRole("checkbox", { name: "Write artifacts" }),
+    ).toBeInTheDocument();
   });
 
   it("shows API key list", async () => {
@@ -66,7 +177,7 @@ describe("ProjectApiKeysScreen", () => {
       expect(screen.getByText("CLI Key")).toBeInTheDocument();
     });
     expect(screen.getByText("prefix: tsk_live_abc")).toBeInTheDocument();
-    expect(screen.getByText("scope: story:write")).toBeInTheDocument();
+    expect(screen.getByText("権限: ストーリーの書き込み")).toBeInTheDocument();
   });
 
   it("issues API key and shows raw key once", async () => {

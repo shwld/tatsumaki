@@ -330,7 +330,7 @@ for (const theme of themeVariants) {
               projectId: "project-1",
               name: "CLI Key",
               keyPrefix: "tsk_live_abcd",
-              scopes: ["story:write"],
+              scopes: ["story:write", "artifact:read"],
               lastUsedAt: null,
               createdAt: "2026-01-01T00:00:00.000Z",
               updatedAt: "2026-01-01T00:00:00.000Z",
@@ -344,6 +344,8 @@ for (const theme of themeVariants) {
     await expect(
       page.getByRole("heading", { name: "APIキー管理" }),
     ).toBeVisible();
+    // 読み取りの付与を促す表示も比較に含める。
+    await page.getByRole("checkbox", { name: "Artifact の書き込み" }).check();
     await expect(page).toHaveScreenshot(
       resolveSnapshotName("project-api-keys.png", theme),
     );

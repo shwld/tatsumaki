@@ -51,6 +51,10 @@ import {
   projectVelocityScreenJa,
 } from "../screens/project-velocity-screen.i18n";
 import {
+  projectApiKeysScreenEn,
+  projectApiKeysScreenJa,
+} from "../screens/project-api-keys-screen.i18n";
+import {
   projectHistoryScreenEn,
   projectHistoryScreenJa,
 } from "../screens/project-history-screen.i18n";
@@ -159,6 +163,7 @@ i18n.use(initReactI18next).init({
         ...projectVelocityScreenJa,
         ...projectHistoryScreenJa,
         ...projectSettingsScreenJa,
+        ...projectApiKeysScreenJa,
       },
     },
     en: {
@@ -196,6 +201,7 @@ i18n.use(initReactI18next).init({
         ...projectVelocityScreenEn,
         ...projectHistoryScreenEn,
         ...projectSettingsScreenEn,
+        ...projectApiKeysScreenEn,
       },
     },
   },

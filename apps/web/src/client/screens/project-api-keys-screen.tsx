@@ -1,4 +1,9 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  API_KEY_SCOPES,
+  type ApiKeyScope,
+} from "../../domain/entities/project-api-key";
 import { PermissionDenied } from "../components/permission-denied";
 import { ProjectSection } from "../components/project-section";
 import { ProjectPage } from "../components/project-page";
@@ -14,7 +19,7 @@ type ProjectApiKey = {
   id: string;
   name: string;
   keyPrefix: string;
-  scopes: string[];
+  scopes: ApiKeyScope[];
   lastUsedAt: string | null;
   createdAt: string;
 };
@@ -28,11 +33,24 @@ type IssuedApiKeyResponse = {
   rawKey?: string;
 };
 
+const SCOPE_I18N_KEY = {
+  "story:write": "storyWrite",
+  "story:read": "storyRead",
+  "artifact:write": "artifactWrite",
+  "artifact:read": "artifactRead",
+} as const satisfies Record<ApiKeyScope, string>;
+
+const DEFAULT_SCOPES: ApiKeyScope[] = ["story:write"];
+
 export function ProjectApiKeysScreen() {
+  const { t, i18n } = useTranslation();
   const { projectId } = useParams<{ projectId: string }>();
   const { notifySessionExpired } = useAuthError();
   const [apiKeys, setApiKeys] = useState<ProjectApiKey[]>([]);
   const [newKeyName, setNewKeyName] = useState("");
+  const [newKeyScopes, setNewKeyScopes] =
+    useState<ApiKeyScope[]>(DEFAULT_SCOPES);
+  const artifactReadRef = useRef<HTMLInputElement>(null);
   const [forbidden, setForbidden] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -43,7 +61,7 @@ export function ProjectApiKeysScreen() {
   useEffect(() => {
     if (!projectId) {
       setIsLoading(false);
-      setRequestError("プロジェクトIDがありません");
+      setRequestError(i18n.t("projectApiKeysScreen.errors.projectIdMissing"));
       return;
     }
 
@@ -73,7 +91,7 @@ export function ProjectApiKeysScreen() {
         }
       } catch {
         if (!ignore) {
-          setRequestError("APIキーの読み込みに失敗しました");
+          setRequestError(i18n.t("projectApiKeysScreen.errors.loadFailed"));
         }
       } finally {
         if (!ignore) {
@@ -86,7 +104,7 @@ export function ProjectApiKeysScreen() {
     return () => {
       ignore = true;
     };
-  }, [projectId, notifySessionExpired]);
+  }, [projectId, notifySessionExpired, i18n]);
 
   const handleIssueApiKey = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -96,7 +114,11 @@ export function ProjectApiKeysScreen() {
 
     const trimmedName = newKeyName.trim();
     if (trimmedName.length === 0) {
-      setRequestError("キー名は必須です");
+      setRequestError(t("projectApiKeysScreen.errors.nameRequired"));
+      return;
+    }
+    if (newKeyScopes.length === 0) {
+      setRequestError(t("projectApiKeysScreen.errors.scopeRequired"));
       return;
     }
 
@@ -110,7 +132,7 @@ export function ProjectApiKeysScreen() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: trimmedName,
-          scopes: ["story:write"],
+          scopes: newKeyScopes,
         }),
       });
 
@@ -133,8 +155,9 @@ export function ProjectApiKeysScreen() {
       }
       setIssuedRawKey(data.rawKey ?? null);
       setNewKeyName("");
+      setNewKeyScopes(DEFAULT_SCOPES);
     } catch {
-      setRequestError("APIキーの発行に失敗しました");
+      setRequestError(t("projectApiKeysScreen.errors.issueFailed"));
     } finally {
       setIsIssuing(false);
     }
@@ -171,18 +194,40 @@ export function ProjectApiKeysScreen() {
 
       setApiKeys((current) => current.filter((key) => key.id !== keyId));
     } catch {
-      setRequestError("APIキーの失効に失敗しました");
+      setRequestError(t("projectApiKeysScreen.errors.revokeFailed"));
     } finally {
       setRevokingKeyId(null);
     }
   };
+
+  const toggleScope = (scope: ApiKeyScope, checked: boolean) => {
+    setNewKeyScopes((current) =>
+      API_KEY_SCOPES.filter((candidate) =>
+        candidate === scope ? checked : current.includes(candidate),
+      ),
+    );
+  };
+
+  const needsArtifactRead =
+    newKeyScopes.includes("artifact:write") &&
+    !newKeyScopes.includes("artifact:read");
+
+  const scopeNames = (scopes: ApiKeyScope[]) =>
+    scopes
+      .map((scope) =>
+        t(`projectApiKeysScreen.scopes.${SCOPE_I18N_KEY[scope]}.name`),
+      )
+      .join(t("projectApiKeysScreen.list.scopeSeparator"));
+
+  const formatDateTime = (value: string) =>
+    new Date(value).toLocaleString(i18n.language);
 
   if (forbidden) {
     return <PermissionDenied message={forbidden} />;
   }
 
   return (
-    <ProjectPage title="APIキー管理">
+    <ProjectPage title={t("projectApiKeysScreen.title")}>
       <div className="space-y-6">
         {requestError ? (
           <p className="text-sm text-red-700 dark:text-red-300" role="alert">
@@ -191,46 +236,121 @@ export function ProjectApiKeysScreen() {
         ) : null}
 
         {issuedRawKey ? (
-          <ProjectSection title="新しいAPIキーを発行しました" tone="notice">
-            <p className="mt-2 text-sm text-yellow-900">
-              このキーは再表示できません。必ず今コピーして安全に保管してください。
+          <ProjectSection
+            title={t("projectApiKeysScreen.issued.title")}
+            tone="notice"
+          >
+            <p className="mt-2 text-sm text-yellow-900 dark:text-yellow-200">
+              {t("projectApiKeysScreen.issued.description")}
             </p>
-            <code className="mt-3 block break-all rounded bg-yellow-100 p-2 text-xs text-yellow-900">
+            <code className="mt-3 block break-all rounded bg-yellow-100 p-2 text-xs text-yellow-900 dark:bg-yellow-900 dark:text-yellow-100">
               {issuedRawKey}
             </code>
           </ProjectSection>
         ) : null}
 
-        <ProjectSection title="新しいキーを発行">
-          <form
-            className="mt-3 flex flex-wrap gap-2"
-            onSubmit={handleIssueApiKey}
-          >
-            <label className="sr-only" htmlFor="api-key-name">
-              キー名
-            </label>
-            <input
-              id="api-key-name"
-              type="text"
-              value={newKeyName}
-              onChange={(event) => setNewKeyName(event.target.value)}
-              placeholder="例: CLI Integration"
-              className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm min-w-0 flex-1"
-            />
-            <Button type="submit" disabled={isIssuing}>
-              {isIssuing ? "発行中..." : "発行"}
-            </Button>
+        <ProjectSection title={t("projectApiKeysScreen.form.title")}>
+          <form className="mt-3 space-y-4" onSubmit={handleIssueApiKey}>
+            <fieldset>
+              <legend className="text-sm font-medium text-gray-900">
+                {t("projectApiKeysScreen.form.scopes")}
+              </legend>
+              <div className="mt-2 space-y-2">
+                {API_KEY_SCOPES.map((scope) => {
+                  const key = SCOPE_I18N_KEY[scope];
+                  const nameId = `api-key-scope-${key}-name`;
+                  const descriptionId = `api-key-scope-${key}-description`;
+                  return (
+                    <label
+                      key={scope}
+                      className="ui-hit-target flex items-start gap-3"
+                    >
+                      <input
+                        ref={
+                          scope === "artifact:read"
+                            ? artifactReadRef
+                            : undefined
+                        }
+                        type="checkbox"
+                        className="ui-field ui-focus mt-0.5 size-4 shrink-0"
+                        aria-labelledby={nameId}
+                        aria-describedby={descriptionId}
+                        checked={newKeyScopes.includes(scope)}
+                        onChange={(event) =>
+                          toggleScope(scope, event.target.checked)
+                        }
+                      />
+                      <span className="min-w-0">
+                        <span
+                          id={nameId}
+                          className="block text-sm text-gray-900"
+                        >
+                          {t(`projectApiKeysScreen.scopes.${key}.name`)}
+                        </span>
+                        <span
+                          id={descriptionId}
+                          className="block text-xs text-gray-600"
+                        >
+                          {t(`projectApiKeysScreen.scopes.${key}.description`)}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div role="status">
+                {needsArtifactRead ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <p className="text-sm text-gray-700">
+                      {t("projectApiKeysScreen.form.artifactReadPrompt")}
+                    </p>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        toggleScope("artifact:read", true);
+                        // このボタンは押すと消えるので、フォーカスを残す。
+                        artifactReadRef.current?.focus();
+                      }}
+                    >
+                      {t("projectApiKeysScreen.form.addArtifactRead")}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </fieldset>
+
+            <div className="flex flex-wrap gap-2">
+              <label className="sr-only" htmlFor="api-key-name">
+                {t("projectApiKeysScreen.form.name")}
+              </label>
+              <input
+                id="api-key-name"
+                type="text"
+                value={newKeyName}
+                onChange={(event) => setNewKeyName(event.target.value)}
+                placeholder={t("projectApiKeysScreen.form.namePlaceholder")}
+                className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm min-w-0 flex-1"
+              />
+              <Button type="submit" disabled={isIssuing}>
+                {isIssuing
+                  ? t("projectApiKeysScreen.form.submitting")
+                  : t("projectApiKeysScreen.form.submit")}
+              </Button>
+            </div>
           </form>
         </ProjectSection>
 
-        <ProjectSection title="既存のAPIキー">
+        <ProjectSection title={t("projectApiKeysScreen.list.title")}>
           {isLoading ? (
-            <LoadingSkeleton label="APIキーを読み込み中..." className="mt-4">
+            <LoadingSkeleton
+              label={t("projectApiKeysScreen.list.loading")}
+              className="mt-4"
+            >
               <SkeletonList rows={2} />
             </LoadingSkeleton>
           ) : apiKeys.length === 0 ? (
             <p className="mt-3 text-sm text-gray-600">
-              APIキーはまだありません。
+              {t("projectApiKeysScreen.list.empty")}
             </p>
           ) : null}
 
@@ -248,17 +368,21 @@ export function ProjectApiKeysScreen() {
                         prefix: {key.keyPrefix}
                       </p>
                       <p className="mt-1 text-gray-600">
-                        scope: {key.scopes.join(", ")}
+                        {t("projectApiKeysScreen.list.scopes", {
+                          scopes: scopeNames(key.scopes),
+                        })}
                       </p>
                       <p className="mt-1 text-gray-600">
-                        作成日:{" "}
-                        {new Date(key.createdAt).toLocaleString("ja-JP")}
+                        {t("projectApiKeysScreen.list.createdAt", {
+                          date: formatDateTime(key.createdAt),
+                        })}
                       </p>
                       <p className="mt-1 text-gray-600">
-                        最終利用日:{" "}
-                        {key.lastUsedAt
-                          ? new Date(key.lastUsedAt).toLocaleString("ja-JP")
-                          : "未使用"}
+                        {t("projectApiKeysScreen.list.lastUsedAt", {
+                          date: key.lastUsedAt
+                            ? formatDateTime(key.lastUsedAt)
+                            : t("projectApiKeysScreen.list.neverUsed"),
+                        })}
                       </p>
                     </div>
                     <Button
@@ -267,7 +391,9 @@ export function ProjectApiKeysScreen() {
                       onClick={() => handleRevokeApiKey(key.id)}
                       disabled={revokingKeyId === key.id}
                     >
-                      {revokingKeyId === key.id ? "失効中..." : "失効"}
+                      {revokingKeyId === key.id
+                        ? t("projectApiKeysScreen.list.revoking")
+                        : t("projectApiKeysScreen.list.revoke")}
                     </Button>
                   </div>
                 </li>
