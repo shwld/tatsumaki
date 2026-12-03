@@ -455,7 +455,9 @@ test.describe("artifact isolation in a real browser", () => {
     // The canary answers neither a WebSocket nor an event stream, so for these
     // (and everything else on the network) arriving is what shows they work.
     for (const [probe, urlPart] of REFUSED_BY_CSP) {
-      const host = probe.endsWith("External") ? "canary.example.invalid" : "";
+      const host = probe.endsWith("External")
+        ? "canary.example.invalid"
+        : "127.0.0.1:8788";
       await expect
         .poll(
           async () =>
