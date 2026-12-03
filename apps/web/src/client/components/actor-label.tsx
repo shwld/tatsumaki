@@ -31,19 +31,23 @@ export function ActorLabel({ member, actorName, agentName }: ActorLabelProps) {
     member?.displayName ??
     (isReadableActorName(actorName) ? actorName.trim() : null);
   const displayName = knownName ?? t("actorLabel.unknownUser");
+  const avatar = (
+    <Avatar
+      displayName={displayName}
+      avatarUrl={member?.avatarUrl ?? null}
+      gravatarUrl={member?.gravatarUrl ?? null}
+      size="sm"
+      initials={knownName ? undefined : "?"}
+    />
+  );
 
   return (
     <span className="inline-flex max-w-full items-center gap-2 whitespace-nowrap">
-      <span className="relative inline-flex shrink-0">
-        <Avatar
-          displayName={displayName}
-          avatarUrl={member?.avatarUrl ?? null}
-          gravatarUrl={member?.gravatarUrl ?? null}
-          size="sm"
-          initials={knownName ? undefined : "?"}
-        />
-        {agentName ? <AgentBadge agentName={agentName} /> : null}
-      </span>
+      {agentName ? (
+        <AgentBadge agentName={agentName}>{avatar}</AgentBadge>
+      ) : (
+        avatar
+      )}
       <span className="truncate">{displayName}</span>
     </span>
   );
