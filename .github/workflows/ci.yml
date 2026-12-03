@@ -171,7 +171,7 @@ jobs:
           if-no-files-found: ignore
 
   artifact-sandbox:
-    timeout-minutes: 15
+    timeout-minutes: 20
     if: github.event_name != 'issue_comment'
     runs-on: ubuntu-latest
     steps:
@@ -188,13 +188,13 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('apps/web/package.json') }}
           restore-keys: |
             ${{ runner.os }}-playwright-
-      - name: Install Playwright browser
-        run: bunx playwright install --with-deps chromium
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium firefox webkit
         working-directory: apps/web
       - name: Build client
         run: bun run build:client
         working-directory: apps/web
-      # Real Worker (wrangler dev with local D1/R2) + real Chromium: the sandbox
+      # Real Worker (wrangler dev with local D1/R2) + real browsers: the sandbox
       # depends on the headers the Worker really sends, which the mocked
       # screenshot suite cannot see.
       - name: Run artifact sandbox tests

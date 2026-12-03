@@ -194,6 +194,16 @@ README の R2 bucket 記述、setup script（3 つ目の bucket、`ARTIFACT_CONT
 - **Residual risk (accepted):** content a member published, including generated pages and third-party code pulled in by a build, can draw a fake form inside the frame, and nothing on the page says it is not tatsumaki. The sandbox, CSP, `frame-src` and token design are unchanged, so the content still cannot reach the app, its cookies or its API, and the frame cannot be sent to another site. This supersedes the "always display" wording in §2 and in story #302's Definition of Done.
 - The README still describes the sandbox constraints for people who publish artifacts.
 
+### 2026-12-04 (story #321: Firefox and WebKit)
+
+`apps/web/test/artifact-sandbox/` now runs in Chromium, Firefox and WebKit (Playwright 1.65, headless), in the split-site setup of ADR-0012. WebKit is Playwright's build of Safari's engine, not Safari itself. Fetch Metadata and canary requests are observed by a recording proxy in front of the dev Worker (`support/recording-proxy.ts`), replacing the Chromium-only DevTools observation; the Worker has no test-only path.
+
+- **Holds in all three:** loading a multi-file site, immutable past versions, direct access, the app's preview, the opaque origin, the path-scoped CSP, and every refusal of story #314 except the clipboard below. Each is paired with the same probe running without isolation.
+- **Does not hold: clipboard write.** In Firefox and WebKit a click inside the sandboxed frame lets the artifact call `navigator.clipboard.writeText()`. Neither implements the `clipboard-write` permission or its permissions policy, and writing needs only user activation, so neither the `sandbox` attribute nor a response header can refuse it (https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API, "Security considerations"). Chromium refuses it. Whether to accept or mitigate this is tracked in story #526; this ADR does not yet accept it.
+- **Differences that do not weaken isolation** (expected values are in `support/browser.ts`): Firefox and WebKit refuse a worker through its `error` event rather than a thrown `SecurityError`; they keep the current document instead of showing an error page when `frame-src` refuses a navigation; WebKit fetches fonts as `no-cors`; WebKit refuses `eval` without dispatching `securitypolicyviolation`.
+- **Test limitations:** Playwright's Firefox has site isolation off, and cannot drive a cross-site frame with it on. The isolation checks therefore run without it, and only the busy-loop test runs with it (project `firefox-site-isolation`). Playwright's Firefox does not route a service worker script request, so the proxy answers it.
+- **Supported browsers:** the content route refuses a request without `Sec-Fetch-Dest`, so Safari older than 16.4 cannot render a preview. Documented in the README; automation does not cover real Safari or mobile browsers.
+
 ## References
 
 - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe

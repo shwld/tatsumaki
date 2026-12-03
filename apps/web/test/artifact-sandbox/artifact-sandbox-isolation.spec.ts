@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { EXPECTED } from "./support/browser";
 import {
   BASE_URL,
   createProject,
@@ -14,6 +15,7 @@ import {
   publishSite,
   readFixtureDirectory,
 } from "./support/server";
+import { CANARY_PATH } from "./support/canary";
 import {
   CANARY_EXTERNAL,
   CANARY_SAME_ORIGIN,
@@ -59,9 +61,8 @@ const PASSIVE = [
 
 /**
  * Not judged by the return value: a blocked sendBeacon still returns true
- * (queued) and a blocked iframe still fires its load event (the error page
- * loads). They are judged by the CSP violation / the error page and by
- * nothing reaching the network.
+ * (queued) and a blocked iframe may still fire its load event. They are judged
+ * by the CSP violation and by nothing reaching the network.
  */
 const REFUSED_ONLY_BY_VIOLATION = ["sendBeacon", "nestedFrame"];
 
@@ -81,6 +82,10 @@ const REFUSED_BY_CSP: Array<
   ["scriptSameOrigin", "/__canary/script", "script-src-elem"],
   ["stylesheetExternal", "/__canary/style", "style-src-elem"],
 ];
+
+function isCanaryDocument(frame: Frame): boolean {
+  return frame.url().includes(CANARY_PATH);
+}
 
 function sandboxedFrame(page: Page): Frame {
   const frame = page
@@ -174,10 +179,13 @@ async function openFreshProbe(
   return frame;
 }
 
-async function runGestures(page: Page, frame: Frame, context: BrowserContext) {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: BASE_URL,
-  });
+async function runGestures(
+  page: Page,
+  frame: Frame,
+  context: BrowserContext,
+  clipboardPermissions: string[],
+): Promise<Record<string, Outcome>> {
+  await context.grantPermissions(clipboardPermissions, { origin: BASE_URL });
   await frame.evaluate(
     (canary) =>
       (
@@ -187,6 +195,7 @@ async function runGestures(page: Page, frame: Frame, context: BrowserContext) {
   );
   // Real clicks inside the frame, so user activation is genuine. Top
   // navigation goes last: without isolation it replaces the whole page.
+  let results: Record<string, Outcome> = {};
   for (const id of [
     "open-popup",
     "link-blank",
@@ -197,6 +206,11 @@ async function runGestures(page: Page, frame: Frame, context: BrowserContext) {
     "modal",
     "top-nav",
   ]) {
+    if (id === "top-nav") {
+      results = await frame.evaluate(
+        () => (window as unknown as { __result: ProbeResult }).__result.gesture,
+      );
+    }
     const started = Date.now();
     await frame
       .locator(`#${id}`)
@@ -211,6 +225,7 @@ async function runGestures(page: Page, frame: Frame, context: BrowserContext) {
       );
     await page.waitForTimeout(150);
   }
+  return results;
 }
 
 test.describe("artifact isolation in a real browser", () => {
@@ -231,7 +246,9 @@ test.describe("artifact isolation in a real browser", () => {
   test("the sandboxed artifact is refused everything it should be", async ({
     page,
     context,
+    browserName,
   }) => {
+    const expected = EXPECTED[browserName];
     const { canaryHits } = await installParentRoutes(page);
     await context.addCookies([
       { name: "parent_session", value: "secret", url: BASE_URL },
@@ -286,25 +303,34 @@ test.describe("artifact isolation in a real browser", () => {
 
     // A worker needs a same-origin script, which an opaque origin cannot have;
     // that check fires before the CSP's worker-src ever matters.
-    expect(result.passive.worker?.error).toContain("origin 'null'");
-    // A nested frame is replaced by the browser's error page: the frame-src
-    // violation is reported to the browser, not to the embedding document.
+    expect(result.passive.worker?.error).toContain(
+      expected.sandboxedWorkerError,
+    );
+    await expect
+      .poll(
+        () =>
+          frame.evaluate(() =>
+            (
+              window as unknown as { __result: ProbeResult }
+            ).__result.violations.some((v) => v.directive === "frame-src"),
+          ),
+        { message: "nestedFrame: a frame-src violation" },
+      )
+      .toBe(true);
     expect(
-      page
-        .frames()
-        .some((candidate) => candidate.url().startsWith("chrome-error://")),
-      "the nested frame was blocked",
-    ).toBe(true);
+      page.frames().filter(isCanaryDocument),
+      "the nested frame never got the document",
+    ).toEqual([]);
 
     // Nothing reached the network.
-    expect(canaryHits()).toEqual([]);
+    expect(await canaryHits()).toEqual([]);
 
-    // Each gesture runs in a freshly loaded preview: a refused navigation
-    // replaces the frame with the browser's error page, which ends the
+    // Each gesture runs in a freshly loaded preview: a refused navigation can
+    // replace the frame with the browser's error page, which ends the
     // artifact's document.
     const gestureResults: Record<string, Outcome | undefined> = {};
     const gestureViolations: Array<{ directive: string; blocked: string }> = [];
-    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    await context.grantPermissions(expected.clipboardPermissions, {
       origin: BASE_URL,
     });
     for (const [id, name] of [
@@ -333,24 +359,25 @@ test.describe("artifact isolation in a real browser", () => {
       if (after) gestureViolations.push(...after.violations);
     }
 
-    for (const name of [
-      "windowOpen",
-      "clipboardWrite",
-      "fullscreen",
-      "eval",
-      "topNavigation",
-    ]) {
+    for (const name of ["windowOpen", "fullscreen", "eval", "topNavigation"]) {
       expect(
         gestureResults[name]?.allowed,
         `${name}: ${JSON.stringify(gestureResults[name])}`,
       ).toBe(false);
     }
     expect(
+      gestureResults.clipboardWrite?.allowed,
+      `clipboardWrite: ${JSON.stringify(gestureResults.clipboardWrite)}`,
+    ).toBe(expected.sandboxCanWriteClipboard);
+    expect(gestureResults.eval?.error, "eval was refused by the CSP").toMatch(
+      /Content Security Policy|CSP/,
+    );
+    expect(
       gestureViolations.some(
         (v) => v.directive === "script-src" && v.blocked === "eval",
       ),
-      "eval was refused by the CSP",
-    ).toBe(true);
+      "the refused eval is reported as a violation",
+    ).toBe(expected.reportsEvalViolation);
     // A form submit never gets as far as the CSP's form-action: the sandbox
     // (no allow-forms) refuses it first, so the frame neither navigates nor
     // reports a violation.
@@ -358,7 +385,7 @@ test.describe("artifact isolation in a real browser", () => {
     expect(observations.popups, "no popup or new tab").toBe(0);
     expect(observations.downloads, "no download").toBe(0);
     expect(observations.dialogs, "no alert/confirm/prompt").toBe(0);
-    expect(canaryHits(), "no click reached the network").toEqual([]);
+    expect(await canaryHits(), "no click reached the network").toEqual([]);
     expect(
       observations.mainUrlChanges.filter((url) => !url.includes("/__parent")),
       "the embedding page was never navigated",
@@ -368,6 +395,7 @@ test.describe("artifact isolation in a real browser", () => {
   test("the same probes succeed without isolation, so the refusals are meaningful", async ({
     page,
     context,
+    browserName,
   }) => {
     const { canaryHits } = await installParentRoutes(page);
     await serveUnisolatedProbe(page);
@@ -415,9 +443,30 @@ test.describe("artifact isolation in a real browser", () => {
       ).toBe(true);
     }
     expect(result.passive.cookieRead?.value).toContain("parent_session");
-    expect(canaryHits().length).toBeGreaterThan(0);
+    // A worker that is let in starts and never errors, unlike a refused one.
+    expect(result.passive.worker?.error).toContain("worker timeout");
+    expect((await canaryHits()).join("\n")).toContain("/__canary/worker.js");
+    expect(
+      page.frames().filter(isCanaryDocument).length,
+      "the nested frame loads without isolation",
+    ).toBeGreaterThan(0);
 
-    await runGestures(page, frame, context);
+    const gestures = await runGestures(
+      page,
+      frame,
+      context,
+      EXPECTED[browserName].clipboardPermissions,
+    );
+    for (const name of ["windowOpen", "clipboardWrite", "fullscreen", "eval"]) {
+      expect(
+        gestures[name]?.allowed,
+        `${name} should work without isolation: ${JSON.stringify(gestures[name])}`,
+      ).toBe(true);
+    }
+    expect(
+      observations.mainUrlChanges.join("\n"),
+      "top navigation works without isolation",
+    ).toContain("/__canary/top-navigation");
     expect(
       observations.popups,
       "a popup opens without isolation",
@@ -455,9 +504,9 @@ test.describe("artifact isolation in a real browser", () => {
     // Without the embedding page's `frame-src`, ADR-0010 accepted this: an
     // artifact could navigate its own iframe anywhere (a phishing page). The
     // SPA's CSP now refuses every navigation outside /artifact-content/.
-    expect(canaryHits()).toEqual([]);
-    // The browser replaces the blocked frame with its error page.
-    expect(frame.url()).toBe("chrome-error://chromewebdata/");
+    expect(await canaryHits()).toEqual([]);
+    // Chromium shows its error page, the others keep the current document.
+    expect(isCanaryDocument(frame), frame.url()).toBe(false);
     const violations = await page.evaluate(
       () =>
         (

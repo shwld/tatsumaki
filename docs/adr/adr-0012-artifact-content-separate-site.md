@@ -97,3 +97,11 @@ ADR-0011 により、公式ホスト版は自由登録になる。登録者は p
 - `run_worker_first = ["/", "/index.html"]` のままでは、content host でも `/assets/*` などの静的アセットが Worker を通らずに配信され、§2 の「`/artifact-content/*` 以外は 404」と矛盾する。Cloudflare の `run_worker_first` は host 別に設定できないため、split hosting のときは `run_worker_first = true` にし、content host の判定を Worker に通す。
 - 本体 host の静的アセットは、Worker が `ASSETS` binding へ渡す（GET/HEAD で、見つかった場合のみ）。未設定の self-hosting は従来の設定のままで、追加コストはない。
 - コスト: split hosting では静的アセットのリクエストごとに Worker が起動する（Workers の request 課金の対象になる）。分離を保証する代償として許容する。
+
+## Amendment 2026-12-04 (story #321: Firefox / WebKit の process 分離)
+
+§6 の busy loop の測定を Firefox と WebKit でも実行した（Playwright 1.65、headless、3,000ms の busy loop）。
+
+- **Firefox**: site isolation（Fission、リリース版 Firefox は既定で有効）を有効にすると、親ページのタイマー遅延は 1ms で分離される。Playwright の Firefox は既定で無効にしており、そのままでは約 2,990ms 固まるため、test では pref で有効にする。
+- **WebKit**: 別 site でも約 2,990ms 固まる。**残余リスク**: Safari（同じエンジン）では、content を別 site にしても artifact の無限ループが親タブを固め得る。影響は ADR-0010 の Amendment（story #314）と同じで、閲覧した member 自身のタブの可用性に限り、データは露出しない。実物の Safari は未確認。
+- test は WebKit で「固まる」ことを期待値にしている。エンジンが分離するようになれば test が失敗するので、本 Amendment と期待値を更新する。

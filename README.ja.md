@@ -155,8 +155,9 @@ tm artifact download <artifact-id> --project <project> --version 1 --out ./resto
 - 更新のたびに不変の version ができ、固定 URL（`/projects/<project>/artifacts/<id>/versions/<n>`）と latest URL で開けます。同一内容の再送は no-op で、title 変更と archive は version を増やしません。
 - 更新には `--base-version` が必要です。より新しい version があるときは上書きせず conflict で失敗します。force option と rollback command はありません（古い version を download して、そこから update します）。
 - 機密性のある file（`.git`、`.env*`、鍵、証明書、credential 系）、symlink、安全でない path があると、CLI は一部をスキップせず全体を拒否します。上限は合計 50 MiB、1 file 25 MiB、1,000 files です。
-- ページは信頼されないコンテンツとして、外部 network（`connect-src none`）、cookie、storage、popup、download、clipboard のない隔離された sandbox で動きます。version は署名付き token の path 配下で配信されるため、asset は相対 path、routing は hash routing（`#/route`）にしてください。外部 CDN、リモート画像、Web font は読み込まれません。
+- ページは信頼されないコンテンツとして、外部 network（`connect-src none`）、cookie、storage、popup、download、clipboard のない隔離された sandbox で動きます。例外は Firefox と Safari のクリップボードへの書き込みで、ページ内を click した後はブラウザが許可します。version は署名付き token の path 配下で配信されるため、asset は相対 path、routing は hash routing（`#/route`）にしてください。外部 CDN、リモート画像、Web font は読み込まれません。
 - owner と member は公開でき、viewer は閲覧と download ができます。project API key は `artifact:read` と `artifact:write` の scope を使います。
+- preview には `Sec-Fetch-Dest` を送るブラウザが必要です。16.4 より古い Safari では描画できません。sandbox は Chromium、Firefox、WebKit で test しています。Safari では content を別 site にしても、Artifact の無限ループが閲覧者のタブを固めることがあります。
 
 ## ターゲット
 

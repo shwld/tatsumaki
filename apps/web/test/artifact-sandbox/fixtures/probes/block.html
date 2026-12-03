@@ -2,13 +2,14 @@
 <html>
 <head><meta charset="utf-8" /><title>main thread probe</title></head>
 <body>
-  <button id="spin" type="button">spin</button>
   <script>
-    window.__spin = (milliseconds) => {
-      const end = performance.now() + milliseconds;
-      while (performance.now() < end) { /* busy loop */ }
-    };
-    document.getElementById("spin").addEventListener("click", () => window.__spin(3000));
+    // Started from inside, on its own: a test driver cannot always reach into
+    // a frame that runs in another process.
+    setTimeout(() => {
+      const start = performance.now();
+      while (performance.now() - start < 3000) { /* busy loop */ }
+      parent.postMessage({ spunFor: performance.now() - start }, "*");
+    }, 2000);
   </script>
 </body>
 </html>

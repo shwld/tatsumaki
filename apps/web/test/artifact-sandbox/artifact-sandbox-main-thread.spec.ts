@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { EXPECTED } from "./support/browser";
 import {
   createProject,
   issuePreviewToken,
@@ -12,13 +13,14 @@ import { installParentRoutes, parentUrl } from "./support/parent";
 /**
  * ADR-0012: the artifact is served from another site, so a busy loop in it
  * must not freeze the page that embeds it. ADR-0010 measured a ~3s freeze
- * when both were the same site.
+ * when both were the same site. Engines without site isolation still freeze.
  */
 const BUSY_LOOP_MS = 3000;
 const MAX_PARENT_DELAY_MS = 1000;
 
-test("an artifact busy loop does not freeze the embedding page", async ({
+test("how an artifact busy loop affects the embedding page", async ({
   page,
+  browserName,
 }, testInfo) => {
   const projectId = await createProject("sandbox main thread");
   const files = readFixtureDirectory(
@@ -30,17 +32,13 @@ test("an artifact busy loop does not freeze the embedding page", async ({
   });
   await installParentRoutes(page);
   const token = await issuePreviewToken(projectId, artifactId, 1);
+  // "load" is not awaited: Firefox with site isolation never reports it for
+  // the other process's frame to Playwright.
   await page.goto(
     parentUrl({ src: token.contentUrl, sandbox: "allow-scripts" }),
+    { waitUntil: "commit" },
   );
-  const frame = page
-    .frames()
-    .find((candidate) => candidate !== page.mainFrame());
-  if (!frame) throw new Error("the artifact iframe is missing");
-  await frame.waitForFunction(
-    () =>
-      typeof (window as unknown as { __spin?: unknown }).__spin === "function",
-  );
+  await page.waitForFunction(() => document.querySelector("iframe") !== null);
 
   const maxDelay = () =>
     page.evaluate(
@@ -48,29 +46,31 @@ test("an artifact busy loop does not freeze the embedding page", async ({
         (window as unknown as { __jitter: { max: number; samples: number } })
           .__jitter,
     );
+  const resetDelay = () =>
+    page.evaluate(() =>
+      (window as unknown as { __resetJitter: () => void }).__resetJitter(),
+    );
 
-  await page.evaluate(() =>
-    (window as unknown as { __resetJitter: () => void }).__resetJitter(),
-  );
+  // The loop starts 2s after the artifact loads.
+  await resetDelay();
   await page.waitForTimeout(1000);
   const idle = await maxDelay();
 
-  await page.evaluate(() =>
-    (window as unknown as { __resetJitter: () => void }).__resetJitter(),
+  await resetDelay();
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { __messages: unknown[] }).__messages.length > 0,
   );
-  // Start the loop from inside the artifact without waiting for it.
-  await frame.evaluate(() => {
-    setTimeout(
-      () =>
-        (window as unknown as { __spin: (ms: number) => void }).__spin(3000),
-      0,
-    );
-  });
-  await page.waitForTimeout(3600);
+  await page.waitForTimeout(200);
   const spinning = await maxDelay();
+  const [message] = await page.evaluate(
+    () =>
+      (window as unknown as { __messages: Array<{ spunFor: number }> })
+        .__messages,
+  );
 
   const report = {
-    browser: testInfo.project.name,
+    browser: browserName,
     headless: true,
     busyLoopMs: BUSY_LOOP_MS,
     embeddingPageMaxTimerDelayMs: {
@@ -81,7 +81,7 @@ test("an artifact busy loop does not freeze the embedding page", async ({
   console.log(`main thread measurement: ${JSON.stringify(report)}`);
   mkdirSync("test-results", { recursive: true });
   writeFileSync(
-    "test-results/artifact-sandbox-main-thread.json",
+    `test-results/artifact-sandbox-main-thread-${browserName}.json`,
     JSON.stringify(report, null, 2),
   );
   testInfo.annotations.push({
@@ -92,6 +92,11 @@ test("an artifact busy loop does not freeze the embedding page", async ({
   expect(idle.samples).toBeGreaterThan(10);
   expect(idle.max).toBeLessThan(500);
   // The loop ran for 3s; a frozen parent would report about that delay.
+  expect(message?.spunFor).toBeGreaterThanOrEqual(BUSY_LOOP_MS);
   expect(spinning.samples).toBeGreaterThan(10);
-  expect(spinning.max).toBeLessThan(MAX_PARENT_DELAY_MS);
+  if (EXPECTED[browserName].separatesContentProcess) {
+    expect(spinning.max).toBeLessThan(MAX_PARENT_DELAY_MS);
+  } else {
+    expect(spinning.max).toBeGreaterThanOrEqual(MAX_PARENT_DELAY_MS);
+  }
 });

@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 import { spaIndexHeaders } from "../../../src/presentation/spa-headers";
+import { canaryAnswer, CANARY_PATH } from "./canary";
+import { canaryLines, recordedRequests } from "./recorded";
 import { BASE_URL, CONTENT_BASE_URL } from "./server";
 
 /**
@@ -23,6 +25,9 @@ document.addEventListener("securitypolicyviolation", (event) => {
   window.__violations.push({ directive: event.effectiveDirective, blocked: event.blockedURI });
 });
 
+window.__messages = [];
+window.addEventListener("message", (event) => window.__messages.push(event.data));
+
 const jitter = { max: 0, samples: 0 };
 let last = performance.now();
 setInterval(() => {
@@ -38,37 +43,6 @@ window.__resetJitter = () => { jitter.max = 0; jitter.samples = 0; last = perfor
 const PARENT_HTML = `<!doctype html>
 <html><head><meta charset="utf-8"><title>parent</title></head>
 <body><main id="slot"></main><script src="/assets/parent.js"></script></body></html>`;
-
-const PIXEL_PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-  "base64",
-);
-
-function canaryAnswer(name: string): {
-  contentType: string;
-  body: string | Buffer;
-} {
-  if (name === "image") return { contentType: "image/png", body: PIXEL_PNG };
-  if (
-    name === "script" ||
-    name === "module.js" ||
-    name === "worker.js" ||
-    name === "sw.js"
-  ) {
-    return {
-      contentType: "text/javascript; charset=utf-8",
-      body: "/* canary */",
-    };
-  }
-  if (name === "style")
-    return { contentType: "text/css; charset=utf-8", body: "/* canary */" };
-  if (name === "frame")
-    return {
-      contentType: "text/html; charset=utf-8",
-      body: "<!doctype html><title>canary</title>",
-    };
-  return { contentType: "text/plain; charset=utf-8", body: "canary" };
-}
 
 export const PARENT_PATH = "/__parent";
 export const CONTROL_PARENT_PATH = "/__parent-control";
@@ -86,9 +60,10 @@ export function parentUrl(options: {
 
 /** Installs the parent pages and the canary endpoints on a Playwright page. */
 export async function installParentRoutes(page: Page): Promise<{
-  canaryHits: () => string[];
+  canaryHits: () => Promise<string[]>;
 }> {
   const hits: string[] = [];
+  const seenBefore = canaryLines(await recordedRequests()).length;
 
   await page.route(`${BASE_URL}${PARENT_PATH}**`, (route) =>
     route.fulfill({
@@ -112,16 +87,14 @@ export async function installParentRoutes(page: Page): Promise<{
       body: PARENT_SCRIPT,
     }),
   );
-  // Anything an artifact manages to reach lands here and is counted. The
-  // answer has the right type for what asked, so a probe that gets through
-  // really loads and a "blocked" result can only mean it was refused.
+  // Anything an artifact manages to reach lands here, or on the proxy for what
+  // bypasses Playwright's routes, and is counted.
   // On the context: a service worker script is fetched outside the page's own
   // routes, and without this the control would be refused for the wrong reason.
   await page.context().route(/__canary/, (route) => {
     const url = new URL(route.request().url());
     hits.push(`${route.request().method()} ${route.request().url()}`);
-    const name = url.pathname.split("/").pop() ?? "";
-    const answer = canaryAnswer(name);
+    const answer = canaryAnswer(url.pathname);
     return route.fulfill({
       status: 200,
       contentType: answer.contentType,
@@ -130,8 +103,13 @@ export async function installParentRoutes(page: Page): Promise<{
     });
   });
 
-  return { canaryHits: () => [...hits] };
+  return {
+    canaryHits: async () => [
+      ...hits,
+      ...canaryLines(await recordedRequests()).slice(seenBefore),
+    ],
+  };
 }
 
-export const CANARY_SAME_ORIGIN = `${BASE_URL}/__canary/`;
-export const CANARY_EXTERNAL = "http://canary.example.invalid/__canary/";
+export const CANARY_SAME_ORIGIN = `${BASE_URL}${CANARY_PATH}`;
+export const CANARY_EXTERNAL = `http://canary.example.invalid${CANARY_PATH}`;
