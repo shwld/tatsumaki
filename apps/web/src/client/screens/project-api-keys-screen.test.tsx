@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthErrorProvider } from "../contexts/auth-error-context";
@@ -119,6 +125,17 @@ describe("ProjectApiKeysScreen", () => {
     expect(
       fetchMock.mock.calls.some(([, init]) => init?.method === "POST"),
     ).toBe(false);
+  });
+
+  it("keeps the list when the language changes", async () => {
+    const fetchMock = mockIssue();
+    renderScreen();
+    await screen.findByText("APIキーはまだありません。");
+
+    await act(() => i18n.changeLanguage("en"));
+
+    expect(screen.getByText("No API keys yet.")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("shows scope names in English", async () => {

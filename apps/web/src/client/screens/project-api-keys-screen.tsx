@@ -40,6 +40,18 @@ const SCOPE_I18N_KEY = {
   "artifact:read": "artifactRead",
 } as const satisfies Record<ApiKeyScope, string>;
 
+type RequestError =
+  | {
+      key:
+        | "projectIdMissing"
+        | "loadFailed"
+        | "nameRequired"
+        | "scopeRequired"
+        | "issueFailed"
+        | "revokeFailed";
+    }
+  | { message: string };
+
 const DEFAULT_SCOPES: ApiKeyScope[] = ["story:write"];
 
 export function ProjectApiKeysScreen() {
@@ -52,7 +64,7 @@ export function ProjectApiKeysScreen() {
     useState<ApiKeyScope[]>(DEFAULT_SCOPES);
   const artifactReadRef = useRef<HTMLInputElement>(null);
   const [forbidden, setForbidden] = useState<string | null>(null);
-  const [requestError, setRequestError] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState<RequestError | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isIssuing, setIsIssuing] = useState(false);
   const [revokingKeyId, setRevokingKeyId] = useState<string | null>(null);
@@ -61,7 +73,7 @@ export function ProjectApiKeysScreen() {
   useEffect(() => {
     if (!projectId) {
       setIsLoading(false);
-      setRequestError(i18n.t("projectApiKeysScreen.errors.projectIdMissing"));
+      setRequestError({ key: "projectIdMissing" });
       return;
     }
 
@@ -80,7 +92,7 @@ export function ProjectApiKeysScreen() {
             return;
           }
           if (!ignore) {
-            setRequestError(await parseErrorMessage(response));
+            setRequestError({ message: await parseErrorMessage(response) });
           }
           return;
         }
@@ -91,7 +103,7 @@ export function ProjectApiKeysScreen() {
         }
       } catch {
         if (!ignore) {
-          setRequestError(i18n.t("projectApiKeysScreen.errors.loadFailed"));
+          setRequestError({ key: "loadFailed" });
         }
       } finally {
         if (!ignore) {
@@ -104,7 +116,7 @@ export function ProjectApiKeysScreen() {
     return () => {
       ignore = true;
     };
-  }, [projectId, notifySessionExpired, i18n]);
+  }, [projectId, notifySessionExpired]);
 
   const handleIssueApiKey = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -114,11 +126,11 @@ export function ProjectApiKeysScreen() {
 
     const trimmedName = newKeyName.trim();
     if (trimmedName.length === 0) {
-      setRequestError(t("projectApiKeysScreen.errors.nameRequired"));
+      setRequestError({ key: "nameRequired" });
       return;
     }
     if (newKeyScopes.length === 0) {
-      setRequestError(t("projectApiKeysScreen.errors.scopeRequired"));
+      setRequestError({ key: "scopeRequired" });
       return;
     }
 
@@ -145,7 +157,7 @@ export function ProjectApiKeysScreen() {
           setForbidden(await parseErrorMessage(response));
           return;
         }
-        setRequestError(await parseErrorMessage(response));
+        setRequestError({ message: await parseErrorMessage(response) });
         return;
       }
 
@@ -157,7 +169,7 @@ export function ProjectApiKeysScreen() {
       setNewKeyName("");
       setNewKeyScopes(DEFAULT_SCOPES);
     } catch {
-      setRequestError(t("projectApiKeysScreen.errors.issueFailed"));
+      setRequestError({ key: "issueFailed" });
     } finally {
       setIsIssuing(false);
     }
@@ -188,13 +200,13 @@ export function ProjectApiKeysScreen() {
           setForbidden(await parseErrorMessage(response));
           return;
         }
-        setRequestError(await parseErrorMessage(response));
+        setRequestError({ message: await parseErrorMessage(response) });
         return;
       }
 
       setApiKeys((current) => current.filter((key) => key.id !== keyId));
     } catch {
-      setRequestError(t("projectApiKeysScreen.errors.revokeFailed"));
+      setRequestError({ key: "revokeFailed" });
     } finally {
       setRevokingKeyId(null);
     }
@@ -231,7 +243,9 @@ export function ProjectApiKeysScreen() {
       <div className="space-y-6">
         {requestError ? (
           <p className="text-sm text-red-700 dark:text-red-300" role="alert">
-            {requestError}
+            {"key" in requestError
+              ? t(`projectApiKeysScreen.errors.${requestError.key}`)
+              : requestError.message}
           </p>
         ) : null}
 
