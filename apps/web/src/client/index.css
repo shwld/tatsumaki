@@ -253,6 +253,11 @@ body {
     background-color: var(--color-surface);
   }
 
+  /* Tailwind 既定の 50% では、プレースホルダーがライトテーマで 4.5:1 に届かない。 */
+  .ui-field::placeholder {
+    color: color-mix(in oklab, currentcolor 65%, transparent);
+  }
+
   .ui-field:disabled:is(
       select,
       textarea,
