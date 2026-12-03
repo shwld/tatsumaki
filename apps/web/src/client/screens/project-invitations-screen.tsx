@@ -197,7 +197,7 @@ export function ProjectInvitationsScreen() {
         {isLoading ? (
           <LoadingSkeleton
             label={t("projectMembersScreen.loading")}
-            className="space-y-6"
+            className="gap-6"
           >
             <SkeletonForm fields={2} />
             <SkeletonList rows={2} />

@@ -491,7 +491,7 @@ export function ProjectEpicDetailScreen() {
       ) : !item ? (
         <LoadingSkeleton
           label={t("projectEpicDetailScreen.loading")}
-          className="space-y-4"
+          className="gap-4"
         >
           <SkeletonStats />
           <SkeletonList rows={2} />

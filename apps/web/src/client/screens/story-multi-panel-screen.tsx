@@ -2468,7 +2468,7 @@ export function StoryMultiPanelScreen() {
         {isBootstrapping ? (
           <LoadingSkeleton
             label={t("storyMultiPanelScreen.loading.stories")}
-            className="flex min-h-0 flex-1 overflow-hidden"
+            className="min-h-0 flex-1 overflow-hidden"
           >
             <SkeletonBoard />
           </LoadingSkeleton>

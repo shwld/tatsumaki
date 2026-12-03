@@ -12,7 +12,7 @@ export function LoadingSkeleton({
   children: ReactNode;
 }) {
   return (
-    <div role="status" className={className}>
+    <div role="status" className={cn("flex flex-col", className)}>
       <span className="sr-only">{label}</span>
       <div aria-hidden="true" className="contents" data-testid="skeleton-shape">
         {children}
@@ -25,7 +25,7 @@ export function SkeletonBlock({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "rounded bg-[var(--color-skeleton)] motion-safe:animate-pulse",
+        "rounded bg-[var(--color-skeleton)] motion-safe:animate-pulse forced-colors:border",
         className,
       )}
     />

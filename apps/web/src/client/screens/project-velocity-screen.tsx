@@ -221,7 +221,7 @@ export function ProjectVelocityScreen() {
         {isLoading ? (
           <LoadingSkeleton
             label={t("projectVelocityScreen.loading")}
-            className="mt-6 space-y-6"
+            className="mt-6 gap-6"
           >
             <SkeletonStats />
             <SkeletonBlock className="h-64 w-full" />

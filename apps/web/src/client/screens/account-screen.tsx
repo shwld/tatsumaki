@@ -268,7 +268,7 @@ export function AccountScreen() {
         </header>
 
         {isLoading ? (
-          <LoadingSkeleton label="読み込み中..." className="space-y-6">
+          <LoadingSkeleton label="読み込み中..." className="gap-6">
             <SkeletonList rows={1} />
             <SkeletonForm fields={2} />
           </LoadingSkeleton>

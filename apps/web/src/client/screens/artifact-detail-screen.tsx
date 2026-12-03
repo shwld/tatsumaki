@@ -60,7 +60,7 @@ export function ArtifactDetailScreen() {
         <ProjectPage title={t("artifactScreens.list.title")} width="full">
           <LoadingSkeleton
             label={t("artifactScreens.detail.loading")}
-            className="space-y-4"
+            className="gap-4"
           >
             <SkeletonText lines={2} />
             <SkeletonBlock className="h-96 w-full" />
