@@ -194,6 +194,7 @@ mod tests {
             });
             let sent = user_agent(|key| (Some(key) == agent_env).then(|| "1".to_string()));
             builder_with(&sent)
+                .no_proxy()
                 .build()
                 .unwrap()
                 .get(url)

@@ -53,6 +53,7 @@ export function AgentBadge({
         </span>
       </PopoverTrigger>
       <PopoverContent
+        aria-label={description}
         collisionPadding={8}
         className="w-auto min-w-0 max-w-[var(--radix-popover-content-available-width)] px-3 py-2 text-xs break-all whitespace-normal"
       >
