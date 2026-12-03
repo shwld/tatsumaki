@@ -253,9 +253,14 @@ body {
     background-color: var(--color-surface);
   }
 
-  /* Tailwind 既定の 50% では、プレースホルダーがライトテーマで 4.5:1 に届かない。 */
+  /*
+   * Tailwind 既定の 50% では 4.5:1 に届かない。color-mix(currentcolor) は
+   * Safari 16.4 がクラッシュするため使わない。
+   * https://github.com/tailwindlabs/tailwindcss/issues/17194
+   */
   .ui-field::placeholder {
-    color: color-mix(in oklab, currentcolor 65%, transparent);
+    color: inherit;
+    opacity: 0.65;
   }
 
   .ui-field:disabled:is(

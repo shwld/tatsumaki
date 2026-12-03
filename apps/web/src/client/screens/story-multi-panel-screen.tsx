@@ -1851,7 +1851,7 @@ export function StoryMultiPanelScreen() {
                 <AutoGrowSingleLineTextarea
                   id={`create-story-${targetPanel}`}
                   rows={1}
-                  className="ui-focus ui-hit-target w-full resize-none rounded border border-gray-300 px-2 py-1 text-xs"
+                  className="ui-field ui-focus ui-hit-target w-full resize-none rounded border border-gray-300 px-2 py-1 text-xs"
                   placeholder={t(
                     isRelease
                       ? "storyMultiPanelScreen.create.releaseNamePlaceholder"
