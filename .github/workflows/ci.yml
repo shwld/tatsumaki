@@ -185,8 +185,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('apps/web/package.json') }}
+          key: ${{ runner.os }}-playwright-all-${{ hashFiles('apps/web/package.json') }}
           restore-keys: |
+            ${{ runner.os }}-playwright-all-
             ${{ runner.os }}-playwright-
       - name: Install Playwright browsers
         run: bunx playwright install --with-deps chromium firefox webkit

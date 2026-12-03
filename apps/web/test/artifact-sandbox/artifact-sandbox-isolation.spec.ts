@@ -437,6 +437,14 @@ test.describe("artifact isolation in a real browser", () => {
       "nestedFrame",
       "serviceWorker",
       "worker",
+      "topLocation",
+      "cookieWrite",
+      "caches",
+      "fetchExternal",
+      "sendBeacon",
+      "dynamicImport",
+      "imageExternal",
+      "stylesheetExternal",
     ]) {
       expect(
         result.passive[name]?.allowed,
@@ -444,7 +452,20 @@ test.describe("artifact isolation in a real browser", () => {
       ).toBe(true);
     }
     expect(result.passive.cookieRead?.value).toContain("parent_session");
-    expect((await canaryHits()).length).toBeGreaterThan(0);
+    // The canary answers neither a WebSocket nor an event stream, so for these
+    // (and everything else on the network) arriving is what shows they work.
+    for (const [probe, urlPart] of REFUSED_BY_CSP) {
+      const host = probe.endsWith("External") ? "canary.example.invalid" : "";
+      await expect
+        .poll(
+          async () =>
+            (await canaryHits()).some((hit) =>
+              hit.includes(`${host}${urlPart}`),
+            ),
+          { message: `${probe} should reach the network without isolation` },
+        )
+        .toBe(true);
+    }
     expect(
       page.frames().filter(isCanaryDocument).length,
       "the nested frame loads without isolation",

@@ -25,7 +25,7 @@ test.describe("a published site in the sandboxed preview", () => {
     artifactId = first.artifactId;
   });
 
-  test("loads html, css, classic and module scripts, an image and a font", async ({
+  test("loads html, css, classic and module scripts and an image, and requests a font", async ({
     page,
     browserName,
   }) => {
