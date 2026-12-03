@@ -83,6 +83,12 @@ describe("App story detail route", () => {
             { status: 200, headers: { "content-type": "application/json" } },
           );
         }
+        if (url === "/api/projects/project-2/usage") {
+          return Response.json({
+            access: { kind: "available" },
+            role: "owner",
+          });
+        }
         if (url === "/api/projects/project-2") {
           return Response.json({ project: secondProject });
         }
