@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { i18n } from "../i18n/config";
@@ -90,7 +91,7 @@ describe("ActorLabel with an AI agent", () => {
       alice.avatarUrl,
     );
     expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: label })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: label })).toHaveAttribute(
       "data-agent",
       icon,
     );
@@ -102,13 +103,34 @@ describe("ActorLabel with an AI agent", () => {
     );
 
     expect(screen.getAllByRole("img")).toHaveLength(1);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    "{Enter}",
+    "pointer",
+  ])("shows the agent name as text on %s", async (input) => {
+    const user = userEvent.setup();
+    render(<ActorLabel member={alice} actorName={null} agentName="my-agent" />);
+    expect(screen.queryByText("my-agent 経由")).not.toBeInTheDocument();
+
+    if (input === "pointer") {
+      await user.click(screen.getByRole("button"));
+    } else {
+      await user.tab();
+      await user.keyboard(input);
+    }
+
+    expect(screen.getByText("my-agent 経由")).toBeVisible();
   });
 
   it("describes the agent in English", async () => {
     await i18n.changeLanguage("en");
     render(<ActorLabel member={alice} actorName={null} agentName="codex" />);
 
-    expect(screen.getByRole("img", { name: "Via Codex" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Via Codex" }),
+    ).toBeInTheDocument();
     await i18n.changeLanguage("ja");
   });
 });

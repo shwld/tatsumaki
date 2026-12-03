@@ -455,7 +455,7 @@ describe("StoryAccordionDetail", () => {
     expect(screen.getAllByText("Author")).toHaveLength(2);
     expect(
       screen
-        .getAllByRole("img", { name: /経由$/ })
+        .getAllByRole("button", { name: /経由$/ })
         .map((badge) => badge.getAttribute("aria-label")),
     ).toEqual(["Codex 経由", "my-agent 経由"]);
   });

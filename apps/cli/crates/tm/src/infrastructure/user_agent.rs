@@ -180,12 +180,17 @@ mod tests {
             let url = format!("http://{}", listener.local_addr().unwrap());
             let server = std::thread::spawn(move || {
                 let (mut stream, _) = listener.accept().unwrap();
-                let mut buffer = [0u8; 4096];
-                let length = stream.read(&mut buffer).unwrap();
+                let mut request = Vec::new();
+                let mut buffer = [0u8; 1024];
+                while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                    let length = stream.read(&mut buffer).unwrap();
+                    assert!(length > 0, "request ended before its headers");
+                    request.extend_from_slice(&buffer[..length]);
+                }
                 stream
                     .write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
                     .unwrap();
-                String::from_utf8_lossy(&buffer[..length]).to_lowercase()
+                String::from_utf8_lossy(&request).to_lowercase()
             });
             let sent = user_agent(|key| (Some(key) == agent_env).then(|| "1".to_string()));
             builder_with(&sent)

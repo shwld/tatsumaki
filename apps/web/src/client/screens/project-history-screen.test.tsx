@@ -356,7 +356,7 @@ describe("ProjectHistoryScreen", () => {
     });
     expect(
       screen
-        .getAllByRole("img", { name: /経由$/ })
+        .getAllByRole("button", { name: /経由$/ })
         .map((badge) => [
           badge.getAttribute("aria-label"),
           badge.dataset.agent,
