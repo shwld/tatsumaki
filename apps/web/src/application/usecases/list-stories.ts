@@ -5,6 +5,7 @@ import type {
   StoryType,
 } from "../../domain/entities/story";
 import type {
+  ListStoriesInput,
   StoryRepository,
   StoryRepositoryError,
 } from "../../domain/repositories/story-repository";
@@ -42,11 +43,7 @@ export async function listStories(
     includeUnassignedIteration?: boolean;
     limit?: number;
     offset?: number;
-    order?:
-      | "positionAsc"
-      | "statusChangedAtAsc"
-      | "statusChangedAtDesc"
-      | "currentAcceptedFirst";
+    order?: ListStoriesInput["order"];
     detailLevel?: "full" | "summary";
   },
 ): Promise<Result<Story[], ListStoriesError>> {

@@ -109,7 +109,12 @@ export type ListStoriesInput = {
     | "positionAsc"
     | "statusChangedAtAsc"
     | "statusChangedAtDesc"
-    | "currentAcceptedFirst";
+    | "currentAcceptedFirst"
+    /**
+     * UI panel order including its tie-breakers: Done (newest status change
+     * first), Current (accepted first, oldest first), Backlog, Icebox.
+     */
+    | { panelCurrentIterationId: string | null };
   detailLevel?: "full" | "summary";
 };
 
