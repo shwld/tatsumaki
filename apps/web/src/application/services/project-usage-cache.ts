@@ -16,11 +16,13 @@ export type ProjectWriteDecision =
  * response itself carries (ADR-0016). The clock starts when the answer was
  * received, so a cached permission can never outlive maxAgeSeconds (+
  * staleIfErrorSeconds while the Control Plane is unreachable).
+ *
+ * Only settled answers are kept: the cache outlives a request, and a pending
+ * lookup belongs to the request that started it, so no other request awaits it.
  */
 export class ProjectUsageCache {
   private readonly entries = new Map<string, Entry>();
   private readonly highestRevision = new Map<string, number>();
-  private readonly inflight = new Map<string, Promise<Entry | null>>();
 
   constructor(
     private readonly provider: ProjectUsageProvider,
@@ -66,26 +68,18 @@ export class ProjectUsageCache {
     if (cached && this.now() < expiresAt(cached, 0)) {
       return cached.usage;
     }
-    const fetched = await this.fetchShared(projectId);
+    const fetched = await this.fetch(projectId);
     if (fetched) return fetched.usage;
+    // Another request may have stored a newer answer while this one waited.
+    const latest = this.entries.get(projectId);
     if (
-      cached &&
-      this.now() < expiresAt(cached, cached.usage.cache.staleIfErrorSeconds)
+      latest &&
+      this.now() < expiresAt(latest, latest.usage.cache.staleIfErrorSeconds)
     ) {
-      return cached.usage;
+      return latest.usage;
     }
     this.entries.delete(projectId);
     return null;
-  }
-
-  private fetchShared(projectId: string): Promise<Entry | null> {
-    const running = this.inflight.get(projectId);
-    if (running) return running;
-    const started = this.fetch(projectId).finally(() => {
-      this.inflight.delete(projectId);
-    });
-    this.inflight.set(projectId, started);
-    return started;
   }
 
   private async fetch(projectId: string): Promise<Entry | null> {

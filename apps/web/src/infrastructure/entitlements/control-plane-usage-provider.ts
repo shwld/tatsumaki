@@ -4,6 +4,7 @@ import {
   PROJECT_USAGE_DEADLINE_REASONS,
   type ProjectUsage,
 } from "../../domain/entities/project-usage";
+import { describeError } from "../logging/describe-error";
 import type { ControlPlaneRpc } from "./control-plane-entitlement-provider";
 
 const answerSchema = z.object({
@@ -30,6 +31,18 @@ export class ControlPlaneUsageProvider implements ProjectUsageProvider {
   ) {}
 
   async getProjectUsage(projectId: string): Promise<ProjectUsage> {
+    try {
+      return await this.lookUp(projectId);
+    } catch (error) {
+      console.error({
+        event: "project_usage.lookup_failed",
+        ...describeError(error),
+      });
+      throw error;
+    }
+  }
+
+  private async lookUp(projectId: string): Promise<ProjectUsage> {
     const usage = usageSchema.parse(
       await this.controlPlane.getProjectUsage({ projectId }),
     );

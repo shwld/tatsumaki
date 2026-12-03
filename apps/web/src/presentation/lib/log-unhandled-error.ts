@@ -1,5 +1,6 @@
 import type { ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { describeError } from "../../infrastructure/logging/describe-error";
 
 // 例外の message は SQL の引数(メールアドレスやトークンのハッシュ)を含むため、保存されるログに出さない。
 export const logUnhandledError: ErrorHandler = (error, c) => {
@@ -8,7 +9,7 @@ export const logUnhandledError: ErrorHandler = (error, c) => {
     event: "http.unhandled_error",
     method: c.req.method,
     route: c.req.routePath,
-    errorType: error.constructor.name,
+    ...describeError(error),
     stack: error.stack?.replace(error.message, ""),
   });
   return c.text("Internal Server Error", 500);
