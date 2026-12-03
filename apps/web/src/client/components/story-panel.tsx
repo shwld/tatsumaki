@@ -56,6 +56,7 @@ import {
 import { StoryLabelChips } from "./story-label-chips";
 import { StoryTitleEditPopoverFields } from "./story-title-edit-popover-fields";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { LoadingSkeleton, SkeletonStoryRows } from "./loading-skeleton";
 
 export type StoryInlineEditContext = {
   onStoryUpdated: (story: Story) => void;
@@ -1517,9 +1518,9 @@ function StoryPanelComponent({
             </Button>
           </div>
         ) : showInitialLoading ? (
-          <p className="rounded-md border border-dashed border-gray-300 px-3 py-6 text-center text-xs text-gray-500">
-            {t("storyPanel.loading")}
-          </p>
+          <LoadingSkeleton label={t("storyPanel.loading")}>
+            <SkeletonStoryRows />
+          </LoadingSkeleton>
         ) : stories.length === 0 && !hasCurrentAcceptedStories ? (
           <>
             <p className="rounded-md border border-dashed border-gray-300 px-3 py-6 text-center text-xs text-gray-500">

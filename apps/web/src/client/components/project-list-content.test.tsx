@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest";
 import { ProjectListContent } from "./project-list-content";
 
 describe("ProjectListContent", () => {
-  it("shows loading message while loading", () => {
+  it("shows loading message while loading", async () => {
     render(<ProjectListContent projects={[]} isLoading error={null} />);
 
-    expect(screen.getByText("プロジェクトを読み込み中...")).toBeInTheDocument();
+    expect(
+      await screen.findByText("プロジェクトを読み込み中..."),
+    ).toBeInTheDocument();
   });
 
   it("shows error message when request failed", () => {

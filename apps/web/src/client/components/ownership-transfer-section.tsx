@@ -6,6 +6,7 @@ import { useCurrentUser } from "../hooks/use-current-user";
 import { useProjectMembers } from "../hooks/use-project-members";
 import { isAuthError } from "../lib/api-error";
 import { ProjectSection } from "./project-section";
+import { LoadingSkeleton, SkeletonForm } from "./loading-skeleton";
 
 type Transfer = {
   id: string;
@@ -250,7 +251,9 @@ export function OwnershipTransferSection({
     >
       <div className="space-y-3 text-sm text-gray-700">
         {state.status === "loading" ? (
-          <p>{t("ownershipTransferSection.loading")}</p>
+          <LoadingSkeleton label={t("ownershipTransferSection.loading")}>
+            <SkeletonForm fields={1} />
+          </LoadingSkeleton>
         ) : state.status === "error" ? (
           <div className="space-y-2">
             <p role="alert" className="text-red-600">
@@ -333,7 +336,9 @@ export function OwnershipTransferSection({
               <p>{t("ownershipTransferSection.description")}</p>
             )}
             {state.transfer && !isOwner ? null : membersLoading ? (
-              <p>{t("ownershipTransferSection.loading")}</p>
+              <LoadingSkeleton label={t("ownershipTransferSection.loading")}>
+                <SkeletonForm fields={1} />
+              </LoadingSkeleton>
             ) : membersError ? (
               <p role="alert" className="text-red-600">
                 {t("ownershipTransferSection.error")}

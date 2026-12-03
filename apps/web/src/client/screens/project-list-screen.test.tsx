@@ -177,7 +177,7 @@ describe("ProjectListScreen", () => {
     ).toHaveAttribute("href", "/projects/new");
   });
 
-  it("does not offer the header create action while loading", () => {
+  it("does not offer the header create action while loading", async () => {
     vi.mocked(fetch).mockReturnValue(new Promise<Response>(() => {}));
 
     render(
@@ -190,9 +190,9 @@ describe("ProjectListScreen", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "プロジェクトを読み込み中...",
-    );
+    expect(
+      await screen.findByText("プロジェクトを読み込み中..."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
@@ -266,5 +266,54 @@ describe("ProjectListScreen", () => {
       expect(screen.getByText("My Project")).toBeInTheDocument();
     });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([
+    {
+      state: "loaded",
+      response: () =>
+        buildJsonResponse({
+          projects: [{ id: "p1", name: "My Project", sprintDurationDays: 14 }],
+        }),
+      text: "My Project",
+    },
+    {
+      state: "empty",
+      response: () => buildJsonResponse({ projects: [] }),
+      text: "プロジェクトがまだありません",
+    },
+    {
+      state: "error",
+      response: () => buildJsonResponse({ error: "failed" }, 500),
+      text: "failed",
+    },
+  ])("replaces the skeleton once the delayed list is $state", async ({
+    response,
+    text,
+  }) => {
+    let respond!: (value: Response) => void;
+    vi.mocked(fetch).mockReturnValue(
+      new Promise<Response>((resolve) => {
+        respond = resolve;
+      }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/projects"]}>
+        <AuthErrorProvider>
+          <ProjectListScreen />
+        </AuthErrorProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId("skeleton-shape")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+
+    respond(response());
+
+    expect(await screen.findByText(text, { exact: false })).toBeInTheDocument();
+    expect(screen.queryByTestId("skeleton-shape")).not.toBeInTheDocument();
   });
 });

@@ -5,6 +5,7 @@ import { useProjectOperations } from "../hooks/use-project-operations";
 import { ProjectAccessSummary } from "./project-access-summary";
 import { ProjectOperationControls } from "./project-operation-controls";
 import { Button } from "./ui/button";
+import { LoadingSkeleton, SkeletonList } from "./loading-skeleton";
 
 export function OwnedProjectUsage() {
   const { t } = useTranslation();
@@ -20,7 +21,9 @@ export function OwnedProjectUsage() {
         </p>
       ) : null}
       {state.status === "loading" ? (
-        <p className="text-sm text-gray-600">{t("projectUsage.loading")}</p>
+        <LoadingSkeleton label={t("projectUsage.loading")}>
+          <SkeletonList rows={2} />
+        </LoadingSkeleton>
       ) : state.status === "error" ? (
         <div className="space-y-2">
           <p className="text-sm text-red-700 dark:text-red-300" role="alert">

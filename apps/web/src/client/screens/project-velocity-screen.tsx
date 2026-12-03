@@ -21,6 +21,11 @@ import {
 } from "../lib/story-routes";
 import type { Iteration, IterationsResponse } from "../types/iteration";
 import type { StoriesResponse } from "../types/story";
+import {
+  LoadingSkeleton,
+  SkeletonBlock,
+  SkeletonStats,
+} from "../components/loading-skeleton";
 
 type SprintProgressSummary = {
   completedPoints: number;
@@ -214,9 +219,13 @@ export function ProjectVelocityScreen() {
         ) : null}
 
         {isLoading ? (
-          <p className="mt-6 text-sm text-gray-600">
-            {t("projectVelocityScreen.loading")}
-          </p>
+          <LoadingSkeleton
+            label={t("projectVelocityScreen.loading")}
+            className="mt-6 gap-6"
+          >
+            <SkeletonStats />
+            <SkeletonBlock className="h-64 w-full" />
+          </LoadingSkeleton>
         ) : null}
 
         {!isLoading && !error ? (

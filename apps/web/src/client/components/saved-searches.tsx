@@ -6,6 +6,7 @@ import {
   deleteSavedFilterApi,
 } from "../lib/saved-filter-api";
 import { useTranslation } from "react-i18next";
+import { LoadingSkeleton, SkeletonText } from "./loading-skeleton";
 export { persistSavedSearch } from "../lib/saved-filter-api";
 
 type SavedSearchesProps = {
@@ -68,9 +69,9 @@ export const SavedSearches = memo(function SavedSearches({
 
   if (isLoading) {
     return (
-      <div className="text-xs text-muted-foreground">
-        {t("storyMultiPanelScreen.search.savedLoading")}
-      </div>
+      <LoadingSkeleton label={t("storyMultiPanelScreen.search.savedLoading")}>
+        <SkeletonText lines={2} />
+      </LoadingSkeleton>
     );
   }
 

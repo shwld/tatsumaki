@@ -4,6 +4,7 @@ import { useIssuePreviewToken } from "../hooks/use-artifact-queries";
 import { useAuthError } from "../contexts/auth-error-context";
 import { isAuthError, isHttpStatusError } from "../lib/api-error";
 import { Button } from "./ui/button";
+import { LoadingSkeleton, SkeletonBlock } from "./loading-skeleton";
 
 type ArtifactPreviewProps = {
   projectId: string;
@@ -109,9 +110,12 @@ export function ArtifactPreview({
 
   if (!issue.data) {
     return (
-      <p role="status" className="p-4 text-sm text-gray-600">
-        {t("artifactScreens.preview.loading")}
-      </p>
+      <LoadingSkeleton
+        label={t("artifactScreens.preview.loading")}
+        className="min-h-0 w-full flex-1"
+      >
+        <SkeletonBlock className="min-h-0 w-full flex-1" />
+      </LoadingSkeleton>
     );
   }
 

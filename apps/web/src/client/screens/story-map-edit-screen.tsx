@@ -12,6 +12,7 @@ import {
   projectStoryMapEditPath,
   projectStoryMapsPath,
 } from "../lib/story-routes";
+import { LoadingSkeleton, SkeletonBoard } from "../components/loading-skeleton";
 
 export function StoryMapEditScreen() {
   const readOnly = useProjectReadOnly();
@@ -57,9 +58,9 @@ export function StoryMapEditScreen() {
     return (
       <ProjectPage title={t("projectStoryMapsScreen.title")} width="full">
         {back}
-        <p role="status" className="text-sm text-gray-600">
-          {t("storyMapEditScreen.loading")}
-        </p>
+        <LoadingSkeleton label={t("storyMapEditScreen.loading")}>
+          <SkeletonBoard />
+        </LoadingSkeleton>
       </ProjectPage>
     );
   }

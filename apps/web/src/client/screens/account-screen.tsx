@@ -10,6 +10,11 @@ import { ProjectSection } from "../components/project-section";
 import { Button, buttonClassName } from "../components/ui/button";
 import { UsageStatusSection } from "../components/usage-status-section";
 import { DeleteAccountDialog } from "../components/delete-account-dialog";
+import {
+  LoadingSkeleton,
+  SkeletonForm,
+  SkeletonList,
+} from "../components/loading-skeleton";
 
 type AccountResponse = CurrentUser & {
   error?: string;
@@ -263,7 +268,10 @@ export function AccountScreen() {
         </header>
 
         {isLoading ? (
-          <p className="text-sm text-gray-600">読み込み中...</p>
+          <LoadingSkeleton label="読み込み中..." className="gap-6">
+            <SkeletonList rows={1} />
+            <SkeletonForm fields={2} />
+          </LoadingSkeleton>
         ) : (
           <>
             <div className="flex items-center gap-4 rounded-md border border-gray-200 bg-white p-4">

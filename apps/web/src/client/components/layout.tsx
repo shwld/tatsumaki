@@ -33,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { LoadingSkeleton, SkeletonList } from "./loading-skeleton";
 
 type LayoutProps = {
   children: ReactNode;
@@ -264,9 +265,12 @@ function LayoutContent({ children }: LayoutProps) {
                           {t("layout.notifications.loadError")}
                         </p>
                       ) : isLoadingNotifications ? (
-                        <p className="px-1 py-2 text-xs text-[var(--color-muted)]">
-                          {t("layout.notifications.loading")}
-                        </p>
+                        <LoadingSkeleton
+                          label={t("layout.notifications.loading")}
+                          className="max-h-80 min-h-0 overflow-y-auto"
+                        >
+                          <SkeletonList />
+                        </LoadingSkeleton>
                       ) : notifications.length === 0 ? (
                         <p className="px-1 py-2 text-xs text-[var(--color-muted)]">
                           {t("layout.notifications.empty")}

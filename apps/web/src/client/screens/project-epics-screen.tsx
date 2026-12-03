@@ -25,6 +25,11 @@ import {
   projectStoriesByLabelPath,
 } from "../lib/story-routes";
 import type { EpicWithProgress } from "../types/epic";
+import {
+  LoadingSkeleton,
+  SkeletonList,
+  SkeletonStats,
+} from "../components/loading-skeleton";
 
 const MIN_BAR_WIDTH = "0.5rem";
 const INLINE_LABEL_MIN_PERCENT = 18;
@@ -150,9 +155,9 @@ export function ProjectEpicsScreen() {
           onRetry={reload}
         />
       ) : !items ? (
-        <p role="status" className="text-sm text-gray-600">
-          {t("projectEpicsScreen.loading")}
-        </p>
+        <LoadingSkeleton label={t("projectEpicsScreen.loading")}>
+          <SkeletonList />
+        </LoadingSkeleton>
       ) : items.length === 0 ? (
         <div className="text-sm text-gray-600">
           <p>{t("projectEpicsScreen.empty")}</p>
@@ -484,9 +489,13 @@ export function ProjectEpicDetailScreen() {
           onRetry={() => setReloadKey((key) => key + 1)}
         />
       ) : !item ? (
-        <p role="status" className="text-sm text-gray-600">
-          {t("projectEpicDetailScreen.loading")}
-        </p>
+        <LoadingSkeleton
+          label={t("projectEpicDetailScreen.loading")}
+          className="gap-4"
+        >
+          <SkeletonStats />
+          <SkeletonList rows={2} />
+        </LoadingSkeleton>
       ) : (
         <EpicDetail item={item} ownerNames={ownerNames} projectId={projectId} />
       )}

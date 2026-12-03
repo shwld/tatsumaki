@@ -10,6 +10,7 @@ import { userIdsEqual } from "../lib/user-ids-equal";
 import { projectStoryEditPath } from "../lib/story-routes";
 import type { ProjectMemberProfile } from "../types/project";
 import type { ProjectHistoryEntry } from "../types/story";
+import { LoadingSkeleton, SkeletonTable } from "../components/loading-skeleton";
 
 function languageToLocale(language: string): string {
   return language === "en" ? "en-US" : "ja-JP";
@@ -159,9 +160,9 @@ export function ProjectHistoryScreen() {
       )}
 
       {isLoading ? (
-        <p className="text-sm text-gray-600">
-          {t("projectHistoryScreen.loading")}
-        </p>
+        <LoadingSkeleton label={t("projectHistoryScreen.loading")}>
+          <SkeletonTable />
+        </LoadingSkeleton>
       ) : history.length === 0 ? (
         <p className="text-sm text-gray-600">
           {t("projectHistoryScreen.empty")}

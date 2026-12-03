@@ -115,6 +115,7 @@ import {
   type StoryStatus,
   type StoryType,
 } from "../types/story";
+import { LoadingSkeleton, SkeletonBoard } from "../components/loading-skeleton";
 
 const NON_RELEASE_STORY_TYPES = STORY_TYPES.filter((t) => t !== "release");
 
@@ -2465,11 +2466,12 @@ export function StoryMultiPanelScreen() {
 
         {/* Loading / Error states */}
         {isBootstrapping ? (
-          <div className="flex flex-1 items-center justify-center">
-            <p className="text-sm text-gray-600">
-              {t("storyMultiPanelScreen.loading.stories")}
-            </p>
-          </div>
+          <LoadingSkeleton
+            label={t("storyMultiPanelScreen.loading.stories")}
+            className="min-h-0 flex-1 overflow-hidden"
+          >
+            <SkeletonBoard />
+          </LoadingSkeleton>
         ) : null}
 
         {error && retryRequestRef.current ? (

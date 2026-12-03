@@ -21,6 +21,7 @@ import type {
   ProjectLabelsResponse,
 } from "../types/project-label";
 import type { ProjectMemberRole } from "../types/project";
+import { LoadingSkeleton, SkeletonList } from "../components/loading-skeleton";
 
 type MembersPayload = {
   currentMemberRole?: ProjectMemberRole;
@@ -207,9 +208,9 @@ export function ProjectLabelsScreen() {
           </Button>
         </div>
       ) : !data ? (
-        <p role="status" className="text-sm text-gray-600">
-          {t("projectLabelsScreen.loading")}
-        </p>
+        <LoadingSkeleton label={t("projectLabelsScreen.loading")}>
+          <SkeletonList />
+        </LoadingSkeleton>
       ) : data.labels.length === 0 ? (
         <p className="text-sm text-gray-600">
           {t("projectLabelsScreen.empty")}

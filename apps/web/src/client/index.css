@@ -27,6 +27,7 @@
   --color-focus: #475569;
   --color-link: #17626a;
   --color-link-hover: #104c53;
+  --color-skeleton: #e2e8f0;
 }
 
 :root[data-theme="dark"] {
@@ -51,6 +52,7 @@
   --color-focus: #cbd5e1;
   --color-link: #8fd0cc;
   --color-link-hover: #b3e8e4;
+  --color-skeleton: #334155;
 }
 
 html,

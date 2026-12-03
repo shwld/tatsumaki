@@ -8,6 +8,7 @@ import { isAuthError, isForbiddenError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
 import { projectApiKeysApiPath } from "../lib/story-routes";
 import { useParams } from "react-router";
+import { LoadingSkeleton, SkeletonList } from "../components/loading-skeleton";
 
 type ProjectApiKey = {
   id: string;
@@ -223,11 +224,13 @@ export function ProjectApiKeysScreen() {
         </ProjectSection>
 
         <ProjectSection title="既存のAPIキー">
-          {isLoading || apiKeys.length === 0 ? (
+          {isLoading ? (
+            <LoadingSkeleton label="APIキーを読み込み中..." className="mt-4">
+              <SkeletonList rows={2} />
+            </LoadingSkeleton>
+          ) : apiKeys.length === 0 ? (
             <p className="mt-3 text-sm text-gray-600">
-              {isLoading
-                ? "APIキーを読み込み中..."
-                : "APIキーはまだありません。"}
+              APIキーはまだありません。
             </p>
           ) : null}
 

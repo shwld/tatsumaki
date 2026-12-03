@@ -11,6 +11,7 @@ import { isAuthError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
 import { projectInvitationsPath } from "../lib/story-routes";
 import type { ProjectMemberEntry, ProjectMemberRole } from "../types/project";
+import { LoadingSkeleton, SkeletonList } from "../components/loading-skeleton";
 
 export function ProjectMembersScreen() {
   const { t } = useTranslation();
@@ -91,9 +92,9 @@ export function ProjectMembersScreen() {
     >
       <div className="space-y-6">
         {isLoading ? (
-          <p className="text-sm text-gray-600">
-            {t("projectMembersScreen.loading")}
-          </p>
+          <LoadingSkeleton label={t("projectMembersScreen.loading")}>
+            <SkeletonList />
+          </LoadingSkeleton>
         ) : null}
 
         {requestError ? (

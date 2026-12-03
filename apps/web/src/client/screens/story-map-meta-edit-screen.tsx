@@ -11,6 +11,7 @@ import {
   STORY_MAP_GOAL_MAX,
   STORY_MAP_TITLE_MAX,
 } from "../../shared/story-map-limits";
+import { LoadingSkeleton, SkeletonForm } from "../components/loading-skeleton";
 
 const inputClass =
   "ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm w-full text-gray-900";
@@ -147,9 +148,9 @@ export function StoryMapMetaEditScreen() {
     return (
       <ProjectPage title={t("projectStoryMapsScreen.title")}>
         {back}
-        <p role="status" className="text-sm text-gray-600">
-          {t("storyMapEditScreen.loading")}
-        </p>
+        <LoadingSkeleton label={t("storyMapEditScreen.loading")}>
+          <SkeletonForm fields={2} />
+        </LoadingSkeleton>
       </ProjectPage>
     );
   }

@@ -76,7 +76,6 @@ export const storyAccordionJa = {
     },
     timeline: {
       title: "タイムライン",
-      updating: "更新中...",
       loading: "読み込み中...",
       loadMore: "さらに表示",
       empty: "まだアクティビティもコメントもありません。",
@@ -189,7 +188,6 @@ export const storyAccordionEn = {
     },
     timeline: {
       title: "Timeline",
-      updating: "Updating...",
       loading: "Loading...",
       loadMore: "Load more",
       empty: "No activity or comments yet.",

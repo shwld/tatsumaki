@@ -153,10 +153,19 @@ describe("StoryPanel", () => {
     expect(screen.getByText("ストーリーはありません")).toBeInTheDocument();
   });
 
-  it("shows loading message", () => {
+  it("shows a skeleton announced once while initially loading", async () => {
     renderPanel({ stories: [], isLoading: true });
 
-    expect(screen.getByText("読み込み中...")).toBeInTheDocument();
+    expect(
+      (await screen.findByText("読み込み中...")).parentElement,
+    ).toHaveAttribute("role", "status");
+    expect(screen.getByTestId("skeleton-shape")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(
+      screen.queryByText("ストーリーはありません"),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps scroll inside the panel body", () => {
@@ -181,9 +190,7 @@ describe("StoryPanel", () => {
     });
 
     expect(screen.getByText(/Visible while loading/)).toBeInTheDocument();
-    expect(
-      screen.queryByText("読み込み中...", { selector: "p" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("skeleton-shape")).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "読み込み中..." }),
     ).toBeInTheDocument();

@@ -35,6 +35,7 @@ import {
   type SprintDuration,
   TIMEZONE_OPTIONS,
 } from "../types/project";
+import { LoadingSkeleton, SkeletonForm } from "../components/loading-skeleton";
 
 const SECTION_ANCHOR = {
   general: "settings-general",
@@ -421,9 +422,9 @@ export function ProjectSettingsScreen() {
   if (isLoading) {
     return (
       <ProjectPage title={t("projectSettingsScreen.title")}>
-        <p className="text-sm text-gray-600" role="status">
-          {t("projectSettingsScreen.loading")}
-        </p>
+        <LoadingSkeleton label={t("projectSettingsScreen.loading")}>
+          <SkeletonForm fields={4} />
+        </LoadingSkeleton>
       </ProjectPage>
     );
   }

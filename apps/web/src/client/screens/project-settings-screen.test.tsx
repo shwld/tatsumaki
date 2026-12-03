@@ -70,7 +70,7 @@ describe("ProjectSettingsScreen", () => {
 
     renderScreen();
 
-    expect(screen.getByText("読み込み中...")).toBeInTheDocument();
+    expect(screen.getByTestId("skeleton-shape")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(
@@ -79,6 +79,7 @@ describe("ProjectSettingsScreen", () => {
     });
 
     expect(screen.getByLabelText("プロジェクト名")).toHaveValue("Test Project");
+    expect(screen.queryByText("読み込み中...")).not.toBeInTheDocument();
   });
 
   it("shows error on fetch failure", async () => {
@@ -91,6 +92,7 @@ describe("ProjectSettingsScreen", () => {
         screen.getByText("プロジェクトの読み込みに失敗しました"),
       ).toBeInTheDocument();
     });
+    expect(screen.queryByTestId("skeleton-shape")).not.toBeInTheDocument();
   });
 
   it("shows link to API key management screen", async () => {

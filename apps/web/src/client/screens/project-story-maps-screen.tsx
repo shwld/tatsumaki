@@ -14,6 +14,7 @@ import {
 } from "../lib/story-maps-api";
 import { projectStoryMapPath } from "../lib/story-routes";
 import type { StoryMap } from "../types/story-map";
+import { LoadingSkeleton, SkeletonList } from "../components/loading-skeleton";
 
 export function ProjectStoryMapsScreen() {
   const readOnly = useProjectReadOnly();
@@ -109,9 +110,9 @@ export function ProjectStoryMapsScreen() {
           </Button>
         </div>
       ) : !list ? (
-        <p role="status" className="text-sm text-gray-600">
-          {t("projectStoryMapsScreen.loading")}
-        </p>
+        <LoadingSkeleton label={t("projectStoryMapsScreen.loading")}>
+          <SkeletonList />
+        </LoadingSkeleton>
       ) : list.storyMaps.length === 0 ? (
         <div className="text-sm text-gray-600">
           <p>{t("projectStoryMapsScreen.empty")}</p>
