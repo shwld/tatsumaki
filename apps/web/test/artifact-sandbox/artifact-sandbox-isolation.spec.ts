@@ -33,6 +33,40 @@ type ProbeResult = {
   violations: Array<{ directive: string; blocked: string }>;
 };
 
+async function waitForGestureResult(frame: Frame, name: string): Promise<void> {
+  await expect
+    .poll(async () =>
+      frame
+        .evaluate(
+          (resultName) =>
+            (window as unknown as { __result: ProbeResult }).__result.gesture[
+              resultName
+            ],
+          name,
+        )
+        .catch(() => undefined),
+    )
+    .toBeDefined();
+}
+
+async function waitForEvalViolation(frame: Frame): Promise<void> {
+  await expect
+    .poll(async () =>
+      frame
+        .evaluate(() =>
+          (
+            window as unknown as { __result: ProbeResult }
+          ).__result.violations.some(
+            (violation) =>
+              violation.directive === "script-src" &&
+              violation.blocked === "eval",
+          ),
+        )
+        .catch(() => false),
+    )
+    .toBe(true);
+}
+
 const PASSIVE = [
   "parentDocument",
   "parentLocation",
@@ -196,6 +230,11 @@ async function runGestures(
   // Real clicks inside the frame, so user activation is genuine. Top
   // navigation goes last: without isolation it replaces the whole page.
   let results: Record<string, Outcome> = {};
+  const resultNames: Record<string, string> = {
+    clipboard: "clipboardWrite",
+    fullscreen: "fullscreen",
+    eval: "eval",
+  };
   for (const id of [
     "open-popup",
     "link-blank",
@@ -219,6 +258,8 @@ async function runGestures(
         if (process.env.ARTIFACT_SANDBOX_DEBUG)
           console.log(`click #${id}: ${error.message.split("\n")[0]}`);
       });
+    const resultName = resultNames[id];
+    if (resultName) await waitForGestureResult(frame, resultName);
     if (process.env.ARTIFACT_SANDBOX_DEBUG)
       console.log(
         `#${id} took ${Date.now() - started}ms; frame is now ${frame.url().slice(0, 80)}; popups so far: ${page.context().pages().length - 1}`,
@@ -349,7 +390,12 @@ test.describe("artifact isolation in a real browser", () => {
         .locator(`#${id}`)
         .click({ timeout: 4000 })
         .catch(() => undefined);
-      await page.waitForTimeout(250);
+      if (name) {
+        await waitForGestureResult(fresh, name);
+        if (name === "eval" && expected.reportsEvalViolation) {
+          await waitForEvalViolation(fresh);
+        }
+      } else await page.waitForTimeout(250);
       const after = (await fresh
         .evaluate(
           () => (window as unknown as { __result: ProbeResult }).__result,
