@@ -444,6 +444,7 @@ test.describe("artifact isolation in a real browser", () => {
       ).toBe(true);
     }
     expect(result.passive.cookieRead?.value).toContain("parent_session");
+    expect((await canaryHits()).length).toBeGreaterThan(0);
     expect(
       page.frames().filter(isCanaryDocument).length,
       "the nested frame loads without isolation",

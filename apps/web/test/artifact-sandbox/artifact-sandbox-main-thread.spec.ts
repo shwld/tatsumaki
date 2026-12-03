@@ -68,7 +68,7 @@ test("how an artifact busy loop affects the embedding page", async ({
     document.querySelector("iframe")?.contentWindow?.postMessage("spin", "*");
   });
   await expect.poll(async () => (await messages()).length).toBe(2);
-  await page.waitForTimeout(200);
+  await expect.poll(async () => (await maxDelay()).samples).toBeGreaterThan(10);
   const spinning = await maxDelay();
   const message = (await messages())[1];
 
