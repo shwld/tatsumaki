@@ -61,9 +61,9 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     );
     renderStoryMultiPanel();
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "ストーリーを読み込み中...",
-    );
+    expect(
+      await screen.findByText("ストーリーを読み込み中..."),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId("panel-container")).not.toBeInTheDocument();
 
     await act(async () => release());

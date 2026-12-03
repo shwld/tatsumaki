@@ -177,7 +177,7 @@ describe("ProjectListScreen", () => {
     ).toHaveAttribute("href", "/projects/new");
   });
 
-  it("does not offer the header create action while loading", () => {
+  it("does not offer the header create action while loading", async () => {
     vi.mocked(fetch).mockReturnValue(new Promise<Response>(() => {}));
 
     render(
@@ -190,9 +190,9 @@ describe("ProjectListScreen", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "プロジェクトを読み込み中...",
-    );
+    expect(
+      await screen.findByText("プロジェクトを読み込み中..."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 

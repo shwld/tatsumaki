@@ -153,13 +153,12 @@ describe("StoryPanel", () => {
     expect(screen.getByText("ストーリーはありません")).toBeInTheDocument();
   });
 
-  it("shows a skeleton announced once while initially loading", () => {
+  it("shows a skeleton announced once while initially loading", async () => {
     renderPanel({ stories: [], isLoading: true });
 
-    expect(screen.getByText("読み込み中...").parentElement).toHaveAttribute(
-      "role",
-      "status",
-    );
+    expect(
+      (await screen.findByText("読み込み中...")).parentElement,
+    ).toHaveAttribute("role", "status");
     expect(screen.getByTestId("skeleton-shape")).toHaveAttribute(
       "aria-hidden",
       "true",

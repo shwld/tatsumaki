@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
+
+const ANNOUNCE_DELAY_MS = 100;
 
 export function LoadingSkeleton({
   label,
@@ -11,9 +13,16 @@ export function LoadingSkeleton({
   className?: string;
   children: ReactNode;
 }) {
+  // 中身を持ったまま現れた live region は読み上げられないことがあるため、後から入れる。
+  const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setAnnouncement(label), ANNOUNCE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [label]);
+
   return (
     <div role="status" className={cn("flex flex-col", className)}>
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{announcement}</span>
       <div aria-hidden="true" className="contents" data-testid="skeleton-shape">
         {children}
       </div>

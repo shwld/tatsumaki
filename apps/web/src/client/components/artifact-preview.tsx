@@ -112,9 +112,9 @@ export function ArtifactPreview({
     return (
       <LoadingSkeleton
         label={t("artifactScreens.preview.loading")}
-        className="h-full p-4"
+        className="min-h-0 w-full flex-1"
       >
-        <SkeletonBlock className="h-full min-h-64 w-full" />
+        <SkeletonBlock className="min-h-0 w-full flex-1" />
       </LoadingSkeleton>
     );
   }

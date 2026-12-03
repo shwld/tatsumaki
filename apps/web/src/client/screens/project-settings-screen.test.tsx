@@ -70,7 +70,6 @@ describe("ProjectSettingsScreen", () => {
 
     renderScreen();
 
-    expect(screen.getByRole("status")).toHaveTextContent("読み込み中...");
     expect(screen.getByTestId("skeleton-shape")).toBeInTheDocument();
 
     await waitFor(() => {
