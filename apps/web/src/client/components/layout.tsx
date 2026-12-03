@@ -230,7 +230,8 @@ function LayoutContent({ children }: LayoutProps) {
                       aria-modal="true"
                       aria-label={t("layout.notifications.label")}
                       align="end"
-                      className="w-80 max-w-[90vw]"
+                      collisionPadding={8}
+                      className="flex max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[90vw] flex-col"
                     >
                       <header className="mb-2 flex items-center justify-between">
                         <h2 className="text-sm font-semibold">
@@ -271,7 +272,7 @@ function LayoutContent({ children }: LayoutProps) {
                           {t("layout.notifications.empty")}
                         </p>
                       ) : (
-                        <ul className="max-h-80 space-y-2 overflow-y-auto pr-1">
+                        <ul className="max-h-80 min-h-0 space-y-2 overflow-y-auto pr-1">
                           {notifications.map((notification) => (
                             <li
                               key={notification.id}
@@ -288,7 +289,7 @@ function LayoutContent({ children }: LayoutProps) {
                                   )}
                                 </time>
                               </div>
-                              <p className="text-xs text-[var(--color-text)]">
+                              <p className="text-xs text-[var(--color-text)] wrap-anywhere">
                                 <span className="font-medium">
                                   {notification.actorName}
                                 </span>

@@ -105,6 +105,62 @@ test("header stays recoverable when overflow is smaller than the header", async 
   await expect(header).toHaveAttribute("data-hidden", "false");
 });
 
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 320, height: 360 },
+]) {
+  test(`notification panel fits the viewport (${viewport.width}x${viewport.height})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await mockAuthMe(page);
+    await mockStoriesList(page);
+    await page.route("**/api/auth/me/notifications?**", async (route) => {
+      await route.fulfill({
+        json: {
+          notifications: Array.from({ length: 20 }, (_, index) => ({
+            id: `activity:${index}`,
+            projectId: "project-1",
+            kind: "status_changed",
+            storyId: "story-1",
+            storyTitle: "LongStoryTitle".repeat(10),
+            invitationId: null,
+            actorUserId: "user-2",
+            actorName: "LongActorName".repeat(10),
+            createdAt: "2026-04-25T09:00:00.000Z",
+            message: "LongMessage".repeat(20),
+            readAt: null,
+          })),
+          page: { nextCursor: null, hasNext: false },
+        },
+      });
+    });
+    await page.route("**/api/auth/me/notifications/read", async (route) => {
+      await route.fulfill({ json: { updatedCount: 20 } });
+    });
+    await page.goto("/projects/project-1");
+    await page.getByRole("button", { name: "通知", exact: true }).click();
+
+    const dialog = page.getByRole("dialog", { name: "通知" });
+    const list = dialog.getByRole("list");
+    await expect(list.getByRole("listitem")).toHaveCount(20);
+    const box = (await dialog.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+      0,
+    );
+    const lastLink = list.getByRole("link").last();
+    await lastLink.scrollIntoViewIfNeeded();
+    await expect(lastLink).toBeInViewport();
+    await expect(
+      dialog.getByRole("button", { name: "閉じる" }),
+    ).toBeInViewport();
+  });
+}
+
 for (const theme of themeVariants) {
   for (const width of [1440, 390]) {
     test(`compact header scrolling (${theme}, ${width})`, async ({ page }) => {
