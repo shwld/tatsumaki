@@ -267,6 +267,7 @@ function LayoutContent({ children }: LayoutProps) {
                       ) : isLoadingNotifications ? (
                         <LoadingSkeleton
                           label={t("layout.notifications.loading")}
+                          className="max-h-80 min-h-0 overflow-y-auto"
                         >
                           <SkeletonList />
                         </LoadingSkeleton>
