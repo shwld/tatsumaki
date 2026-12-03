@@ -38,8 +38,12 @@ test("how an artifact busy loop affects the embedding page", async ({
     parentUrl({ src: token.contentUrl, sandbox: "allow-scripts" }),
     { waitUntil: "commit" },
   );
-  await page.waitForFunction(() => document.querySelector("iframe") !== null);
 
+  type Message = { ready?: boolean; spunFor?: number };
+  const messages = () =>
+    page.evaluate(
+      () => (window as unknown as { __messages: Message[] }).__messages,
+    );
   const maxDelay = () =>
     page.evaluate(
       () =>
@@ -51,23 +55,22 @@ test("how an artifact busy loop affects the embedding page", async ({
       (window as unknown as { __resetJitter: () => void }).__resetJitter(),
     );
 
-  // The loop starts 2s after the artifact loads.
+  await page.waitForFunction(() => document.querySelector("iframe") !== null);
+  await expect.poll(async () => (await messages())[0]?.ready).toBe(true);
+
   await resetDelay();
   await page.waitForTimeout(1000);
   const idle = await maxDelay();
 
-  await resetDelay();
-  await page.waitForFunction(
-    () =>
-      (window as unknown as { __messages: unknown[] }).__messages.length > 0,
-  );
+  // Reset and start in one task, so the loop cannot fall outside the sample.
+  await page.evaluate(() => {
+    (window as unknown as { __resetJitter: () => void }).__resetJitter();
+    document.querySelector("iframe")?.contentWindow?.postMessage("spin", "*");
+  });
+  await expect.poll(async () => (await messages()).length).toBe(2);
   await page.waitForTimeout(200);
   const spinning = await maxDelay();
-  const [message] = await page.evaluate(
-    () =>
-      (window as unknown as { __messages: Array<{ spunFor: number }> })
-        .__messages,
-  );
+  const message = (await messages())[1];
 
   const report = {
     browser: browserName,

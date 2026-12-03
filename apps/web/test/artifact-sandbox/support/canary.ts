@@ -22,12 +22,14 @@ export function canaryAnswer(pathname: string): {
 } {
   const name = pathname.split("/").pop() ?? "";
   if (name === "image") return { contentType: "image/png", body: PIXEL_PNG };
-  if (
-    name === "script" ||
-    name === "module.js" ||
-    name === "worker.js" ||
-    name === "sw.js"
-  ) {
+  // Says that it ran, so "the worker started" is not inferred from silence.
+  if (name === "worker.js") {
+    return {
+      contentType: "text/javascript; charset=utf-8",
+      body: 'postMessage("ran");',
+    };
+  }
+  if (name === "script" || name === "module.js" || name === "sw.js") {
     return {
       contentType: "text/javascript; charset=utf-8",
       body: "/* canary */",

@@ -436,6 +436,7 @@ test.describe("artifact isolation in a real browser", () => {
       "scriptSameOrigin",
       "nestedFrame",
       "serviceWorker",
+      "worker",
     ]) {
       expect(
         result.passive[name]?.allowed,
@@ -443,9 +444,6 @@ test.describe("artifact isolation in a real browser", () => {
       ).toBe(true);
     }
     expect(result.passive.cookieRead?.value).toContain("parent_session");
-    // A worker that is let in starts and never errors, unlike a refused one.
-    expect(result.passive.worker?.error).toContain("worker timeout");
-    expect((await canaryHits()).join("\n")).toContain("/__canary/worker.js");
     expect(
       page.frames().filter(isCanaryDocument).length,
       "the nested frame loads without isolation",

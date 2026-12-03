@@ -96,7 +96,8 @@ export default defineConfig({
     {
       command: `bun test/artifact-sandbox/support/recording-proxy.ts ${PORT} ${WORKER_PORT}`,
       url: `http://127.0.0.1:${PORT}/api/health`,
-      reuseExistingServer: !process.env.CI,
+      // Whatever else answers on this port is not the proxy; fail instead.
+      reuseExistingServer: false,
     },
   ],
 });

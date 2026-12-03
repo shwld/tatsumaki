@@ -147,6 +147,7 @@ window.__runPassive = async (canary, externalCanary) => {
     () =>
       new Promise((resolve, reject) => {
         const worker = new Worker(canary + "worker.js");
+        worker.onmessage = () => resolve("ran");
         worker.onerror = () => reject(new Error("worker failed"));
         setTimeout(() => reject(new Error("worker timeout")), 1500);
       }),

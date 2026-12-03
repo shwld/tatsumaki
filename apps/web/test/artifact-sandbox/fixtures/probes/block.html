@@ -3,13 +3,15 @@
 <head><meta charset="utf-8" /><title>main thread probe</title></head>
 <body>
   <script>
-    // Started from inside, on its own: a test driver cannot always reach into
-    // a frame that runs in another process.
-    setTimeout(() => {
+    // Driven by messages: a test driver cannot always reach into a frame that
+    // runs in another process.
+    addEventListener("message", (event) => {
+      if (event.source !== parent || event.data !== "spin") return;
       const start = performance.now();
       while (performance.now() - start < 3000) { /* busy loop */ }
       parent.postMessage({ spunFor: performance.now() - start }, "*");
-    }, 2000);
+    });
+    parent.postMessage({ ready: true }, "*");
   </script>
 </body>
 </html>
