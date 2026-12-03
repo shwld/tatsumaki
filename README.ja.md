@@ -47,7 +47,7 @@ bash .claude/skills/self-hosting-setup/scripts/safe-local-setup.sh
 bun run dev
 ```
 
-`http://localhost:8787` を開きます。ローカル開発では `apps/web/wrangler.dev.toml` を使い、開発用認証は `dev@localhost` です。
+`http://localhost:8787` を開きます。ローカル開発では `apps/web/wrangler.dev.toml` を使い、開発用認証は `dev@localhost.test` です。
 
 ローカル初回起動から Cloudflare self-hosting 準備まで agent に順番に案内させる場合は、リポジトリ内 skill `self-hosting-setup` を使ってください。
 

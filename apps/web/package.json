@@ -13,7 +13,7 @@
     "build:client": "bun --bun vite build",
     "seed:scroll": "bash scripts/seed-scroll-data.sh",
     "db:migrate": "wrangler d1 migrations apply DB --remote",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local -c wrangler.dev.toml",
     "deploy": "bun run deploy:worker",
     "deploy:upload": "bun scripts/deploy-cloudflare.ts upload",
     "deploy:worker": "bun scripts/deploy-cloudflare.ts deploy",

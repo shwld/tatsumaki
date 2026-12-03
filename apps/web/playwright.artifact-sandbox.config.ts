@@ -50,7 +50,7 @@ export default defineConfig({
       "(test -d dist/client || bun --bun vite build)",
       `bun -e "require('node:fs').rmSync('${STATE}', { recursive: true, force: true })"`,
       `bunx wrangler d1 migrations apply DB --local -c wrangler.dev.toml --persist-to ${STATE}`,
-      `bunx wrangler d1 execute DB --local -c wrangler.dev.toml --persist-to ${STATE} --command "INSERT INTO users (id, display_name, email, access_status) VALUES ('dev|local', 'dev', 'dev@localhost', 'allowed')"`,
+      `bunx wrangler d1 execute DB --local -c wrangler.dev.toml --persist-to ${STATE} --command "INSERT INTO users (id, display_name, email, access_status) VALUES ('dev|local', 'dev', 'dev@localhost.test', 'allowed')"`,
       `bunx wrangler dev -c wrangler.dev.toml --ip 127.0.0.1 --port ${PORT} --persist-to ${STATE} --var ARTIFACT_CONTENT_SIGNING_KEY:${SIGNING_KEY} --var ARTIFACT_APP_ORIGIN:http://127.0.0.1:${PORT} --var ARTIFACT_CONTENT_ORIGIN:http://localhost:${PORT}`,
     ].join(" && "),
     url: `http://127.0.0.1:${PORT}/api/health`,

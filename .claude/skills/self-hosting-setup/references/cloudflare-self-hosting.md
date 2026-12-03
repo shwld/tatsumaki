@@ -90,7 +90,7 @@ Actual deploy applies D1 migrations before publishing; upload only creates a Wor
 
 ## Local Access Verification
 
-Normal local development uses `apps/web/wrangler.dev.toml`, including `DEV_AUTH_EMAIL = "dev@localhost"`.
+Normal local development uses `apps/web/wrangler.dev.toml`, including `DEV_AUTH_EMAIL = "dev@localhost.test"`.
 
 Use `docs/local-cloudflare-access-setup.md` only when the user wants to verify the real Cloudflare Access login flow against a local `wrangler dev` server through Cloudflare Tunnel.
 

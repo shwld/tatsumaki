@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
+import { normalizeUserEmail } from "../src/application/usecases/current-user-input";
 import type { Env } from "../src/index";
 import { devAuth } from "../src/presentation/middleware/dev-auth";
+import wranglerDevConfig from "../wrangler.dev.toml?raw";
 
 const TEST_ACCESS_AUD = "test-access-audience";
 const TEST_JWKS_JSON =
@@ -34,7 +36,7 @@ const createApp = (devAuthEmail?: string) => {
 describe("dev auth middleware", () => {
   describe("when DEV_AUTH_EMAIL is set", () => {
     it("injects JWT header when none is present", async () => {
-      const app = createApp("dev@localhost");
+      const app = createApp("dev@localhost.test");
       const response = await app.fetch("https://localhost/test");
 
       expect(response.status).toBe(200);
@@ -44,7 +46,7 @@ describe("dev auth middleware", () => {
     });
 
     it("does not override existing JWT header", async () => {
-      const app = createApp("dev@localhost");
+      const app = createApp("dev@localhost.test");
       const existingJwt = "existing.jwt.token";
       const response = await app.fetch("https://localhost/test", {
         headers: { [JWT_HEADER_NAME]: existingJwt },
@@ -65,5 +67,13 @@ describe("dev auth middleware", () => {
       const body = (await response.json()) as { hasJwt: boolean; jwt: string };
       expect(body.hasJwt).toBe(false);
     });
+  });
+});
+
+describe("local development config", () => {
+  it("uses a DEV_AUTH_EMAIL that onboarding accepts", () => {
+    const email = wranglerDevConfig.match(/^DEV_AUTH_EMAIL = "(.*)"$/m)?.[1];
+
+    expect(normalizeUserEmail(email ?? "").isOk()).toBe(true);
   });
 });
