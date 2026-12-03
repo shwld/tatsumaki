@@ -28,7 +28,7 @@ export const projectApiKeysScreenJa = {
     scopes: {
       storyWrite: {
         name: "ストーリーの書き込み",
-        description: "ストーリーの作成・更新・アーカイブとブロッカーの変更",
+        description: "ストーリーの更新・アーカイブ・復元と、ブロッカーの変更",
       },
       storyRead: {
         name: "ストーリーの読み取り",
@@ -36,7 +36,8 @@ export const projectApiKeysScreenJa = {
       },
       artifactWrite: {
         name: "Artifact の書き込み",
-        description: "Artifact のアップロードと更新（読み取りは含みません）",
+        description:
+          "Artifact のアップロード・更新・アーカイブ・復元（読み取りは含みません）",
       },
       artifactRead: {
         name: "Artifact の読み取り",
@@ -88,7 +89,7 @@ export const projectApiKeysScreenEn = {
     scopes: {
       storyWrite: {
         name: "Write stories",
-        description: "Create, update, and archive stories and change blockers",
+        description: "Update, archive, and restore stories and change blockers",
       },
       storyRead: {
         name: "Read stories",
@@ -96,7 +97,8 @@ export const projectApiKeysScreenEn = {
       },
       artifactWrite: {
         name: "Write artifacts",
-        description: "Upload and update artifacts (reading is not included)",
+        description:
+          "Upload, update, archive, and restore artifacts (no read access)",
       },
       artifactRead: {
         name: "Read artifacts",
