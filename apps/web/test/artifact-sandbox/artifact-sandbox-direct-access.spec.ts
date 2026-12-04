@@ -120,7 +120,9 @@ test.describe("reaching the content route without the preview iframe", () => {
     const alterAt = (index: number) =>
       `${token.token.slice(0, index)}${token.token[index] === "A" ? "B" : "A"}${token.token.slice(index + 1)}`;
     const [, , payload = "", signature = ""] = token.token.split(".");
-    const inSignature = alterAt(token.token.length - signature.length / 2);
+    const inSignature = alterAt(
+      token.token.length - Math.ceil(signature.length / 2),
+    );
     const inPayload = alterAt(
       token.token.indexOf(payload) + Math.floor(payload.length / 2),
     );

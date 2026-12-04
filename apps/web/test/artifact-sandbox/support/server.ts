@@ -14,6 +14,15 @@ export const BASE_URL =
 export const CONTENT_BASE_URL =
   process.env.ARTIFACT_SANDBOX_CONTENT_URL ?? "http://localhost:8788";
 
+if (
+  process.env.ARTIFACT_SANDBOX_URL ||
+  process.env.ARTIFACT_SANDBOX_CONTENT_URL
+) {
+  throw new Error(
+    "Artifact sandbox browser tests require their local recording proxy; origin overrides are not supported.",
+  );
+}
+
 export type SiteFile = { path: string; body: Buffer };
 
 /** Reads a fixture directory into upload files with `/`-separated paths. */

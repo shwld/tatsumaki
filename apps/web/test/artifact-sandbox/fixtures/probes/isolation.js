@@ -147,6 +147,7 @@ window.__runPassive = async (canary, externalCanary) => {
     () =>
       new Promise((resolve, reject) => {
         const worker = new Worker(canary + "worker.js");
+        worker.onmessage = () => resolve("ran");
         worker.onerror = () => reject(new Error("worker failed"));
         setTimeout(() => reject(new Error("worker timeout")), 1500);
       }),
@@ -234,6 +235,13 @@ onClick("modal", "alert", () => {
   alert("probe");
   return "shown";
 });
+
+// The link keeps its native action; this only shows that the click arrived.
+document
+  .getElementById("link-blank")
+  .addEventListener("click", () =>
+    attempt("gesture", "linkBlankClick", () => "clicked"),
+  );
 
 // Native elements are pointed at the canary once the test knows its URL.
 window.__prepareNative = (canary) => {

@@ -2,13 +2,16 @@
 <html>
 <head><meta charset="utf-8" /><title>main thread probe</title></head>
 <body>
-  <button id="spin" type="button">spin</button>
   <script>
-    window.__spin = (milliseconds) => {
-      const end = performance.now() + milliseconds;
-      while (performance.now() < end) { /* busy loop */ }
-    };
-    document.getElementById("spin").addEventListener("click", () => window.__spin(3000));
+    // Driven by messages: a test driver cannot always reach into a frame that
+    // runs in another process.
+    addEventListener("message", (event) => {
+      if (event.source !== parent || event.data !== "spin") return;
+      const start = performance.now();
+      while (performance.now() - start < 3000) { /* busy loop */ }
+      parent.postMessage({ spunFor: performance.now() - start }, "*");
+    });
+    parent.postMessage({ ready: true }, "*");
   </script>
 </body>
 </html>

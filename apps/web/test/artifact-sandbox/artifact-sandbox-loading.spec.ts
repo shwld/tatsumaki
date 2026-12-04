@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import path from "node:path";
+import { EXPECTED } from "./support/browser";
 import {
   BASE_URL,
   createProject,
@@ -7,7 +8,7 @@ import {
   publishSite,
   readFixtureDirectory,
 } from "./support/server";
-import { recordFetchMetadata } from "./support/fetch-metadata";
+import { contentFetchMetadata } from "./support/recorded";
 import { installParentRoutes, parentUrl } from "./support/parent";
 
 const siteFiles = readFixtureDirectory(path.join(__dirname, "fixtures/site"));
@@ -24,17 +25,15 @@ test.describe("a published site in the sandboxed preview", () => {
     artifactId = first.artifactId;
   });
 
-  test("loads html, css, classic and module scripts, an image and a font", async ({
+  test("loads html, css, classic and module scripts and an image, and requests a font", async ({
     page,
-    context,
+    browserName,
   }) => {
     await installParentRoutes(page);
-    const metadata = await recordFetchMetadata(context, page);
     const failed: string[] = [];
     const consoleErrors: string[] = [];
     page.on("requestfailed", (request) => {
-      if (request.failure()?.errorText !== "net::ERR_ABORTED")
-        failed.push(request.url());
+      failed.push(request.url());
     });
     page.on("console", (message) => {
       if (message.type() === "error") consoleErrors.push(message.text());
@@ -63,8 +62,7 @@ test.describe("a published site in the sandboxed preview", () => {
     // is an opaque origin, so its subresources are cross-site while the
     // iframe navigation itself comes from the embedding page, which is on
     // another site than the content (ADR-0012).
-    await expect.poll(() => metadata.byFile().has("helper.js")).toBe(true);
-    const observed = metadata.byFile();
+    const observed = await contentFetchMetadata(token.token);
     expect(observed.get("index.html")).toMatchObject({
       dest: "iframe",
       site: "cross-site",
@@ -73,7 +71,7 @@ test.describe("a published site in the sandboxed preview", () => {
       ["classic.js", "script", "no-cors"],
       ["style.css", "style", "no-cors"],
       ["pixel.png", "image", "no-cors"],
-      ["probe.woff2", "font", "cors"],
+      ["probe.woff2", "font", EXPECTED[browserName].fontRequestMode],
       ["module.js", "script", "cors"],
       ["helper.js", "script", "cors"],
     ] as const) {
@@ -83,9 +81,11 @@ test.describe("a published site in the sandboxed preview", () => {
         mode,
       });
     }
-    // Module scripts and fonts are fetched with CORS from the opaque origin.
+    // CORS requests carry the opaque origin.
     expect(observed.get("module.js")?.origin).toBe("null");
-    expect(observed.get("probe.woff2")?.origin).toBe("null");
+    if (EXPECTED[browserName].fontRequestMode === "cors") {
+      expect(observed.get("probe.woff2")?.origin).toBe("null");
+    }
   });
 
   test("answers every content request with the sandbox headers", async ({
