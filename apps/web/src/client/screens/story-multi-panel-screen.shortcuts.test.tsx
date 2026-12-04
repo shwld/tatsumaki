@@ -247,6 +247,20 @@ describe("StoryMultiPanelScreen shortcuts", () => {
     expect(titleField()).toHaveAttribute("id", "create-story-Icebox");
   });
 
+  it("leaves the keys to the typeahead of an open menu", async () => {
+    showAllCreatePanels();
+    stubStoryCreate();
+    await renderBoard();
+    await userEvent.click(screen.getByTestId("panel-actions-toggle"));
+    const menu = screen.getByRole("menu");
+
+    for (const [key] of SHORTCUT_DESTINATIONS) {
+      fireEvent.keyDown(menu, { key });
+    }
+
+    expect(createDialog()).not.toBeInTheDocument();
+  });
+
   it("does not open a form in a read-only project", async () => {
     usage.readOnly = true;
     showAllCreatePanels();
