@@ -152,6 +152,9 @@ const SHORTCUT_HELP_ITEM_KEYS = [
   { keyLabel: "?", descriptionKey: "openHelp" },
   { keyLabel: "j / k", descriptionKey: "move" },
   { keyLabel: "c", descriptionKey: "openCreate" },
+  { keyLabel: "i", descriptionKey: "openCreateIcebox" },
+  { keyLabel: "b", descriptionKey: "openCreateBacklog" },
+  { keyLabel: "u", descriptionKey: "openCreateCurrent" },
   { keyLabel: "x", descriptionKey: "toggleSelection" },
   { keyLabel: "1-6", descriptionKey: "changeStatus" },
   {
@@ -189,6 +192,14 @@ function toCreateTargetPanel(
       return null;
   }
 }
+
+const PANEL_CREATE_SHORTCUTS: ReadonlyArray<
+  readonly [string, CreateTargetPanel]
+> = [
+  ["i", "Icebox"],
+  ["b", "Backlog"],
+  ["u", "Current"],
+];
 
 function toCreatePayloadPanel(
   panel: CreateTargetPanel,
@@ -702,6 +713,26 @@ export function StoryMultiPanelScreen() {
   )
     ? "Current"
     : "Icebox";
+  const shortcutCreatePanels = useMemo(() => {
+    // 狭い画面では選択中タブのパネルしか描画されず、他を指定するとフォームが見えない。
+    const renderedPanels =
+      breakpoint === "sm"
+        ? [
+            displayVisiblePanels.includes(activeTab)
+              ? activeTab
+              : displayVisiblePanels[0],
+          ]
+        : displayVisiblePanels;
+    return new Set<CreateTargetPanel | null>(
+      renderedPanels.flatMap((panel) =>
+        panel === "CurrentBacklogCombined"
+          ? ["Current", "Backlog"]
+          : panel
+            ? [toCreateTargetPanel(panel)]
+            : [],
+      ),
+    );
+  }, [activeTab, breakpoint, displayVisiblePanels]);
   const currentStoryIdSet = useMemo(
     () => new Set(groupedStories.Current.map((story) => story.id)),
     [groupedStories.Current],
@@ -1622,6 +1653,17 @@ export function StoryMultiPanelScreen() {
         description: "Apply bulk status change",
       },
     ];
+    for (const [key, panel] of PANEL_CREATE_SHORTCUTS) {
+      shortcuts.push({
+        key,
+        action: (event) => {
+          event.preventDefault();
+          if (!shortcutCreatePanels.has(panel)) return;
+          openCreateForm(panel);
+        },
+        description: `Open inline create form in ${panel}`,
+      });
+    }
     for (const [key, status] of SHORTCUT_STATUS_KEYS) {
       shortcuts.push({
         key,
@@ -1650,6 +1692,7 @@ export function StoryMultiPanelScreen() {
     openCreateForm,
     orderedVisibleStories,
     selectedStoryIds,
+    shortcutCreatePanels,
     showShortcutHelp,
     toolbarDefaultPanel,
   ]);
@@ -1766,7 +1809,10 @@ export function StoryMultiPanelScreen() {
       }
       panelTestIdOverride={panel}
       headerAction={(() => {
-        const targetPanel = toCreateTargetPanel(panel);
+        const targetPanel =
+          panel === "CurrentBacklogCombined" && createTargetPanel === "Backlog"
+            ? "Backlog"
+            : toCreateTargetPanel(panel);
         if (!projectId || !targetPanel) return null;
         const isOpen = createTargetPanel === targetPanel;
         const canCreateRelease =
