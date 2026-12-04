@@ -236,6 +236,13 @@ onClick("modal", "alert", () => {
   return "shown";
 });
 
+// The link keeps its native action; this only shows that the click arrived.
+document
+  .getElementById("link-blank")
+  .addEventListener("click", () =>
+    attempt("gesture", "linkBlankClick", () => "clicked"),
+  );
+
 // Native elements are pointed at the canary once the test knows its URL.
 window.__prepareNative = (canary) => {
   window.__canary = canary;

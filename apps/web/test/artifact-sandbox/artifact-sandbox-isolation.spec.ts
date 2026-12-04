@@ -162,6 +162,7 @@ async function serveUnisolatedProbe(page: Page) {
 
 type Observations = {
   popups: number;
+  popupPages: Page[];
   downloads: number;
   dialogs: number;
   mainUrlChanges: string[];
@@ -170,11 +171,15 @@ type Observations = {
 function observe(page: Page): Observations {
   const observations: Observations = {
     popups: 0,
+    popupPages: [],
     downloads: 0,
     dialogs: 0,
     mainUrlChanges: [],
   };
-  page.on("popup", () => (observations.popups += 1));
+  page.on("popup", (popup) => {
+    observations.popups += 1;
+    observations.popupPages.push(popup);
+  });
   page.on("download", () => (observations.downloads += 1));
   page.on("dialog", (dialog) => {
     observations.dialogs += 1;
@@ -380,7 +385,7 @@ test.describe("artifact isolation in a real browser", () => {
       ["fullscreen", "fullscreen"],
       ["eval", "eval"],
       ["top-nav", "topNavigation"],
-      ["link-blank", undefined],
+      ["link-blank", "linkBlankClick"],
       ["download", undefined],
       ["form-submit", undefined],
       ["modal", undefined],
@@ -395,7 +400,9 @@ test.describe("artifact isolation in a real browser", () => {
         if (name === "eval" && expected.reportsEvalViolation) {
           await waitForEvalViolation(fresh);
         }
-      } else await page.waitForTimeout(250);
+      }
+      // A popup or download shows up after the click itself.
+      if (!name || id === "link-blank") await page.waitForTimeout(250);
       const after = (await fresh
         .evaluate(
           () => (window as unknown as { __result: ProbeResult }).__result,
@@ -415,6 +422,10 @@ test.describe("artifact isolation in a real browser", () => {
       gestureResults.clipboardWrite?.allowed,
       `clipboardWrite: ${JSON.stringify(gestureResults.clipboardWrite)}`,
     ).toBe(expected.sandboxCanWriteClipboard);
+    expect(
+      gestureResults.linkBlankClick?.allowed,
+      "the target=_blank link was really clicked",
+    ).toBe(true);
     expect(gestureResults.eval?.error, "eval was refused by the CSP").toMatch(
       /Content Security Policy|CSP/,
     );
@@ -539,6 +550,16 @@ test.describe("artifact isolation in a real browser", () => {
       observations.popups,
       "a popup opens without isolation",
     ).toBeGreaterThan(0);
+    // window.open alone would satisfy the count above.
+    await expect
+      .poll(
+        () =>
+          observations.popupPages.some((popup) =>
+            popup.url().includes("/__canary/link-blank"),
+          ),
+        { message: "the target=_blank link opens a tab without isolation" },
+      )
+      .toBe(true);
     expect(
       observations.downloads,
       "a download starts without isolation",

@@ -1,6 +1,5 @@
 export type Engine = "chromium" | "firefox" | "webkit";
 
-/** Where the engines differ on purpose. Reasons: ADR-0010, Amendment story #321. */
 export const EXPECTED: Record<
   Engine,
   {
