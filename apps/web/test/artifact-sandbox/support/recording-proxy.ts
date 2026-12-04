@@ -1,4 +1,5 @@
 import http from "node:http";
+import { pipeline } from "node:stream";
 import {
   canaryAnswer,
   CANARY_PATH,
@@ -45,7 +46,7 @@ const server = http.createServer((request, response) => {
     },
     (answer) => {
       response.writeHead(answer.statusCode ?? 502, answer.rawHeaders);
-      answer.pipe(response);
+      pipeline(answer, response, () => {});
     },
   );
   upstream.on("error", () => {
