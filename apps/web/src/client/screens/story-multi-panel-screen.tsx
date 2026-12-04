@@ -1425,7 +1425,10 @@ export function StoryMultiPanelScreen() {
     hasActiveFilters && filteredStories.length === 0 && !hasPanelErrors;
   const isBoardRendered = !isBootstrapping && !error && !isNoSearchResults;
   const shortcutCreatePanels = useMemo(() => {
-    if (!isBoardRendered) return new Set<CreateTargetPanel | null>();
+    // アーカイブの検索結果は Backlog の枠を借りて表示するだけで、作成先ではない。
+    if (!isBoardRendered || isArchivedSearch) {
+      return new Set<CreateTargetPanel | null>();
+    }
     // 狭い画面では選択中タブのパネルしか描画されず、他を指定するとフォームが見えない。
     const renderedPanels =
       breakpoint === "sm"
@@ -1444,7 +1447,13 @@ export function StoryMultiPanelScreen() {
             : [],
       ),
     );
-  }, [activeTab, breakpoint, displayVisiblePanels, isBoardRendered]);
+  }, [
+    activeTab,
+    breakpoint,
+    displayVisiblePanels,
+    isArchivedSearch,
+    isBoardRendered,
+  ]);
   const openCreateForm = useCallback(
     (panel: CreateTargetPanel) => {
       if (readOnly || createSubmittingRef.current) return;
@@ -1568,9 +1577,11 @@ export function StoryMultiPanelScreen() {
   const openCreateFormByShortcut = useCallback(
     (panel: CreateTargetPanel) => {
       // 描画されないパネルを指定すると、後で現れたときにフォームが勝手に開く。
-      if (!shortcutCreatePanels.has(panel)) return;
-      if (document.querySelector("[aria-modal='true']")) return;
+      if (!shortcutCreatePanels.has(panel)) return false;
+      if (document.querySelector("[aria-modal='true']")) return false;
+      if (createSubmittingRef.current) return false;
       openCreateForm(panel);
+      return true;
     },
     [openCreateForm, shortcutCreatePanels],
   );
@@ -1674,7 +1685,11 @@ export function StoryMultiPanelScreen() {
         key,
         action: (event) => {
           event.preventDefault();
-          openCreateFormByShortcut(panel);
+          if (!openCreateFormByShortcut(panel) || panel !== "Current") return;
+          // Release は Backlog に作られるので、他のフォームで選んだ種別を持ち込まない。
+          setCreateStoryType((current) =>
+            current === "release" ? "feature" : current,
+          );
         },
         description: `Open inline create form in ${panel}`,
       });

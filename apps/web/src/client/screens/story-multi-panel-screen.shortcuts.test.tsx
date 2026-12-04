@@ -293,6 +293,33 @@ describe("StoryMultiPanelScreen shortcuts", () => {
     expect(titleField()).toHaveFocus();
   });
 
+  it("does not carry the release type into Current in the combined view", async () => {
+    combineCurrentBacklog();
+    const posted = stubStoryCreate();
+    await renderBoard();
+    press("b");
+    await userEvent.selectOptions(screen.getByLabelText("種別"), "release");
+
+    press("u");
+
+    expect(screen.getByLabelText("種別")).toHaveValue("feature");
+    await submitTitle("from key");
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ panel: "current", type: "feature" });
+  });
+
+  it("does not open a form over archived search results", async () => {
+    stubStoryCreate();
+    renderStoryMultiPanel(`/projects/${PROJECT_ID}/stories?q=is%3Aarchived`);
+    expect(await screen.findByText("アーカイブ済み")).toBeInTheDocument();
+
+    for (const [key] of SHORTCUT_DESTINATIONS) {
+      press(key);
+    }
+
+    expect(createDialog()).not.toBeInTheDocument();
+  });
+
   it("does not queue a form while the search has no results", async () => {
     stubStoryCreate();
     renderStoryMultiPanel(`/projects/${PROJECT_ID}/stories?q=nothing-matches`);
