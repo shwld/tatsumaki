@@ -265,6 +265,8 @@ export function StoryMultiPanelScreen() {
   const [createSubmitting, setCreateSubmitting] = useState(false);
   const createSubmittingRef = useRef(false);
   const createFormRef = useRef<HTMLFormElement>(null);
+  const createTargetPanelRef = useRef(createTargetPanel);
+  createTargetPanelRef.current = createTargetPanel;
   const [createError, setCreateError] = useState<InlineCreateError | null>(
     null,
   );
@@ -713,26 +715,6 @@ export function StoryMultiPanelScreen() {
   )
     ? "Current"
     : "Icebox";
-  const shortcutCreatePanels = useMemo(() => {
-    // 狭い画面では選択中タブのパネルしか描画されず、他を指定するとフォームが見えない。
-    const renderedPanels =
-      breakpoint === "sm"
-        ? [
-            displayVisiblePanels.includes(activeTab)
-              ? activeTab
-              : displayVisiblePanels[0],
-          ]
-        : displayVisiblePanels;
-    return new Set<CreateTargetPanel | null>(
-      renderedPanels.flatMap((panel) =>
-        panel === "CurrentBacklogCombined"
-          ? ["Current", "Backlog"]
-          : panel
-            ? [toCreateTargetPanel(panel)]
-            : [],
-      ),
-    );
-  }, [activeTab, breakpoint, displayVisiblePanels]);
   const currentStoryIdSet = useMemo(
     () => new Set(groupedStories.Current.map((story) => story.id)),
     [groupedStories.Current],
@@ -1439,6 +1421,30 @@ export function StoryMultiPanelScreen() {
     setActiveStoryId(orderedVisibleStories[0]?.id ?? null);
   }, [activeStoryId, orderedVisibleStories]);
 
+  const isNoSearchResults =
+    hasActiveFilters && filteredStories.length === 0 && !hasPanelErrors;
+  const isBoardRendered = !isBootstrapping && !error && !isNoSearchResults;
+  const shortcutCreatePanels = useMemo(() => {
+    if (!isBoardRendered) return new Set<CreateTargetPanel | null>();
+    // 狭い画面では選択中タブのパネルしか描画されず、他を指定するとフォームが見えない。
+    const renderedPanels =
+      breakpoint === "sm"
+        ? [
+            displayVisiblePanels.includes(activeTab)
+              ? activeTab
+              : displayVisiblePanels[0],
+          ]
+        : displayVisiblePanels;
+    return new Set<CreateTargetPanel | null>(
+      renderedPanels.flatMap((panel) =>
+        panel === "CurrentBacklogCombined"
+          ? ["Current", "Backlog"]
+          : panel
+            ? [toCreateTargetPanel(panel)]
+            : [],
+      ),
+    );
+  }, [activeTab, breakpoint, displayVisiblePanels, isBoardRendered]);
   const openCreateForm = useCallback(
     (panel: CreateTargetPanel) => {
       if (readOnly || createSubmittingRef.current) return;
@@ -1559,6 +1565,16 @@ export function StoryMultiPanelScreen() {
     ],
   );
 
+  const openCreateFormByShortcut = useCallback(
+    (panel: CreateTargetPanel) => {
+      // 描画されないパネルを指定すると、後で現れたときにフォームが勝手に開く。
+      if (!shortcutCreatePanels.has(panel)) return;
+      if (document.querySelector("[aria-modal='true']")) return;
+      openCreateForm(panel);
+    },
+    [openCreateForm, shortcutCreatePanels],
+  );
+
   const keyboardShortcuts = useMemo<KeyboardShortcut[]>(() => {
     const shortcuts: KeyboardShortcut[] = [
       {
@@ -1585,7 +1601,7 @@ export function StoryMultiPanelScreen() {
         key: "c",
         action: (event) => {
           event.preventDefault();
-          openCreateForm(toolbarDefaultPanel);
+          openCreateFormByShortcut(toolbarDefaultPanel);
         },
         description: "Open inline create form",
       },
@@ -1658,8 +1674,7 @@ export function StoryMultiPanelScreen() {
         key,
         action: (event) => {
           event.preventDefault();
-          if (!shortcutCreatePanels.has(panel)) return;
-          openCreateForm(panel);
+          openCreateFormByShortcut(panel);
         },
         description: `Open inline create form in ${panel}`,
       });
@@ -1689,10 +1704,9 @@ export function StoryMultiPanelScreen() {
     closeCreateForm,
     createTargetPanel,
     handleBulkStatusChange,
-    openCreateForm,
+    openCreateFormByShortcut,
     orderedVisibleStories,
     selectedStoryIds,
-    shortcutCreatePanels,
     showShortcutHelp,
     toolbarDefaultPanel,
   ]);
@@ -1844,12 +1858,19 @@ export function StoryMultiPanelScreen() {
               aria-label={t("storyMultiPanelScreen.create.dialogLabel")}
               className="max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[var(--radix-popover-content-available-width)] overflow-y-auto p-2"
               onInteractOutside={(event) => event.preventDefault()}
+              onCloseAutoFocus={(event) => {
+                // 別のパネルのフォームへ切り替えたときは、閉じる側にフォーカスを戻さない。
+                if (createTargetPanelRef.current !== null) {
+                  event.preventDefault();
+                }
+              }}
               onEscapeKeyDown={(event) => {
                 event.preventDefault();
                 if (!createSubmittingRef.current) closeCreateForm();
               }}
             >
               <form
+                key={targetPanel}
                 ref={createFormRef}
                 className="flex flex-col gap-2"
                 onSubmit={(event) => {
@@ -2536,11 +2557,7 @@ export function StoryMultiPanelScreen() {
         ) : null}
 
         {/* Panel area */}
-        {!isBootstrapping &&
-        !error &&
-        hasActiveFilters &&
-        filteredStories.length === 0 &&
-        !hasPanelErrors ? (
+        {!isBootstrapping && !error && isNoSearchResults ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="text-sm text-gray-700">
               {t("storyMultiPanelScreen.search.noResults")}
@@ -2555,13 +2572,7 @@ export function StoryMultiPanelScreen() {
           </div>
         ) : null}
 
-        {!isBootstrapping &&
-        !error &&
-        !(
-          hasActiveFilters &&
-          filteredStories.length === 0 &&
-          !hasPanelErrors
-        ) ? (
+        {isBoardRendered ? (
           <StoryDragProvider value={dragState}>
             <DndContext
               sensors={sensors}

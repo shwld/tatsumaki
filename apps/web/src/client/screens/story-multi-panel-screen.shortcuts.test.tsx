@@ -261,6 +261,53 @@ describe("StoryMultiPanelScreen shortcuts", () => {
     expect(createDialog()).not.toBeInTheDocument();
   });
 
+  it("does not open a form while a modal dialog is open", async () => {
+    showAllCreatePanels();
+    stubStoryCreate();
+    await renderBoard();
+    fireEvent.keyDown(window, { key: "?", shiftKey: true });
+
+    for (const [key] of SHORTCUT_DESTINATIONS) {
+      press(key);
+    }
+
+    expect(createDialog()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["split", "b", "i"],
+    ["combined", "u", "b"],
+  ])("moves focus to the new form when switching panels in the %s view", async (view, from, to) => {
+    showAllCreatePanels();
+    if (view === "combined") combineCurrentBacklog();
+    stubStoryCreate();
+    await renderBoard();
+    press(from);
+    within(createDialog() as HTMLElement)
+      .getByRole("button", { name: "キャンセル" })
+      .focus();
+
+    press(to);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(titleField()).toHaveFocus();
+  });
+
+  it("does not queue a form while the search has no results", async () => {
+    stubStoryCreate();
+    renderStoryMultiPanel(`/projects/${PROJECT_ID}/stories?q=nothing-matches`);
+    const clear = await screen.findByRole("button", {
+      name: "すべての条件をクリア",
+    });
+
+    press("b");
+    press("c");
+    await userEvent.click(clear);
+
+    expect(await screen.findByText("Backlog story")).toBeInTheDocument();
+    expect(createDialog()).not.toBeInTheDocument();
+  });
+
   it("does not open a form in a read-only project", async () => {
     usage.readOnly = true;
     showAllCreatePanels();
