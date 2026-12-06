@@ -7,15 +7,6 @@ import {
   type StoryStatus,
 } from "../src/domain/entities/story";
 
-const ALLOWED_NEXT: Record<StoryStatus, StoryStatus[]> = {
-  Unstarted: ["Started"],
-  Started: ["Unstarted", "Finished"],
-  Finished: ["Started", "Delivered"],
-  Delivered: ["Finished", "Accepted", "Rejected"],
-  Accepted: ["Unstarted", "Started"],
-  Rejected: ["Started"],
-};
-
 function buildStory(overrides: Partial<Story>): Story {
   return {
     __typename: "Story",
@@ -43,23 +34,83 @@ function buildStory(overrides: Partial<Story>): Story {
   } as Story;
 }
 
+const EXPECTED_PATHS: Record<
+  StoryStatus,
+  Record<StoryStatus, StoryStatus[]>
+> = {
+  Unstarted: {
+    Unstarted: [],
+    Started: ["Started"],
+    Finished: ["Started", "Finished"],
+    Delivered: ["Started", "Finished", "Delivered"],
+    Accepted: ["Started", "Finished", "Delivered", "Accepted"],
+    Rejected: ["Started", "Finished", "Delivered", "Rejected"],
+  },
+  Started: {
+    Unstarted: ["Unstarted"],
+    Started: [],
+    Finished: ["Finished"],
+    Delivered: ["Finished", "Delivered"],
+    Accepted: ["Finished", "Delivered", "Accepted"],
+    Rejected: ["Finished", "Delivered", "Rejected"],
+  },
+  Finished: {
+    Unstarted: ["Started", "Unstarted"],
+    Started: ["Started"],
+    Finished: [],
+    Delivered: ["Delivered"],
+    Accepted: ["Delivered", "Accepted"],
+    Rejected: ["Delivered", "Rejected"],
+  },
+  Delivered: {
+    Unstarted: ["Finished", "Started", "Unstarted"],
+    Started: ["Finished", "Started"],
+    Finished: ["Finished"],
+    Delivered: [],
+    Accepted: ["Accepted"],
+    Rejected: ["Rejected"],
+  },
+  Accepted: {
+    Unstarted: ["Unstarted"],
+    Started: ["Started"],
+    Finished: ["Started", "Finished"],
+    Delivered: ["Started", "Finished", "Delivered"],
+    Accepted: [],
+    Rejected: ["Started", "Finished", "Delivered", "Rejected"],
+  },
+  Rejected: {
+    Unstarted: ["Started", "Unstarted"],
+    Started: ["Started"],
+    Finished: ["Started", "Finished"],
+    Delivered: ["Started", "Finished", "Delivered"],
+    Accepted: ["Started", "Finished", "Delivered", "Accepted"],
+    Rejected: [],
+  },
+};
+
 const cases = STORY_STATUSES.flatMap((from) =>
-  STORY_STATUSES.map((to) => ({
-    from,
-    to,
-    permitted: from === to || ALLOWED_NEXT[from].includes(to),
-  })),
+  STORY_STATUSES.map((to) => ({ from, to, path: EXPECTED_PATHS[from][to] })),
 );
 
 describe("updateStory status transition matrix", () => {
-  it.each(cases)("$from -> $to is permitted: $permitted", async ({
+  it.each(cases)("$from -> $to applies $path in order", async ({
     from,
     to,
-    permitted,
+    path,
   }) => {
+    let current = buildStory({ status: from });
+    const applied: StoryStatus[] = [];
     const repository = {
-      findById: vi.fn().mockResolvedValue(ok(buildStory({ status: from }))),
-      update: vi.fn().mockResolvedValue(ok(buildStory({ status: to }))),
+      findById: vi.fn().mockImplementation(async () => ok(current)),
+      update: vi
+        .fn()
+        .mockImplementation(async (input: { status?: StoryStatus }) => {
+          if (input.status) {
+            applied.push(input.status);
+            current = buildStory({ status: input.status });
+          }
+          return ok(current);
+        }),
     };
     const activityRepository = {
       recordMany: vi.fn().mockResolvedValue(ok(undefined)),
@@ -76,16 +127,7 @@ describe("updateStory status transition matrix", () => {
       },
     );
 
-    if (permitted) {
-      expect(result.isOk()).toBe(true);
-      return;
-    }
-    expect(result._unsafeUnwrapErr()).toEqual({
-      code: "INVALID_STORY_STATUS_TRANSITION_ERROR",
-      from,
-      to,
-      allowedNext: ALLOWED_NEXT[from],
-    });
-    expect(repository.update).not.toHaveBeenCalled();
+    expect(result.isOk()).toBe(true);
+    expect(applied).toEqual(path.length === 0 ? [to] : path);
   });
 });

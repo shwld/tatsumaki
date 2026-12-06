@@ -131,6 +131,8 @@ type InlineCreateError =
     }
   | { type: "message"; message: string };
 
+const STATUS_CHANGE_DEBOUNCE_MS = 300;
+
 const SHORTCUT_STATUS_KEYS: ReadonlyArray<readonly [string, StoryStatus]> = [
   ["1", "Unstarted"],
   ["2", "Started"],
@@ -231,7 +233,11 @@ export function StoryMultiPanelScreen() {
   const retryRequestRef = useRef<null | (() => Promise<void>)>(null);
 
   // Status change
-  const pendingStatusRef = useRef<Map<string, StoryStatus[]>>(new Map());
+  const pendingStatusRef = useRef<Map<string, StoryStatus>>(new Map());
+  const statusBaseStoryRef = useRef<Map<string, Story>>(new Map());
+  const statusDebounceTimersRef = useRef<
+    Map<string, ReturnType<typeof setTimeout>>
+  >(new Map());
   const processingStoryIdsRef = useRef<Set<string>>(new Set());
   const optimisticStoryRef = useRef<Map<string, Story>>(new Map());
   const reorderRequestVersionRef = useRef<Record<PanelType, number>>({
@@ -922,56 +928,87 @@ export function StoryMultiPanelScreen() {
     optimisticStoryRef.current.set(story.id, optimisticStory);
     panelQueries.applyStoryUpdate(optimisticStory);
 
-    const pendingStatuses = pendingStatusRef.current.get(story.id) ?? [];
-    pendingStatuses.push(nextStatus);
-    pendingStatusRef.current.set(story.id, pendingStatuses);
+    pendingStatusRef.current.set(story.id, nextStatus);
 
     if (processingStoryIdsRef.current.has(story.id)) {
       return;
     }
+    if (!statusBaseStoryRef.current.has(story.id)) {
+      statusBaseStoryRef.current.set(story.id, story);
+    }
 
-    processingStoryIdsRef.current.add(story.id);
+    const timers = statusDebounceTimersRef.current;
+    clearTimeout(timers.get(story.id));
+    timers.set(
+      story.id,
+      setTimeout(() => {
+        timers.delete(story.id);
+        void flushPendingStatus(story.id);
+      }, STATUS_CHANGE_DEBOUNCE_MS),
+    );
+  };
+
+  const flushPendingStatus = async (storyId: string) => {
+    const baseStory = statusBaseStoryRef.current.get(storyId);
+    if (!baseStory || processingStoryIdsRef.current.has(storyId)) {
+      return;
+    }
+    statusBaseStoryRef.current.delete(storyId);
+    processingStoryIdsRef.current.add(storyId);
 
     try {
-      let latestServerStory = story;
+      let latestServerStory = baseStory;
 
       while (true) {
-        const queuedStatus = pendingStatusRef.current.get(story.id)?.shift();
+        const queuedStatus = pendingStatusRef.current.get(storyId);
         if (queuedStatus === undefined) {
           break;
         }
+        pendingStatusRef.current.delete(storyId);
 
         try {
           latestServerStory = await statusMutation.mutateAsync({
             story: latestServerStory,
             nextStatus: queuedStatus,
             currentIterationId: currentIteration?.id ?? null,
-            hasNewerPendingStatus: () =>
-              (pendingStatusRef.current.get(story.id)?.length ?? 0) > 0,
+            hasNewerPendingStatus: () => pendingStatusRef.current.has(storyId),
           });
-          const latestOptimistic = optimisticStoryRef.current.get(story.id);
+          const latestOptimistic = optimisticStoryRef.current.get(storyId);
           if (
             latestOptimistic &&
             latestOptimistic.status !== latestServerStory.status
           ) {
             panelQueries.applyStoryUpdate(latestOptimistic);
           } else {
-            optimisticStoryRef.current.set(story.id, latestServerStory);
+            optimisticStoryRef.current.set(storyId, latestServerStory);
           }
         } catch {
           retryRequestRef.current = () =>
             handleStatusChange(latestServerStory, queuedStatus);
+          pendingStatusRef.current.delete(storyId);
           panelQueries.applyStoryUpdate(latestServerStory);
-          optimisticStoryRef.current.delete(story.id);
           break;
         }
       }
     } finally {
-      processingStoryIdsRef.current.delete(story.id);
-      pendingStatusRef.current.delete(story.id);
-      optimisticStoryRef.current.delete(story.id);
+      processingStoryIdsRef.current.delete(storyId);
+      pendingStatusRef.current.delete(storyId);
+      optimisticStoryRef.current.delete(storyId);
     }
   };
+
+  const flushPendingStatusRef = useRef(flushPendingStatus);
+  flushPendingStatusRef.current = flushPendingStatus;
+  useEffect(() => {
+    const timers = statusDebounceTimersRef.current;
+    return () => {
+      for (const [storyId, timer] of timers) {
+        clearTimeout(timer);
+        void flushPendingStatusRef.current(storyId);
+      }
+      timers.clear();
+    };
+  }, []);
 
   // --- Delete ---
 

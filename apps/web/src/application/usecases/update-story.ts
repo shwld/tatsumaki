@@ -6,6 +6,7 @@ import {
   listAllowedStoryStatusTransitions,
   requiresEstimateForTransition,
   resolveStoryIsIcebox,
+  resolveStoryStatusPath,
   type Story,
   type StoryStatus,
 } from "../../domain/entities/story";
@@ -105,6 +106,29 @@ export function checkStoryStatusChange(
   }
   if (requiresEstimateForTransition(target, storyPoint, story.type)) {
     return { code: "ESTIMATE_REQUIRED_ERROR", targetStatus: target };
+  }
+  return null;
+}
+
+/**
+ * Validates every step of the path to `target` before anything is saved, so a
+ * multi-step change never stops half way for a reason known up front.
+ */
+export function checkStoryStatusPath(
+  story: Pick<Story, "status" | "type" | "storyPoint">,
+  target: StoryStatus,
+  storyPoint: number | null = story.storyPoint,
+): EstimateRequiredError | null {
+  for (const hop of resolveStoryStatusPath(story.status, target)) {
+    if (requiresEstimateForTransition(hop, storyPoint, story.type)) {
+      return { code: "ESTIMATE_REQUIRED_ERROR", targetStatus: hop };
+    }
+  }
+  if (story.status === target) {
+    const sameStatusError = checkStoryStatusChange(story, target, storyPoint);
+    return sameStatusError?.code === "ESTIMATE_REQUIRED_ERROR"
+      ? sameStatusError
+      : null;
   }
   return null;
 }
@@ -267,8 +291,11 @@ export async function updateStory(
     ? normalizedStoryPoint.value
     : currentResult.value.storyPoint;
 
+  const statusPath = normalizedStatus?.isOk()
+    ? resolveStoryStatusPath(currentResult.value.status, normalizedStatus.value)
+    : [];
   if (normalizedStatus?.isOk()) {
-    const statusError = checkStoryStatusChange(
+    const statusError = checkStoryStatusPath(
       currentResult.value,
       normalizedStatus.value,
       effectiveStoryPoint,
@@ -276,6 +303,36 @@ export async function updateStory(
     if (statusError) {
       return err(statusError);
     }
+  }
+
+  if (statusPath.length > 1) {
+    // Every other field goes with the first step: it is the only step that can
+    // still be rejected for a reason other than the status, so a failure never
+    // leaves the story half way along the path.
+    const [firstStatus, ...restStatuses] = statusPath;
+    let stepResult = await updateStory(
+      repository,
+      activityRepository,
+      { ...input, status: firstStatus },
+      options,
+    );
+    for (const nextStatus of restStatuses) {
+      if (stepResult.isErr()) {
+        return stepResult;
+      }
+      stepResult = await updateStory(
+        repository,
+        activityRepository,
+        {
+          projectId: input.projectId,
+          id: input.id,
+          status: nextStatus,
+          actor: input.actor,
+        },
+        options,
+      );
+    }
+    return stepResult;
   }
 
   const normalizedLabelIds = {

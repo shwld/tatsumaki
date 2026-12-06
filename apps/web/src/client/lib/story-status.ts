@@ -1,5 +1,4 @@
 import {
-  canTransitionStoryStatus,
   listAllowedStoryStatusTransitions as listAllowedStoryStatusTransitionsInDomain,
   requiresEstimateForTransition,
 } from "../../domain/entities/story";
@@ -76,13 +75,9 @@ export function listAllowedStoryStatusTransitions(
   return listAllowedStoryStatusTransitionsInDomain(status);
 }
 
-export function listSelectableStoryStatuses(
-  status: StoryStatus,
-): StoryStatus[] {
-  return STORY_STATUSES.filter(
-    (candidate) =>
-      candidate === status || canTransitionStoryStatus(status, candidate),
-  );
+/** The server walks the existing transition table, so every status can be chosen directly. */
+export function listSelectableStoryStatuses(): readonly StoryStatus[] {
+  return STORY_STATUSES;
 }
 
 export function formatStoryStatusChangedAt(value: string): string {

@@ -443,4 +443,134 @@ describe("updateStory usecase", () => {
       expect(result.value.status).toBe("Started");
     }
   });
+
+  describe("direct status change across several steps", () => {
+    const actor = { id: "github|member-1", name: "member@example.com" };
+
+    function build(initial: Partial<Story>, failAt?: string) {
+      let current = buildStory(initial);
+      const applied: Array<{ status?: string; storyPoint?: number | null }> =
+        [];
+      const repository = {
+        findById: vi.fn().mockImplementation(async () => ok(current)),
+        update: vi.fn().mockImplementation(async (input) => {
+          if (failAt && input.status === failAt) {
+            return err(STORY_REPOSITORY_ERROR);
+          }
+          applied.push({ status: input.status, storyPoint: input.storyPoint });
+          current = buildStory({
+            ...current,
+            ...(input.status ? { status: input.status } : {}),
+            ...(input.storyPoint !== undefined
+              ? { storyPoint: input.storyPoint }
+              : {}),
+          });
+          return ok(current);
+        }),
+      };
+      const activityRepository = {
+        recordMany: vi.fn().mockResolvedValue(ok(undefined)),
+      };
+      return { repository, activityRepository, applied };
+    }
+
+    it("records one status activity per step", async () => {
+      const { repository, activityRepository } = build({
+        status: "Unstarted",
+        storyPoint: 3,
+      });
+      const result = await updateStory(
+        repository as never,
+        activityRepository as never,
+        { projectId: "project-1", id: "story-1", status: "Accepted", actor },
+      );
+      expect(result.isOk()).toBe(true);
+      const recorded = activityRepository.recordMany.mock.calls.flatMap(
+        ([rows]) => rows.map((row: { newValue: string }) => row.newValue),
+      );
+      expect(recorded).toEqual([
+        "Started",
+        "Finished",
+        "Delivered",
+        "Accepted",
+      ]);
+    });
+
+    it("rejects a feature without an estimate before saving any step", async () => {
+      const { repository, activityRepository, applied } = build({
+        status: "Unstarted",
+        storyPoint: null,
+      });
+      const result = await updateStory(
+        repository as never,
+        activityRepository as never,
+        { projectId: "project-1", id: "story-1", status: "Accepted", actor },
+      );
+      expect(result._unsafeUnwrapErr()).toEqual({
+        code: "ESTIMATE_REQUIRED_ERROR",
+        targetStatus: "Started",
+      });
+      expect(applied).toEqual([]);
+    });
+
+    it("applies a storyPoint sent together with the status to the first step only", async () => {
+      const { repository, activityRepository, applied } = build({
+        status: "Unstarted",
+        storyPoint: null,
+      });
+      const result = await updateStory(
+        repository as never,
+        activityRepository as never,
+        {
+          projectId: "project-1",
+          id: "story-1",
+          status: "Finished",
+          storyPoint: 3,
+          actor,
+        },
+      );
+      expect(result.isOk()).toBe(true);
+      expect(applied[0]).toEqual({ status: "Started", storyPoint: 3 });
+      expect(applied[1]?.status).toBe("Finished");
+    });
+
+    it("sends the other fields with the first step so a rejected field saves no status", async () => {
+      const { repository, activityRepository, applied } = build(
+        { status: "Unstarted", storyPoint: 3 },
+        "Started",
+      );
+      const result = await updateStory(
+        repository as never,
+        activityRepository as never,
+        {
+          projectId: "project-1",
+          id: "story-1",
+          status: "Accepted",
+          labelIds: ["missing-label"],
+          actor,
+        },
+      );
+      expect(result.isErr()).toBe(true);
+      expect(applied).toEqual([]);
+      expect(repository.update.mock.calls).toHaveLength(1);
+      expect(repository.update.mock.calls[0]![0]).toMatchObject({
+        status: "Started",
+        labelIds: ["missing-label"],
+      });
+    });
+
+    it("does not run later steps after a step fails", async () => {
+      const { repository, activityRepository, applied } = build(
+        { status: "Unstarted", storyPoint: 3 },
+        "Finished",
+      );
+      const result = await updateStory(
+        repository as never,
+        activityRepository as never,
+        { projectId: "project-1", id: "story-1", status: "Accepted", actor },
+      );
+      expect(result.isErr()).toBe(true);
+      expect(applied.map((row) => row.status)).toEqual(["Started"]);
+    });
+  });
 });

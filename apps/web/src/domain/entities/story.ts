@@ -93,6 +93,48 @@ export function canTransitionStoryStatus(
   return STORY_STATUS_TRANSITIONS[from].includes(to);
 }
 
+/**
+ * Returns the statuses to pass through, in order and ending at `to`, to move
+ * from `from` along STORY_STATUS_TRANSITIONS. Accepted and Rejected are only
+ * ever the destination, never a stop on the way to another status. A directly
+ * permitted transition is always the single step. Returns [] when from === to.
+ */
+export function resolveStoryStatusPath(
+  from: StoryStatus,
+  to: StoryStatus,
+): StoryStatus[] {
+  if (from === to) {
+    return [];
+  }
+  const previous = new Map<StoryStatus, StoryStatus>();
+  const visited = new Set<StoryStatus>([from]);
+  let frontier: StoryStatus[] = [from];
+  while (frontier.length > 0 && !visited.has(to)) {
+    const next: StoryStatus[] = [];
+    for (const status of frontier) {
+      for (const candidate of STORY_STATUS_TRANSITIONS[status]) {
+        if (visited.has(candidate)) continue;
+        if (candidate !== to && RESOLVED_BLOCKER_STATUSES.includes(candidate)) {
+          continue;
+        }
+        visited.add(candidate);
+        previous.set(candidate, status);
+        next.push(candidate);
+      }
+    }
+    frontier = next;
+  }
+  const path: StoryStatus[] = [];
+  for (
+    let cursor: StoryStatus | undefined = to;
+    cursor !== undefined && cursor !== from;
+    cursor = previous.get(cursor)
+  ) {
+    path.unshift(cursor);
+  }
+  return path;
+}
+
 export const INVALID_STORY_IS_ICEBOX_ERROR =
   "INVALID_STORY_IS_ICEBOX_ERROR" as const;
 
