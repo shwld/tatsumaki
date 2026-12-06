@@ -152,6 +152,9 @@ const SHORTCUT_HELP_ITEM_KEYS = [
   { keyLabel: "?", descriptionKey: "openHelp" },
   { keyLabel: "j / k", descriptionKey: "move" },
   { keyLabel: "c", descriptionKey: "openCreate" },
+  { keyLabel: "i", descriptionKey: "openCreateIcebox" },
+  { keyLabel: "b", descriptionKey: "openCreateBacklog" },
+  { keyLabel: "u", descriptionKey: "openCreateCurrent" },
   { keyLabel: "x", descriptionKey: "toggleSelection" },
   { keyLabel: "1-6", descriptionKey: "changeStatus" },
   {
@@ -189,6 +192,14 @@ function toCreateTargetPanel(
       return null;
   }
 }
+
+const PANEL_CREATE_SHORTCUTS: ReadonlyArray<
+  readonly [string, CreateTargetPanel]
+> = [
+  ["i", "Icebox"],
+  ["b", "Backlog"],
+  ["u", "Current"],
+];
 
 function toCreatePayloadPanel(
   panel: CreateTargetPanel,
@@ -250,10 +261,13 @@ export function StoryMultiPanelScreen() {
     useState<CreateTargetPanel | null>(null);
   const [createTitle, setCreateTitle] = useState("");
   const [createStoryType, setCreateStoryType] = useState<StoryType>("feature");
+  const [createOpenedForCurrent, setCreateOpenedForCurrent] = useState(false);
   const [createReleaseDate, setCreateReleaseDate] = useState("");
   const [createSubmitting, setCreateSubmitting] = useState(false);
   const createSubmittingRef = useRef(false);
   const createFormRef = useRef<HTMLFormElement>(null);
+  const createTargetPanelRef = useRef(createTargetPanel);
+  createTargetPanelRef.current = createTargetPanel;
   const [createError, setCreateError] = useState<InlineCreateError | null>(
     null,
   );
@@ -1408,10 +1422,45 @@ export function StoryMultiPanelScreen() {
     setActiveStoryId(orderedVisibleStories[0]?.id ?? null);
   }, [activeStoryId, orderedVisibleStories]);
 
+  const isNoSearchResults =
+    hasActiveFilters && filteredStories.length === 0 && !hasPanelErrors;
+  const isBoardRendered =
+    !isBootstrapping && !error && !forbidden && !isNoSearchResults;
+  const shortcutCreatePanels = useMemo(() => {
+    // アーカイブの検索結果は Backlog の枠を借りて表示するだけで、作成先ではない。
+    if (!isBoardRendered || isArchivedSearch) {
+      return new Set<CreateTargetPanel | null>();
+    }
+    // 狭い画面では選択中タブのパネルしか描画されず、他を指定するとフォームが見えない。
+    const renderedPanels =
+      breakpoint === "sm"
+        ? [
+            displayVisiblePanels.includes(activeTab)
+              ? activeTab
+              : displayVisiblePanels[0],
+          ]
+        : displayVisiblePanels;
+    return new Set<CreateTargetPanel | null>(
+      renderedPanels.flatMap((panel) =>
+        panel === "CurrentBacklogCombined"
+          ? ["Current", "Backlog"]
+          : panel
+            ? [toCreateTargetPanel(panel)]
+            : [],
+      ),
+    );
+  }, [
+    activeTab,
+    breakpoint,
+    displayVisiblePanels,
+    isArchivedSearch,
+    isBoardRendered,
+  ]);
   const openCreateForm = useCallback(
-    (panel: CreateTargetPanel) => {
+    (panel: CreateTargetPanel, forCurrent = false) => {
       if (readOnly || createSubmittingRef.current) return;
       setCreateTargetPanel((current) => (current === panel ? current : panel));
+      setCreateOpenedForCurrent(forCurrent);
       setCreateError(null);
     },
     [readOnly],
@@ -1422,6 +1471,7 @@ export function StoryMultiPanelScreen() {
     setCreateError(null);
     setCreateTitle("");
     setCreateStoryType("feature");
+    setCreateOpenedForCurrent(false);
     setCreateReleaseDate("");
     setCreateSubmitting(false);
   }, []);
@@ -1528,6 +1578,19 @@ export function StoryMultiPanelScreen() {
     ],
   );
 
+  const openCreateFormByShortcut = useCallback(
+    (panel: CreateTargetPanel, forCurrent = false) => {
+      // 描画されないパネルを指定すると、後で現れたときにフォームが勝手に開く。
+      if (!shortcutCreatePanels.has(panel)) return false;
+      if (document.querySelector("[aria-modal='true']")) return false;
+      if (readOnly || createSubmittingRef.current) return false;
+      openCreateForm(panel, forCurrent);
+      document.getElementById(`create-story-${panel}`)?.focus();
+      return true;
+    },
+    [openCreateForm, readOnly, shortcutCreatePanels],
+  );
+
   const keyboardShortcuts = useMemo<KeyboardShortcut[]>(() => {
     const shortcuts: KeyboardShortcut[] = [
       {
@@ -1554,7 +1617,7 @@ export function StoryMultiPanelScreen() {
         key: "c",
         action: (event) => {
           event.preventDefault();
-          openCreateForm(toolbarDefaultPanel);
+          openCreateFormByShortcut(toolbarDefaultPanel);
         },
         description: "Open inline create form",
       },
@@ -1622,6 +1685,21 @@ export function StoryMultiPanelScreen() {
         description: "Apply bulk status change",
       },
     ];
+    for (const [key, panel] of PANEL_CREATE_SHORTCUTS) {
+      shortcuts.push({
+        key,
+        action: (event) => {
+          event.preventDefault();
+          if (!openCreateFormByShortcut(panel, panel === "Current")) return;
+          if (panel !== "Current") return;
+          // Release は Backlog に作られるので、他のフォームで選んだ種別を持ち込まない。
+          setCreateStoryType((current) =>
+            current === "release" ? "feature" : current,
+          );
+        },
+        description: `Open inline create form in ${panel}`,
+      });
+    }
     for (const [key, status] of SHORTCUT_STATUS_KEYS) {
       shortcuts.push({
         key,
@@ -1647,7 +1725,7 @@ export function StoryMultiPanelScreen() {
     closeCreateForm,
     createTargetPanel,
     handleBulkStatusChange,
-    openCreateForm,
+    openCreateFormByShortcut,
     orderedVisibleStories,
     selectedStoryIds,
     showShortcutHelp,
@@ -1766,11 +1844,15 @@ export function StoryMultiPanelScreen() {
       }
       panelTestIdOverride={panel}
       headerAction={(() => {
-        const targetPanel = toCreateTargetPanel(panel);
+        const targetPanel =
+          panel === "CurrentBacklogCombined" && createTargetPanel === "Backlog"
+            ? "Backlog"
+            : toCreateTargetPanel(panel);
         if (!projectId || !targetPanel) return null;
-        const isOpen = createTargetPanel === targetPanel;
+        const isOpen = createTargetPanel === targetPanel && !isArchivedSearch;
         const canCreateRelease =
-          panel === "Backlog" || panel === "CurrentBacklogCombined";
+          panel === "Backlog" ||
+          (panel === "CurrentBacklogCombined" && !createOpenedForCurrent);
         const selectedType =
           createStoryType === "release" && !canCreateRelease
             ? "feature"
@@ -1788,7 +1870,7 @@ export function StoryMultiPanelScreen() {
               <button
                 type="button"
                 className="ui-focus ui-hit-target text-xs font-medium text-[var(--color-link)] enabled:cursor-pointer enabled:hover:text-[var(--color-link-hover)] enabled:hover:underline disabled:cursor-not-allowed disabled:text-[var(--color-on-disabled)]"
-                disabled={readOnly || createSubmitting}
+                disabled={readOnly || createSubmitting || isArchivedSearch}
               >
                 {t("storyMultiPanelScreen.create.button")}
               </button>
@@ -1798,12 +1880,19 @@ export function StoryMultiPanelScreen() {
               aria-label={t("storyMultiPanelScreen.create.dialogLabel")}
               className="max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[var(--radix-popover-content-available-width)] overflow-y-auto p-2"
               onInteractOutside={(event) => event.preventDefault()}
+              onCloseAutoFocus={(event) => {
+                // 別のパネルのフォームへ切り替えたときは、閉じる側にフォーカスを戻さない。
+                if (createTargetPanelRef.current !== null) {
+                  event.preventDefault();
+                }
+              }}
               onEscapeKeyDown={(event) => {
                 event.preventDefault();
                 if (!createSubmittingRef.current) closeCreateForm();
               }}
             >
               <form
+                key={targetPanel}
                 ref={createFormRef}
                 className="flex flex-col gap-2"
                 onSubmit={(event) => {
@@ -2490,11 +2579,7 @@ export function StoryMultiPanelScreen() {
         ) : null}
 
         {/* Panel area */}
-        {!isBootstrapping &&
-        !error &&
-        hasActiveFilters &&
-        filteredStories.length === 0 &&
-        !hasPanelErrors ? (
+        {!isBootstrapping && !error && isNoSearchResults ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="text-sm text-gray-700">
               {t("storyMultiPanelScreen.search.noResults")}
@@ -2509,13 +2594,7 @@ export function StoryMultiPanelScreen() {
           </div>
         ) : null}
 
-        {!isBootstrapping &&
-        !error &&
-        !(
-          hasActiveFilters &&
-          filteredStories.length === 0 &&
-          !hasPanelErrors
-        ) ? (
+        {isBoardRendered ? (
           <StoryDragProvider value={dragState}>
             <DndContext
               sensors={sensors}

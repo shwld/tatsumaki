@@ -27,11 +27,24 @@ function isEditableTarget(target: EventTarget | null): boolean {
   );
 }
 
+// メニューは文字キーを項目の頭文字移動に使うので、画面のショートカットを重ねない。
+function isMenuTypeahead(event: KeyboardEvent): boolean {
+  return (
+    !event.ctrlKey &&
+    !event.metaKey &&
+    event.target instanceof HTMLElement &&
+    Boolean(event.target.closest("[role='menu']"))
+  );
+}
+
 export function useKeyboardShortcuts(shortcuts: KeyboardShortcut[]) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       for (const shortcut of shortcuts) {
-        if (!shortcut.allowInInput && isEditableTarget(event.target)) {
+        if (
+          !shortcut.allowInInput &&
+          (isEditableTarget(event.target) || isMenuTypeahead(event))
+        ) {
           continue;
         }
         if (shortcut.key.toLowerCase() !== event.key.toLowerCase()) {
