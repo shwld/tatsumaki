@@ -1870,6 +1870,7 @@ export function StoryMultiPanelScreen() {
               <button
                 type="button"
                 className="ui-focus ui-hit-target text-xs font-medium text-[var(--color-link)] enabled:cursor-pointer enabled:hover:text-[var(--color-link-hover)] enabled:hover:underline disabled:cursor-not-allowed disabled:text-[var(--color-on-disabled)]"
+                aria-label={t("storyMultiPanelScreen.create.buttonLabel")}
                 disabled={readOnly || createSubmitting || isArchivedSearch}
               >
                 {t("storyMultiPanelScreen.create.button")}

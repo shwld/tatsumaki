@@ -16,7 +16,7 @@ for (const theme of themeVariants) {
     await page.goto("/projects/project-1");
     await expect(page.getByTestId("multi-panel-layout")).toBeVisible();
     await page
-      .getByRole("button", { name: "+ ストーリーを追加" })
+      .getByRole("button", { name: "ストーリーを追加" })
       .first()
       .click();
     await expect(page.getByPlaceholder("タイトルを入力")).toBeVisible();
