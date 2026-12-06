@@ -1424,7 +1424,8 @@ export function StoryMultiPanelScreen() {
 
   const isNoSearchResults =
     hasActiveFilters && filteredStories.length === 0 && !hasPanelErrors;
-  const isBoardRendered = !isBootstrapping && !error && !isNoSearchResults;
+  const isBoardRendered =
+    !isBootstrapping && !error && !forbidden && !isNoSearchResults;
   const shortcutCreatePanels = useMemo(() => {
     // アーカイブの検索結果は Backlog の枠を借りて表示するだけで、作成先ではない。
     if (!isBoardRendered || isArchivedSearch) {

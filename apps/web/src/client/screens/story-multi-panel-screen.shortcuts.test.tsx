@@ -380,6 +380,35 @@ describe("StoryMultiPanelScreen shortcuts", () => {
     expect(createDialog()).not.toBeInTheDocument();
   });
 
+  it("does not queue a form on the permission-denied screen", async () => {
+    const baseFetch = createStoryMultiPanelFetchMock();
+    let denied = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        if (denied && url.startsWith(`/api/projects/${PROJECT_ID}/stories`)) {
+          return new Response(JSON.stringify({ error: "forbidden" }), {
+            status: 403,
+          });
+        }
+        return baseFetch(input, init);
+      }),
+    );
+    renderStoryMultiPanel();
+    const retry = await screen.findByRole("button", { name: /再試行/ });
+
+    press("b");
+    denied = false;
+    await userEvent.click(retry);
+
+    expect(
+      (await screen.findAllByRole("button", { name: "+ ストーリーを追加" }))
+        .length,
+    ).toBeGreaterThan(0);
+    expect(createDialog()).not.toBeInTheDocument();
+  });
+
   it("does not open a form in a read-only project", async () => {
     usage.readOnly = true;
     showAllCreatePanels();
