@@ -256,8 +256,11 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     renderStoryMultiPanel();
 
     expect(await screen.findByText("Backlog story")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "ストーリーを追加" })[0],
+    ).toHaveTextContent("+ 追加");
     await userEvent.click(
-      screen.getAllByRole("button", { name: "+ ストーリーを追加" })[0]!,
+      screen.getAllByRole("button", { name: "ストーリーを追加" })[0]!,
     );
 
     expect(
@@ -377,11 +380,11 @@ describe("StoryMultiPanelScreen UI contracts", () => {
 
     const doneHeader = screen.getByTestId("panel-Done");
     expect(
-      within(doneHeader).queryByRole("button", { name: "+ ストーリーを追加" }),
+      within(doneHeader).queryByRole("button", { name: "ストーリーを追加" }),
     ).not.toBeInTheDocument();
 
     const addButtons = screen.getAllByRole("button", {
-      name: "+ ストーリーを追加",
+      name: "ストーリーを追加",
     });
     await userEvent.click(addButtons[addButtons.length - 1]!);
     expect(
@@ -552,7 +555,7 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     expect(await screen.findByText("Backlog story")).toBeInTheDocument();
     await userEvent.click(
       within(screen.getByTestId(`panel-${panel}`)).getByRole("button", {
-        name: "+ ストーリーを追加",
+        name: "ストーリーを追加",
       }),
     );
   };
@@ -718,13 +721,13 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     await userEvent.keyboard("{Escape}");
     const currentAddStory = within(
       screen.getByTestId("panel-Current"),
-    ).getByRole("button", { name: "+ ストーリーを追加" });
+    ).getByRole("button", { name: "ストーリーを追加" });
     expect(currentAddStory).toBeDisabled();
     await userEvent.click(screen.getByTestId("panel-Backlog"));
     await userEvent.keyboard("c");
     const backlogAddStory = within(
       screen.getByTestId("panel-Backlog"),
-    ).getByRole("button", { name: "+ ストーリーを追加" });
+    ).getByRole("button", { name: "ストーリーを追加" });
     const dialog = screen.getByRole("dialog", { name: "新規ストーリー作成" });
     expect(backlogAddStory).toHaveAttribute("aria-controls", dialog.id);
     expect(backlogAddStory).toHaveAttribute("aria-expanded", "true");
@@ -794,7 +797,7 @@ describe("StoryMultiPanelScreen UI contracts", () => {
 
     expect(await screen.findByText("Backlog story")).toBeInTheDocument();
     await userEvent.click(
-      screen.getAllByRole("button", { name: "+ ストーリーを追加" })[0]!,
+      screen.getAllByRole("button", { name: "ストーリーを追加" })[0]!,
     );
     await userEvent.type(
       screen.getByPlaceholderText("タイトルを入力"),

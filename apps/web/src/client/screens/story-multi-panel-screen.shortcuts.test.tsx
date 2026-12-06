@@ -361,7 +361,7 @@ describe("StoryMultiPanelScreen shortcuts", () => {
 
     expect(createDialog()).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "+ ストーリーを追加" }),
+      screen.getByRole("button", { name: "ストーリーを追加" }),
     ).toBeDisabled();
   });
 
@@ -403,7 +403,7 @@ describe("StoryMultiPanelScreen shortcuts", () => {
     await userEvent.click(retry);
 
     expect(
-      (await screen.findAllByRole("button", { name: "+ ストーリーを追加" }))
+      (await screen.findAllByRole("button", { name: "ストーリーを追加" }))
         .length,
     ).toBeGreaterThan(0);
     expect(createDialog()).not.toBeInTheDocument();

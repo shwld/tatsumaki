@@ -29,7 +29,8 @@ export const storyMultiPanelScreenJa = {
         "Current イテレーションがないため Current への作成はできません。Backlog か Icebox を利用してください。",
       invalidResponse: "作成レスポンスが不正です。再試行してください。",
       requestFailed: "ストーリーの作成に失敗しました。再度お試しください。",
-      button: "+ ストーリーを追加",
+      button: "+ 追加",
+      buttonLabel: "ストーリーを追加",
       dialogLabel: "新規ストーリー作成",
       type: "種別",
       types: {
@@ -198,7 +199,8 @@ export const storyMultiPanelScreenEn = {
         "Cannot create in Current because there is no current iteration. Use Backlog or Icebox instead.",
       invalidResponse: "The create response was invalid. Please try again.",
       requestFailed: "Failed to create story. Please try again.",
-      button: "+ Add Story",
+      button: "+ Add",
+      buttonLabel: "Add story",
       dialogLabel: "Create story",
       type: "Type",
       types: {
