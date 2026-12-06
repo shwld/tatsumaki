@@ -59,4 +59,12 @@ describe("LabelMultiSelect", () => {
     expect(screen.getByRole("button", { name: "ラベルを選択" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "urgent を削除" })).toBeNull();
   });
+
+  it("uses the shared disabled button tokens instead of an opacity fade", () => {
+    renderSelect({ selectedLabelIds: [], disabled: true });
+
+    const open = screen.getByRole("button", { name: "ラベルを選択" });
+    expect(open).toHaveClass("ui-button");
+    expect(open.className).not.toContain("opacity-50");
+  });
 });

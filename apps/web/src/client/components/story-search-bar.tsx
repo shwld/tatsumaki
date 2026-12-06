@@ -354,7 +354,7 @@ export const StorySearchBar = memo(function StorySearchBar({
             type="button"
             onClick={handleSave}
             disabled={!saveName.trim()}
-            className="rounded-md bg-primary px-3 py-1 text-xs text-primary-foreground disabled:opacity-50"
+            className="ui-focus ui-button ui-button--primary ui-button--compact"
           >
             {t("storyMultiPanelScreen.search.save")}
           </button>
