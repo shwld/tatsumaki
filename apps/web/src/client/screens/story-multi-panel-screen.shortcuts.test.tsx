@@ -360,6 +360,9 @@ describe("StoryMultiPanelScreen shortcuts", () => {
     }
 
     expect(createDialog()).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "+ ストーリーを追加" }),
+    ).toBeDisabled();
   });
 
   it("does not queue a form while the search has no results", async () => {
