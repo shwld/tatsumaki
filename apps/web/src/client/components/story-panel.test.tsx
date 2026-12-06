@@ -117,7 +117,7 @@ describe("StoryPanel", () => {
   it("renders panel header with label and count", () => {
     renderPanel();
 
-    const panelLabel = screen.getByText("Current Iteration");
+    const panelLabel = screen.getByText("Current");
     expect(panelLabel).toBeInTheDocument();
     expect(screen.getByText("1")).toBeInTheDocument();
     expect(panelLabel.closest("header")?.className).toContain("sticky");
