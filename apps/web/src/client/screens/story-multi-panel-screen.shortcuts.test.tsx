@@ -322,6 +322,21 @@ describe("StoryMultiPanelScreen shortcuts", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("does not change an open draft when the project turns read-only", async () => {
+    combineCurrentBacklog();
+    stubStoryCreate();
+    await renderBoard();
+    press("b");
+    await userEvent.selectOptions(screen.getByLabelText("種別"), "release");
+    usage.readOnly = true;
+    fireEvent.keyDown(window, { key: "?", shiftKey: true });
+    fireEvent.keyDown(window, { key: "?", shiftKey: true });
+
+    press("u");
+
+    expect(screen.getByLabelText("種別")).toHaveValue("release");
+  });
+
   it("does not open a form over archived search results", async () => {
     stubStoryCreate();
     renderStoryMultiPanel(`/projects/${PROJECT_ID}/stories?q=is%3Aarchived`);

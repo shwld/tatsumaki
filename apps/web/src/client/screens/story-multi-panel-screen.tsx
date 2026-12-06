@@ -1582,11 +1582,11 @@ export function StoryMultiPanelScreen() {
       // 描画されないパネルを指定すると、後で現れたときにフォームが勝手に開く。
       if (!shortcutCreatePanels.has(panel)) return false;
       if (document.querySelector("[aria-modal='true']")) return false;
-      if (createSubmittingRef.current) return false;
+      if (readOnly || createSubmittingRef.current) return false;
       openCreateForm(panel, forCurrent);
       return true;
     },
-    [openCreateForm, shortcutCreatePanels],
+    [openCreateForm, readOnly, shortcutCreatePanels],
   );
 
   const keyboardShortcuts = useMemo<KeyboardShortcut[]>(() => {
