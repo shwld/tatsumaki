@@ -215,7 +215,7 @@ describe("StoryPanel", () => {
 
     expect(screen.getByText(/My Story/)).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "#1 をコピー" }),
+      screen.getByRole("button", { name: "#1 の URL をコピー" }),
     ).toBeInTheDocument();
   });
 
@@ -447,7 +447,7 @@ describe("StoryPanel", () => {
     expect(onToggleExpand).toHaveBeenCalledWith("s-accepted-toggle");
     expect(onToggleExpand).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "#1 をコピー" }));
+    fireEvent.click(screen.getByRole("button", { name: "#1 の URL をコピー" }));
     expect(onToggleExpand).toHaveBeenCalledTimes(1);
   });
 
@@ -848,7 +848,7 @@ describe("StoryPanel", () => {
     expect(onToggleExpand).not.toHaveBeenCalled();
   });
 
-  it("copies story number without toggling expand when clicking number pill", () => {
+  it("copies story URL without toggling expand when clicking number pill", () => {
     const onToggleExpand = vi.fn();
     const writeText = vi.fn(async () => undefined);
     Object.assign(navigator, {
@@ -860,9 +860,13 @@ describe("StoryPanel", () => {
       onToggleExpand,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "#244 をコピー" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "#244 の URL をコピー" }),
+    );
 
-    expect(writeText).toHaveBeenCalledWith("244");
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/projects/p1/stories/244`,
+    );
     expect(onToggleExpand).not.toHaveBeenCalled();
   });
 
@@ -888,10 +892,14 @@ describe("StoryPanel", () => {
       stories: [makeStory({ status: "Accepted", storyNumber: 259 })],
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "#259 をコピー" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "#259 の URL をコピー" }),
+    );
 
-    expect(writeText).toHaveBeenCalledWith("259");
-    expect(await screen.findByText("番号をコピーしました")).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/projects/p1/stories/259`,
+    );
+    expect(await screen.findByText("URL をコピーしました")).toBeInTheDocument();
   });
 
   it("shows error toast when accepted story number copy fails", async () => {
@@ -905,11 +913,15 @@ describe("StoryPanel", () => {
       stories: [makeStory({ status: "Accepted", storyNumber: 267 })],
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "#267 をコピー" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "#267 の URL をコピー" }),
+    );
 
-    expect(writeText).toHaveBeenCalledWith("267");
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/projects/p1/stories/267`,
+    );
     expect(
-      await screen.findByText("番号のコピーに失敗しました"),
+      await screen.findByText("URL のコピーに失敗しました"),
     ).toBeInTheDocument();
   });
 

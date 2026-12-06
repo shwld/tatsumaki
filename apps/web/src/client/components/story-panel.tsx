@@ -37,6 +37,7 @@ import {
   groupStoriesByIteration,
 } from "../lib/story-panel-grouping";
 import { useProjectReadOnly } from "../contexts/project-usage-context";
+import { projectStoryDetailPath } from "../lib/story-routes";
 import { useToast } from "../contexts/toast-context";
 import { useStoryDragState } from "../contexts/story-drag-context";
 import { useStoryPatch } from "../hooks/use-story-patch";
@@ -194,11 +195,19 @@ const StoryBlockStateBadges = memo(function StoryBlockStateBadges({
   );
 });
 
-async function copyStoryNumberToClipboard(storyNumber: number) {
+async function copyStoryUrlToClipboard(story: {
+  projectId: string;
+  storyNumber: number;
+}) {
   if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
     throw new Error("Clipboard API is unavailable");
   }
-  await navigator.clipboard.writeText(String(storyNumber));
+  await navigator.clipboard.writeText(
+    `${window.location.origin}${projectStoryDetailPath(
+      story.projectId,
+      String(story.storyNumber),
+    )}`,
+  );
 }
 
 const StoryCardRelease = memo(function StoryCardRelease({
@@ -335,17 +344,17 @@ const StoryCardAccepted = memo(function StoryCardAccepted({
             <button
               type="button"
               className="ui-focus ui-hit-target mr-1.5 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200 align-middle"
-              aria-label={t("storyPanel.copyStoryNumber", {
+              aria-label={t("storyPanel.copyStoryUrl", {
                 storyNumber: story.storyNumber,
               })}
               onClick={(event) => {
                 event.stopPropagation();
-                void copyStoryNumberToClipboard(story.storyNumber)
+                void copyStoryUrlToClipboard(story)
                   .then(() => {
-                    showToast("success", t("storyPanel.copyNumberSuccess"));
+                    showToast("success", t("storyPanel.copyUrlSuccess"));
                   })
                   .catch(() => {
-                    showToast("error", t("storyPanel.copyNumberFailed"));
+                    showToast("error", t("storyPanel.copyUrlFailed"));
                   });
               }}
             >
@@ -511,14 +520,12 @@ const StoryCardStaticMeta = memo(function StoryCardStaticMeta({
             <button
               type="button"
               className="ui-focus ui-hit-target mr-1.5 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200"
-              aria-label={t("storyPanel.copyStoryNumber", {
+              aria-label={t("storyPanel.copyStoryUrl", {
                 storyNumber: story.storyNumber,
               })}
               onClick={(event) => {
                 event.stopPropagation();
-                void copyStoryNumberToClipboard(story.storyNumber).catch(
-                  () => {},
-                );
+                void copyStoryUrlToClipboard(story).catch(() => {});
               }}
             >
               #{story.storyNumber}
@@ -821,17 +828,17 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
                 <button
                   type="button"
                   className="ui-focus ui-hit-target mr-1.5 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200"
-                  aria-label={t("storyPanel.copyStoryNumber", {
+                  aria-label={t("storyPanel.copyStoryUrl", {
                     storyNumber: story.storyNumber,
                   })}
                   onClick={(event) => {
                     event.stopPropagation();
-                    void copyStoryNumberToClipboard(story.storyNumber)
+                    void copyStoryUrlToClipboard(story)
                       .then(() => {
-                        showToast("success", t("storyPanel.copyNumberSuccess"));
+                        showToast("success", t("storyPanel.copyUrlSuccess"));
                       })
                       .catch(() => {
-                        showToast("error", t("storyPanel.copyNumberFailed"));
+                        showToast("error", t("storyPanel.copyUrlFailed"));
                       });
                   }}
                 >
