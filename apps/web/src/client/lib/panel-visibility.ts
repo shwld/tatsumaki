@@ -5,7 +5,7 @@ export type PanelType = (typeof PANEL_TYPES)[number];
 
 export const PANEL_LABELS: Record<PanelType, string> = {
   Done: "Done",
-  Current: "Current Iteration",
+  Current: "Current",
   Backlog: "Backlog",
   Icebox: "Icebox",
 };
