@@ -1325,7 +1325,7 @@ describe("story routes", () => {
     });
   });
 
-  it("rejects a status change that skips Started with transition guidance", async () => {
+  it("does not let a status change skip the estimate required to start", async () => {
     const projectId = await createProject();
 
     const createResponse = await fetchWithAuth(storiesApiPath(projectId), {
@@ -1352,7 +1352,8 @@ describe("story routes", () => {
 
       expect(updateResponse.status).toBe(409);
       expect(await updateResponse.json()).toEqual({
-        error: `Cannot change status from Unstarted to ${status}. Move to one of: Started before choosing ${status}.`,
+        error:
+          "Cannot change status to Started without an estimate. Please set a story point first.",
       });
     }
 
@@ -1521,7 +1522,7 @@ describe("story routes", () => {
     });
   });
 
-  it("rejects moving an Accepted story directly to Delivered", async () => {
+  it("moves an Accepted story to Delivered through Started and Finished", async () => {
     const projectId = await createProject();
 
     const createResponse = await fetchWithAuth(storiesApiPath(projectId), {
@@ -1529,7 +1530,8 @@ describe("story routes", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         title: "Accepted story",
-        description: "Forbidden rollback target",
+        description: "Rollback target",
+        storyPoint: 3,
       }),
     });
     const created = (await createResponse.json()) as {
@@ -1546,10 +1548,9 @@ describe("story routes", () => {
       },
     );
 
-    expect(updateResponse.status).toBe(409);
+    expect(updateResponse.status).toBe(200);
     expect(await updateResponse.json()).toEqual({
-      error:
-        "Cannot change status from Accepted to Delivered. Move to one of: Unstarted, Started before choosing Delivered.",
+      story: expect.objectContaining({ status: "Delivered" }),
     });
   });
 

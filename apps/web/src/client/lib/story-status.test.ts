@@ -35,18 +35,14 @@ describe("getWorkflowActions", () => {
 });
 
 describe("listSelectableStoryStatuses", () => {
-  it("returns only the current status and allowed transitions for Unstarted", () => {
-    expect(listSelectableStoryStatuses("Unstarted")).toEqual([
+  it("returns every status so that a target status can be chosen directly", () => {
+    expect(listSelectableStoryStatuses()).toEqual([
       "Unstarted",
       "Started",
-    ]);
-  });
-
-  it("returns only the current status and allowed transitions for Accepted", () => {
-    expect(listSelectableStoryStatuses("Accepted")).toEqual([
-      "Unstarted",
-      "Started",
+      "Finished",
+      "Delivered",
       "Accepted",
+      "Rejected",
     ]);
   });
 });

@@ -79,17 +79,15 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     );
   });
 
-  it("preserves each rapid status transition while the first save is pending", async () => {
-    const story = BASE_STORIES[1]!;
+  function stubStatusPatches(
+    story: (typeof BASE_STORIES)[number],
+    respond: (status: string, count: number) => Promise<Response> | Response,
+  ) {
     const baseFetch = createStoryMultiPanelFetchMock({ stories: [story] });
-    let resolveFirst!: (response: Response) => void;
-    const firstResponse = new Promise<Response>((resolve) => {
-      resolveFirst = resolve;
-    });
     const statuses: string[] = [];
-    let serverStatus = story.status;
-    const fetchMock = vi.fn(
-      async (input: string | URL | Request, init?: RequestInit) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
         if (
           String(input) === `/api/projects/${PROJECT_ID}/stories/2` &&
           init?.method === "PATCH"
@@ -98,144 +96,86 @@ describe("StoryMultiPanelScreen UI contracts", () => {
             status: string;
           };
           statuses.push(status);
-          if (statuses.length === 1) return firstResponse;
-          if (serverStatus === "Finished" && status !== "Delivered") {
-            return new Response(
-              JSON.stringify({ error: "Invalid transition" }),
-              { status: 422 },
-            );
-          }
-          serverStatus = status as typeof serverStatus;
-          return new Response(JSON.stringify({ story: { ...story, status } }), {
-            status: 200,
-          });
+          return respond(status, statuses.length);
         }
         return baseFetch(input, init);
-      },
+      }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    return statuses;
+  }
+
+  const okResponse = (story: object, status: string) =>
+    new Response(JSON.stringify({ story: { ...story, status } }), {
+      status: 200,
+    });
+
+  it("sends only the final status of rapid operations", async () => {
+    const story = BASE_STORIES[1]!;
+    const statuses = stubStatusPatches(story, (status) =>
+      okResponse(story, status),
+    );
     renderStoryMultiPanel();
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     fireEvent.click(await screen.findByRole("button", { name: "Deliver" }));
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
-    expect(statuses).toEqual(["Finished"]);
-    await act(async () => {
-      serverStatus = "Finished";
-      resolveFirst(
-        new Response(
-          JSON.stringify({ story: { ...story, status: "Finished" } }),
-          { status: 200 },
-        ),
-      );
-    });
-    await waitFor(() =>
-      expect(statuses).toEqual(["Finished", "Delivered", "Accepted"]),
-    );
-    await waitFor(() => expect(serverStatus).toBe("Accepted"));
+    await waitFor(() => expect(statuses).toEqual(["Accepted"]));
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    expect(statuses).toEqual(["Accepted"]);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("keeps the latest optimistic status while earlier saves of a rapid sequence resolve", async () => {
+  it("sends the latest status after an in-flight save resolves", async () => {
     const story = BASE_STORIES[1]!;
-    const baseFetch = createStoryMultiPanelFetchMock({ stories: [story] });
     const pending: Array<(response: Response) => void> = [];
-    const statuses: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-        if (
-          String(input) === `/api/projects/${PROJECT_ID}/stories/2` &&
-          init?.method === "PATCH"
-        ) {
-          const { status } = JSON.parse(String(init.body)) as {
-            status: string;
-          };
-          statuses.push(status);
-          return new Promise<Response>((resolve) => {
-            pending.push(resolve);
-          });
-        }
-        return baseFetch(input, init);
-      }),
+    const statuses = stubStatusPatches(
+      story,
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.push(resolve);
+        }),
     );
-    const respondWith = async (status: string) => {
-      const resolve = pending.shift()!;
-      await act(async () => {
-        resolve(
-          new Response(JSON.stringify({ story: { ...story, status } }), {
-            status: 200,
-          }),
-        );
-      });
-      await act(() => new Promise((r) => setTimeout(r, 0)));
-    };
     renderStoryMultiPanel();
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(statuses).toEqual(["Finished"]));
     fireEvent.click(await screen.findByRole("button", { name: "Deliver" }));
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Accept" })).toBeNull(),
-    );
-
-    await respondWith("Finished");
-    await waitFor(() => expect(statuses).toEqual(["Finished", "Delivered"]));
-    expect(screen.queryByRole("button", { name: "Deliver" })).toBeNull();
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    expect(statuses).toEqual(["Finished"]);
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
 
-    await respondWith("Delivered");
-    await waitFor(() =>
-      expect(statuses).toEqual(["Finished", "Delivered", "Accepted"]),
-    );
-    expect(screen.queryByRole("button", { name: "Deliver" })).toBeNull();
+    await act(async () => pending.shift()!(okResponse(story, "Finished")));
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Accepted"]));
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
-
-    await respondWith("Accepted");
-    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    await act(async () => pending.shift()!(okResponse(story, "Accepted")));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("drops dependent transitions and retries from the last saved status after a failure", async () => {
+  it("drops later operations and retries the failed final status", async () => {
     const story = BASE_STORIES[1]!;
-    const baseFetch = createStoryMultiPanelFetchMock({ stories: [story] });
-    let rejectFirst!: (response: Response) => void;
-    const firstResponse = new Promise<Response>((resolve) => {
-      rejectFirst = resolve;
-    });
-    const statuses: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-        if (
-          String(input) === `/api/projects/${PROJECT_ID}/stories/2` &&
-          init?.method === "PATCH"
-        ) {
-          const { status } = JSON.parse(String(init.body)) as {
-            status: string;
-          };
-          statuses.push(status);
-          if (statuses.length === 1) return firstResponse;
-          return new Response(JSON.stringify({ story: { ...story, status } }), {
-            status: 200,
-          });
-        }
-        return baseFetch(input, init);
-      }),
+    const statuses = stubStatusPatches(story, (status, count) =>
+      count === 1
+        ? new Response(JSON.stringify({ error: "Failed" }), { status: 500 })
+        : okResponse(story, status),
     );
     renderStoryMultiPanel();
     fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
     fireEvent.click(await screen.findByRole("button", { name: "Deliver" }));
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
-    await act(async () => {
-      rejectFirst(
-        new Response(JSON.stringify({ error: "Failed" }), { status: 500 }),
-      );
-    });
-    expect(statuses).toEqual(["Finished"]);
+    await waitFor(() => expect(statuses).toEqual(["Accepted"]));
     fireEvent.click(await screen.findByRole("button", { name: "再試行" }));
-    await waitFor(() => expect(statuses).toEqual(["Finished", "Finished"]));
-    expect(
-      await screen.findByRole("button", { name: "Deliver" }),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(statuses).toEqual(["Accepted", "Accepted"]));
+  });
+
+  it("sends an unsent operation when the screen is left", async () => {
+    const story = BASE_STORIES[1]!;
+    const statuses = stubStatusPatches(story, (status) =>
+      okResponse(story, status),
+    );
+    const view = renderStoryMultiPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
+    expect(statuses).toEqual([]);
+    view.unmount();
+    await waitFor(() => expect(statuses).toEqual(["Finished"]));
   });
 
   it("shows Current/Backlog by default and keeps Done/Icebox hidden", async () => {

@@ -6,6 +6,7 @@ import {
   listAllowedStoryStatusTransitions,
   requiresEstimateForTransition,
   resolveStoryIsIcebox,
+  resolveStoryStatusPath,
   type Story,
   type StoryStatus,
 } from "../../domain/entities/story";
@@ -105,6 +106,29 @@ export function checkStoryStatusChange(
   }
   if (requiresEstimateForTransition(target, storyPoint, story.type)) {
     return { code: "ESTIMATE_REQUIRED_ERROR", targetStatus: target };
+  }
+  return null;
+}
+
+/**
+ * Validates every step of the path to `target` before anything is saved, so a
+ * multi-step change never stops half way for a reason known up front.
+ */
+export function checkStoryStatusPath(
+  story: Pick<Story, "status" | "type" | "storyPoint">,
+  target: StoryStatus,
+  storyPoint: number | null = story.storyPoint,
+): EstimateRequiredError | null {
+  for (const hop of resolveStoryStatusPath(story.status, target)) {
+    if (requiresEstimateForTransition(hop, storyPoint, story.type)) {
+      return { code: "ESTIMATE_REQUIRED_ERROR", targetStatus: hop };
+    }
+  }
+  if (story.status === target) {
+    const sameStatusError = checkStoryStatusChange(story, target, storyPoint);
+    return sameStatusError?.code === "ESTIMATE_REQUIRED_ERROR"
+      ? sameStatusError
+      : null;
   }
   return null;
 }
@@ -216,7 +240,7 @@ export async function updateStory(
     return err(NO_STORY_FIELDS_TO_UPDATE_ERROR);
   }
 
-  const currentResult = await repository.findById(input.projectId, input.id);
+  let currentResult = await repository.findById(input.projectId, input.id);
   if (currentResult.isErr()) {
     return err(currentResult.error);
   }
@@ -267,8 +291,11 @@ export async function updateStory(
     ? normalizedStoryPoint.value
     : currentResult.value.storyPoint;
 
+  const statusPath = normalizedStatus?.isOk()
+    ? resolveStoryStatusPath(currentResult.value.status, normalizedStatus.value)
+    : [];
   if (normalizedStatus?.isOk()) {
-    const statusError = checkStoryStatusChange(
+    const statusError = checkStoryStatusPath(
       currentResult.value,
       normalizedStatus.value,
       effectiveStoryPoint,
@@ -320,6 +347,36 @@ export async function updateStory(
   });
   if (resolvedIsIcebox.isErr()) {
     return err(resolvedIsIcebox.error);
+  }
+
+  const intermediateStatuses = statusPath.slice(0, -1);
+  for (const [index, hop] of intermediateStatuses.entries()) {
+    const hopResult = await updateStory(
+      repository,
+      activityRepository,
+      {
+        projectId: input.projectId,
+        id: input.id,
+        status: hop,
+        ...(index === 0 && normalizedStoryPoint?.isOk()
+          ? { storyPoint: normalizedStoryPoint.value }
+          : {}),
+        actor: input.actor,
+      },
+      options,
+    );
+    if (hopResult.isErr()) {
+      return err(hopResult.error);
+    }
+  }
+  if (intermediateStatuses.length > 0) {
+    currentResult = await repository.findById(input.projectId, input.id);
+    if (currentResult.isErr()) {
+      return err(currentResult.error);
+    }
+    if (!currentResult.value) {
+      return err(STORY_NOT_FOUND_ERROR);
+    }
   }
 
   const result = await repository.update({

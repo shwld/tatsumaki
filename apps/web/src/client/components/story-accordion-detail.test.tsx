@@ -364,11 +364,15 @@ describe("StoryAccordionDetail", () => {
 
     const statusSelect = screen.getByLabelText("ステータス");
     expect(statusSelect).toHaveValue("Started");
-    expect(screen.getByRole("option", { name: "着手中" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "未着手" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "完了" })).toBeInTheDocument();
-    for (const name of ["デリバリー済み", "受け入れ済み", "リジェクト"]) {
-      expect(screen.queryByRole("option", { name })).not.toBeInTheDocument();
+    for (const name of [
+      "未着手",
+      "着手中",
+      "完了",
+      "デリバリー済み",
+      "受け入れ済み",
+      "リジェクト",
+    ]) {
+      expect(screen.getByRole("option", { name })).toBeInTheDocument();
     }
   });
 

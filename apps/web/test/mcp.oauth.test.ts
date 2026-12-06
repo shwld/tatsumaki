@@ -771,7 +771,7 @@ describe("MCP OAuth", () => {
     });
   });
 
-  it("rejects update_story_status when it skips Started", async () => {
+  it("applies each step when update_story_status skips ahead", async () => {
     const projectId = await createProject("Invalid Transition Project");
     const storyId = await createStory(projectId, "Skip ahead", {
       storyPoint: 5,
@@ -799,10 +799,8 @@ describe("MCP OAuth", () => {
         content?: Array<{ text?: string }>;
       };
     };
-    expect(payload.result?.isError).toBe(true);
-    expect(payload.result?.content?.[0]?.text).toContain(
-      "Cannot change status from Unstarted to Delivered",
-    );
+    expect(payload.result?.isError).not.toBe(true);
+    expect(payload.result?.content?.[0]?.text).toContain("Delivered");
   });
 
   it("returns an estimate-required error when update_story_status starts an unestimated feature", async () => {

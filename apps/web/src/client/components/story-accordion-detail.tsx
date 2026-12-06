@@ -194,7 +194,7 @@ function StoryAccordionDetailComponent({
   const [selectedBlockingStoryId, setSelectedBlockingStoryId] = useState("");
   const [selectedBlockedStoryId, setSelectedBlockedStoryId] = useState("");
 
-  const selectableStatuses = listSelectableStoryStatuses(resolvedStory.status);
+  const selectableStatuses = listSelectableStoryStatuses();
   const pointScale =
     bootstrap?.project?.pointScale && bootstrap.project.pointScale.length > 0
       ? bootstrap.project.pointScale
