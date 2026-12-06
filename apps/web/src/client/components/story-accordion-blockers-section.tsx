@@ -61,7 +61,7 @@ function BlockerStoryCombobox({
           type="button"
           id={id}
           disabled={disabled}
-          className="ui-focus ui-hit-target ui-button ui-button--secondary w-full min-w-0 justify-start truncate px-2 py-1 text-left text-sm"
+          className="ui-focus ui-hit-target ui-button ui-button--secondary ui-button--compact w-full min-w-0 justify-start truncate px-2 py-1 text-left text-sm"
         >
           {selected ? selected.title : placeholder}
         </button>

@@ -179,7 +179,7 @@ export function LabelMultiSelect({
                 ? undefined
                 : t("storyAccordion.labels.select")
             }
-            className="ui-focus ui-hit-target ui-button ui-button--secondary min-h-7 min-w-24 flex-1 justify-start any-pointer-coarse:min-h-11 px-2 py-0.5 text-left text-xs"
+            className="ui-focus ui-hit-target ui-button ui-button--secondary ui-button--compact min-h-7 min-w-24 flex-1 justify-start any-pointer-coarse:min-h-11 px-2 py-0.5 text-left text-xs"
           >
             {selectedLabelIds.length === 0 ? (
               t("storyAccordion.labels.select")
