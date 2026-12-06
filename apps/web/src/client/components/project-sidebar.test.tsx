@@ -36,7 +36,7 @@ describe("ProjectSidebar", () => {
       <ProjectSidebar visibility={defaultVisibility} onToggle={vi.fn()} />,
     );
 
-    expect(screen.getByText("Current Iteration")).toBeInTheDocument();
+    expect(screen.getByText("Current")).toBeInTheDocument();
     expect(screen.getByText("Backlog")).toBeInTheDocument();
     expect(screen.getByText("Icebox")).toBeInTheDocument();
     expect(screen.getByText("Done")).toBeInTheDocument();
