@@ -261,6 +261,7 @@ export function StoryMultiPanelScreen() {
     useState<CreateTargetPanel | null>(null);
   const [createTitle, setCreateTitle] = useState("");
   const [createStoryType, setCreateStoryType] = useState<StoryType>("feature");
+  const [createOpenedForCurrent, setCreateOpenedForCurrent] = useState(false);
   const [createReleaseDate, setCreateReleaseDate] = useState("");
   const [createSubmitting, setCreateSubmitting] = useState(false);
   const createSubmittingRef = useRef(false);
@@ -1455,9 +1456,10 @@ export function StoryMultiPanelScreen() {
     isBoardRendered,
   ]);
   const openCreateForm = useCallback(
-    (panel: CreateTargetPanel) => {
+    (panel: CreateTargetPanel, forCurrent = false) => {
       if (readOnly || createSubmittingRef.current) return;
       setCreateTargetPanel((current) => (current === panel ? current : panel));
+      setCreateOpenedForCurrent(forCurrent);
       setCreateError(null);
     },
     [readOnly],
@@ -1468,6 +1470,7 @@ export function StoryMultiPanelScreen() {
     setCreateError(null);
     setCreateTitle("");
     setCreateStoryType("feature");
+    setCreateOpenedForCurrent(false);
     setCreateReleaseDate("");
     setCreateSubmitting(false);
   }, []);
@@ -1575,12 +1578,12 @@ export function StoryMultiPanelScreen() {
   );
 
   const openCreateFormByShortcut = useCallback(
-    (panel: CreateTargetPanel) => {
+    (panel: CreateTargetPanel, forCurrent = false) => {
       // 描画されないパネルを指定すると、後で現れたときにフォームが勝手に開く。
       if (!shortcutCreatePanels.has(panel)) return false;
       if (document.querySelector("[aria-modal='true']")) return false;
       if (createSubmittingRef.current) return false;
-      openCreateForm(panel);
+      openCreateForm(panel, forCurrent);
       return true;
     },
     [openCreateForm, shortcutCreatePanels],
@@ -1685,7 +1688,8 @@ export function StoryMultiPanelScreen() {
         key,
         action: (event) => {
           event.preventDefault();
-          if (!openCreateFormByShortcut(panel) || panel !== "Current") return;
+          if (!openCreateFormByShortcut(panel, panel === "Current")) return;
+          if (panel !== "Current") return;
           // Release は Backlog に作られるので、他のフォームで選んだ種別を持ち込まない。
           setCreateStoryType((current) =>
             current === "release" ? "feature" : current,
@@ -1845,7 +1849,8 @@ export function StoryMultiPanelScreen() {
         if (!projectId || !targetPanel) return null;
         const isOpen = createTargetPanel === targetPanel;
         const canCreateRelease =
-          panel === "Backlog" || panel === "CurrentBacklogCombined";
+          panel === "Backlog" ||
+          (panel === "CurrentBacklogCombined" && !createOpenedForCurrent);
         const selectedType =
           createStoryType === "release" && !canCreateRelease
             ? "feature"

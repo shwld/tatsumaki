@@ -308,6 +308,20 @@ describe("StoryMultiPanelScreen shortcuts", () => {
     expect(posted[0]).toMatchObject({ panel: "current", type: "feature" });
   });
 
+  it("does not offer the release type in the form opened by the Current key in the combined view", async () => {
+    combineCurrentBacklog();
+    stubStoryCreate();
+    await renderBoard();
+
+    press("u");
+
+    expect(
+      within(screen.getByLabelText("種別")).queryByRole("option", {
+        name: "リリース",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it("does not open a form over archived search results", async () => {
     stubStoryCreate();
     renderStoryMultiPanel(`/projects/${PROJECT_ID}/stories?q=is%3Aarchived`);
