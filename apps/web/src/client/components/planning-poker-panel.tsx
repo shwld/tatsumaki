@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorLabel } from "./actor-label";
+import { Button } from "./ui/button";
 import { useToast } from "../contexts/toast-context";
 import { parseErrorMessage } from "../lib/parse-error-message";
 import {
@@ -164,17 +165,21 @@ export function PlanningPokerPanel({
 
   return (
     <section className="space-y-3">
-      {loading ? <p className="text-xs text-gray-600">Loading...</p> : null}
-      {error ? <p className="mb-2 text-xs text-red-700">{error}</p> : null}
+      {loading ? (
+        <p className="text-xs text-gray-600 dark:text-slate-300">Loading...</p>
+      ) : null}
+      {error ? (
+        <p className="mb-2 text-xs text-red-700 dark:text-red-300">{error}</p>
+      ) : null}
       <div className="space-y-3">
-        <p className="text-xs font-medium text-gray-800">
+        <p className="text-xs font-medium text-gray-800 dark:text-slate-100">
           {session.storyTitle}
         </p>
-        <p className="text-xs text-gray-700">
+        <p className="text-xs text-gray-700 dark:text-slate-300">
           Status: {session.status} / Votes: {session.totalVotes}
         </p>
-        <div className="rounded border border-gray-200 bg-gray-50 p-2">
-          <p className="mb-1 text-[11px] font-medium text-gray-700">
+        <div className="rounded border border-gray-200 bg-gray-50 p-2 dark:border-slate-700 dark:bg-slate-800">
+          <p className="mb-1 text-xs font-medium text-gray-700 dark:text-slate-300">
             Participants
           </p>
           <div className="space-y-1">
@@ -183,7 +188,7 @@ export function PlanningPokerPanel({
               return (
                 <div
                   key={participantUserId}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-[11px] text-gray-700"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs text-gray-700 dark:text-slate-300"
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
                     <ActorLabel member={member} actorName={null} />
@@ -191,8 +196,8 @@ export function PlanningPokerPanel({
                   <span
                     className={
                       votedUserIds.has(participantUserId)
-                        ? "whitespace-nowrap text-green-700"
-                        : "whitespace-nowrap text-gray-500"
+                        ? "whitespace-nowrap text-green-700 dark:text-green-300"
+                        : "whitespace-nowrap text-gray-600 dark:text-slate-400"
                     }
                   >
                     {votedUserIds.has(participantUserId)
@@ -210,40 +215,40 @@ export function PlanningPokerPanel({
         </div>
         <div className="flex flex-wrap gap-2">
           {VOTE_OPTIONS.map((point) => (
-            <button
+            <Button
               key={point}
-              type="button"
-              className="rounded border px-2 py-1 text-xs"
+              variant="secondary"
+              size="compact"
               disabled={!canVote || submitting}
               onClick={() => void vote(point)}
             >
               {point}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="flex items-center gap-2">
           {session.status === "Open" ? (
-            <button
-              type="button"
-              className="rounded bg-gray-800 px-2 py-1 text-xs text-white"
+            <Button
+              variant="secondary"
+              size="compact"
               disabled={!canReveal || submitting}
               onClick={() => void reveal()}
             >
               Reveal
-            </button>
+            </Button>
           ) : null}
           {session.status === "Revealed" ? (
-            <button
-              type="button"
-              className="rounded bg-amber-700 px-2 py-1 text-xs text-white"
+            <Button
+              variant="secondary"
+              size="compact"
               disabled={submitting}
               onClick={() => void reset()}
             >
               Reset
-            </button>
+            </Button>
           ) : null}
           <select
-            className="rounded border px-2 py-1 text-xs"
+            className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-900 dark:border-slate-600 dark:text-slate-100"
             value={consensusPoint}
             onChange={(e) => setConsensusPoint(Number(e.target.value))}
           >
@@ -253,14 +258,14 @@ export function PlanningPokerPanel({
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            className="rounded bg-green-700 px-2 py-1 text-xs text-white"
+          <Button
+            variant="primary"
+            size="compact"
             disabled={!canApply || submitting}
             onClick={() => void apply()}
           >
             Apply
-          </button>
+          </Button>
         </div>
       </div>
     </section>
