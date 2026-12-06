@@ -1584,6 +1584,7 @@ export function StoryMultiPanelScreen() {
       if (document.querySelector("[aria-modal='true']")) return false;
       if (readOnly || createSubmittingRef.current) return false;
       openCreateForm(panel, forCurrent);
+      document.getElementById(`create-story-${panel}`)?.focus();
       return true;
     },
     [openCreateForm, readOnly, shortcutCreatePanels],
@@ -1847,7 +1848,7 @@ export function StoryMultiPanelScreen() {
             ? "Backlog"
             : toCreateTargetPanel(panel);
         if (!projectId || !targetPanel) return null;
-        const isOpen = createTargetPanel === targetPanel;
+        const isOpen = createTargetPanel === targetPanel && !isArchivedSearch;
         const canCreateRelease =
           panel === "Backlog" ||
           (panel === "CurrentBacklogCombined" && !createOpenedForCurrent);

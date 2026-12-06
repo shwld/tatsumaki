@@ -337,6 +337,19 @@ describe("StoryMultiPanelScreen shortcuts", () => {
     expect(screen.getByLabelText("種別")).toHaveValue("release");
   });
 
+  it("refocuses the title when the shortcut is pressed for an open form", async () => {
+    stubStoryCreate();
+    await renderBoard();
+    press("b");
+    within(createDialog() as HTMLElement)
+      .getByRole("button", { name: "キャンセル" })
+      .focus();
+
+    press("b");
+
+    expect(titleField()).toHaveFocus();
+  });
+
   it("does not open a form over archived search results", async () => {
     stubStoryCreate();
     renderStoryMultiPanel(`/projects/${PROJECT_ID}/stories?q=is%3Aarchived`);
