@@ -41,7 +41,7 @@ for (const hasTouch of [false, true]) {
       expect(heights).toEqual(Array(3).fill(hasTouch ? 45 : 37));
 
       const addStory = headers[1].getByRole("button", {
-        name: "+ ストーリーを追加",
+        name: "ストーリーを追加",
       });
       await expect(addStory).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       if (hasTouch) {
