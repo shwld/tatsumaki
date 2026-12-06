@@ -240,7 +240,7 @@ export async function updateStory(
     return err(NO_STORY_FIELDS_TO_UPDATE_ERROR);
   }
 
-  let currentResult = await repository.findById(input.projectId, input.id);
+  const currentResult = await repository.findById(input.projectId, input.id);
   if (currentResult.isErr()) {
     return err(currentResult.error);
   }
@@ -305,6 +305,36 @@ export async function updateStory(
     }
   }
 
+  if (statusPath.length > 1) {
+    // Every other field goes with the first step: it is the only step that can
+    // still be rejected for a reason other than the status, so a failure never
+    // leaves the story half way along the path.
+    const [firstStatus, ...restStatuses] = statusPath;
+    let stepResult = await updateStory(
+      repository,
+      activityRepository,
+      { ...input, status: firstStatus },
+      options,
+    );
+    for (const nextStatus of restStatuses) {
+      if (stepResult.isErr()) {
+        return stepResult;
+      }
+      stepResult = await updateStory(
+        repository,
+        activityRepository,
+        {
+          projectId: input.projectId,
+          id: input.id,
+          status: nextStatus,
+          actor: input.actor,
+        },
+        options,
+      );
+    }
+    return stepResult;
+  }
+
   const normalizedLabelIds = {
     labelIds: input.labelIds,
     addLabelIds: input.addLabelIds,
@@ -347,36 +377,6 @@ export async function updateStory(
   });
   if (resolvedIsIcebox.isErr()) {
     return err(resolvedIsIcebox.error);
-  }
-
-  const intermediateStatuses = statusPath.slice(0, -1);
-  for (const [index, hop] of intermediateStatuses.entries()) {
-    const hopResult = await updateStory(
-      repository,
-      activityRepository,
-      {
-        projectId: input.projectId,
-        id: input.id,
-        status: hop,
-        ...(index === 0 && normalizedStoryPoint?.isOk()
-          ? { storyPoint: normalizedStoryPoint.value }
-          : {}),
-        actor: input.actor,
-      },
-      options,
-    );
-    if (hopResult.isErr()) {
-      return err(hopResult.error);
-    }
-  }
-  if (intermediateStatuses.length > 0) {
-    currentResult = await repository.findById(input.projectId, input.id);
-    if (currentResult.isErr()) {
-      return err(currentResult.error);
-    }
-    if (!currentResult.value) {
-      return err(STORY_NOT_FOUND_ERROR);
-    }
   }
 
   const result = await repository.update({

@@ -929,12 +929,12 @@ export function StoryMultiPanelScreen() {
     panelQueries.applyStoryUpdate(optimisticStory);
 
     pendingStatusRef.current.set(story.id, nextStatus);
-    if (!statusBaseStoryRef.current.has(story.id)) {
-      statusBaseStoryRef.current.set(story.id, story);
-    }
 
     if (processingStoryIdsRef.current.has(story.id)) {
       return;
+    }
+    if (!statusBaseStoryRef.current.has(story.id)) {
+      statusBaseStoryRef.current.set(story.id, story);
     }
 
     const timers = statusDebounceTimersRef.current;
