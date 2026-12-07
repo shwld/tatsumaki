@@ -34,7 +34,6 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
@@ -68,6 +67,8 @@ import {
   type KeyboardShortcut,
 } from "../hooks/use-keyboard-shortcuts";
 import { parseArchivedSearch } from "../lib/archived-search";
+import { PanelSettingsItems } from "../components/panel-settings-items";
+import { usePanelHeaderDrag } from "../hooks/use-panel-header-drag";
 import { useCurrentBacklogViewMode } from "../lib/current-backlog-view-mode";
 import { findCurrentIteration } from "../lib/current-iteration";
 import { usePanelStoriesQuery } from "../hooks/use-panel-stories-query";
@@ -79,7 +80,6 @@ import { isAuthError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
 import {
   PANEL_LABELS,
-  PANEL_TYPES,
   usePanelVisibility,
   useShowStoryLabels,
   type PanelType,
@@ -218,7 +218,15 @@ export function StoryMultiPanelScreen() {
   const { notifySessionExpired } = useAuthError();
   const { showToast } = useToast();
   const { user, isLoading: isUserLoading } = useCurrentUser();
-  const { visibility, togglePanel, visiblePanels } = usePanelVisibility();
+  const {
+    visibility,
+    togglePanel,
+    visiblePanels,
+    panelOrder,
+    shiftPanel,
+    placePanels,
+  } = usePanelVisibility();
+  const panelHeaderDrag = usePanelHeaderDrag(placePanels);
   const { showLabels, toggleShowLabels } = useShowStoryLabels();
   const { mode: currentBacklogViewMode, toggleMode: toggleCurrentBacklogMode } =
     useCurrentBacklogViewMode(user?.id);
@@ -706,11 +714,13 @@ export function StoryMultiPanelScreen() {
     if (isArchivedSearch) return ["Backlog"];
     const next: DisplayPanelType[] = [];
     for (const panel of visiblePanels) {
-      if (panel === "Current" && shouldCombineCurrentBacklog) {
-        next.push("CurrentBacklogCombined");
-        continue;
-      }
-      if (panel === "Backlog" && shouldCombineCurrentBacklog) {
+      if (
+        shouldCombineCurrentBacklog &&
+        (panel === "Current" || panel === "Backlog")
+      ) {
+        if (!next.includes("CurrentBacklogCombined")) {
+          next.push("CurrentBacklogCombined");
+        }
         continue;
       }
       next.push(panel);
@@ -1880,6 +1890,15 @@ export function StoryMultiPanelScreen() {
             : undefined
       }
       panelTestIdOverride={panel}
+      dragProps={
+        breakpoint === "sm" || isArchivedSearch
+          ? undefined
+          : panelHeaderDrag(
+              panel === "CurrentBacklogCombined"
+                ? ["Current", "Backlog"]
+                : [panel],
+            )
+      }
       headerAction={(() => {
         const targetPanel =
           panel === "CurrentBacklogCombined" && createTargetPanel === "Backlog"
@@ -2302,23 +2321,12 @@ export function StoryMultiPanelScreen() {
                       className="min-w-56"
                       data-testid="panel-actions-menu"
                     >
-                      <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-                        {t("storyMultiPanelScreen.panelMenu.panels")}
-                      </DropdownMenuLabel>
-                      {PANEL_TYPES.map((panel) => (
-                        <DropdownMenuCheckboxItem
-                          key={panel}
-                          checked={visibility[panel]}
-                          className="text-xs"
-                          onCheckedChange={(checked) => {
-                            const on = checked === true;
-                            if (on !== visibility[panel]) togglePanel(panel);
-                          }}
-                          data-testid={`panel-toggle-${panel}`}
-                        >
-                          {PANEL_LABELS[panel]}
-                        </DropdownMenuCheckboxItem>
-                      ))}
+                      <PanelSettingsItems
+                        order={panelOrder}
+                        visibility={visibility}
+                        onToggle={togglePanel}
+                        onShift={shiftPanel}
+                      />
                       <DropdownMenuSeparator />
                       <DropdownMenuCheckboxItem
                         checked={showLabels}
@@ -2714,25 +2722,15 @@ export function StoryMultiPanelScreen() {
                             className="min-w-64"
                             data-testid="mobile-sub-header-menu"
                           >
-                            <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-                              {t("storyMultiPanelScreen.panelMenu.panels")}
-                            </DropdownMenuLabel>
-                            {PANEL_TYPES.map((panel) => (
-                              <DropdownMenuCheckboxItem
-                                key={panel}
-                                checked={visibility[panel]}
-                                className="text-xs"
-                                onCheckedChange={(checked) => {
-                                  const on = checked === true;
-                                  if (on !== visibility[panel])
-                                    togglePanel(panel);
-                                  setMobileMenuOpen(false);
-                                }}
-                                data-testid={`panel-toggle-${panel}`}
-                              >
-                                {PANEL_LABELS[panel]}
-                              </DropdownMenuCheckboxItem>
-                            ))}
+                            <PanelSettingsItems
+                              order={panelOrder}
+                              visibility={visibility}
+                              onToggle={(panel) => {
+                                togglePanel(panel);
+                                setMobileMenuOpen(false);
+                              }}
+                              onShift={shiftPanel}
+                            />
                             <DropdownMenuSeparator />
                             <DropdownMenuCheckboxItem
                               checked={showLabels}
