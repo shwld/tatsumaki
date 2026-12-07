@@ -56,6 +56,8 @@ export const storyMultiPanelScreenJa = {
     panelMenu: {
       settingsLabel: "パネル表示・結合設定",
       panels: "パネル",
+      movePanelUp: "{{panel}} を前へ移動",
+      movePanelDown: "{{panel}} を後ろへ移動",
       showLabels: "ラベルを表示",
       combineCurrentBacklog: "Current と Backlog を結合",
       splitCurrentBacklog: "Current と Backlog を分割",
@@ -226,6 +228,8 @@ export const storyMultiPanelScreenEn = {
     panelMenu: {
       settingsLabel: "Panel display and combine settings",
       panels: "Panels",
+      movePanelUp: "Move {{panel}} earlier",
+      movePanelDown: "Move {{panel}} later",
       showLabels: "Show labels",
       combineCurrentBacklog: "Combine current & backlog",
       splitCurrentBacklog: "Split current & backlog",

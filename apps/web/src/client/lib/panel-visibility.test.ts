@@ -77,3 +77,83 @@ describe("useShowStoryLabels persistence", () => {
     expect(second.result.current.showLabels).toBe(true);
   });
 });
+
+describe("usePanelVisibility panel order", () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  const renderPanelHook = async () => {
+    const { renderHook, act } = await import("@testing-library/react");
+    const { usePanelVisibility } = await import("./panel-visibility");
+    return { act, ...renderHook(() => usePanelVisibility()) };
+  };
+
+  it("saves a shifted order, restores it, and keeps visibility", async () => {
+    const first = await renderPanelHook();
+    first.act(() => first.result.current.shiftPanel("Backlog", -1));
+
+    const second = await renderPanelHook();
+    expect(second.result.current.panelOrder).toEqual([
+      "Done",
+      "Backlog",
+      "Current",
+      "Icebox",
+    ]);
+    expect(second.result.current.visiblePanels).toEqual(["Backlog", "Current"]);
+    expect(localStorage.getItem("tatsumaki:panel-visibility")).toBeNull();
+  });
+
+  it("ignores a shift past either end", async () => {
+    const { result, act } = await renderPanelHook();
+    act(() => result.current.shiftPanel("Done", -1));
+    act(() => result.current.shiftPanel("Icebox", 1));
+
+    expect(result.current.panelOrder).toEqual([...PANEL_TYPES]);
+    expect(localStorage.getItem("tatsumaki:panel-order")).toBeNull();
+  });
+
+  it.each([
+    "not json",
+    "{}",
+    '["Done","Current","Backlog"]',
+    '["Done","Done","Backlog","Icebox"]',
+    '["Done","Current","Backlog","Icebox","Done"]',
+  ])("falls back to the default order for %s", async (saved) => {
+    localStorage.setItem("tatsumaki:panel-order", saved);
+    const { result } = await renderPanelHook();
+
+    expect(result.current.panelOrder).toEqual([...PANEL_TYPES]);
+  });
+
+  it("keeps a hidden panel's position when it is shown again", async () => {
+    localStorage.setItem(
+      "tatsumaki:panel-order",
+      '["Icebox","Backlog","Done","Current"]',
+    );
+    const { result, act } = await renderPanelHook();
+    act(() => result.current.togglePanel("Icebox"));
+
+    expect(result.current.visiblePanels).toEqual([
+      "Icebox",
+      "Backlog",
+      "Current",
+    ]);
+  });
+
+  it.each([
+    [["Done"], ["Backlog"], ["Current", "Backlog", "Done", "Icebox"]],
+    [["Icebox"], ["Current"], ["Done", "Icebox", "Current", "Backlog"]],
+    [
+      ["Current", "Backlog"],
+      ["Icebox"],
+      ["Done", "Icebox", "Current", "Backlog"],
+    ],
+    [["Done"], ["Done"], ["Done", "Current", "Backlog", "Icebox"]],
+  ] as const)("places %j at %j", async (moving, target, expected) => {
+    const { result, act } = await renderPanelHook();
+    act(() => result.current.placePanels(moving, target));
+
+    expect(result.current.panelOrder).toEqual(expected);
+  });
+});

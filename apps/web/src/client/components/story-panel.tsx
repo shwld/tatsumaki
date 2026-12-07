@@ -39,6 +39,7 @@ import {
 import { useProjectReadOnly } from "../contexts/project-usage-context";
 import { projectStoryDetailPath } from "../lib/story-routes";
 import { useToast } from "../contexts/toast-context";
+import type { PanelHeaderDragProps } from "../hooks/use-panel-header-drag";
 import { useStoryDragState } from "../contexts/story-drag-context";
 import { useStoryPatch } from "../hooks/use-story-patch";
 import { shouldShowPointEstimation } from "../lib/story-estimation";
@@ -1145,6 +1146,7 @@ export type StoryPanelProps = {
   panelLabelOverride?: string;
   panelTestIdOverride?: string;
   headerAction?: ReactNode;
+  dragProps?: PanelHeaderDragProps;
   stories: Story[];
   acceptedStories?: Story[];
   iterations?: Iteration[];
@@ -1205,6 +1207,7 @@ function StoryPanelComponent({
   panelLabelOverride,
   panelTestIdOverride,
   headerAction = null,
+  dragProps,
   stories,
   acceptedStories = [],
   iterations = [],
@@ -1448,6 +1451,7 @@ function StoryPanelComponent({
             : ""
       }`}
       data-testid={`panel-${panelIdForTest}`}
+      {...dragProps?.panel}
       data-drop-state={
         isCrossPanelDropAllowed
           ? "allowed"
@@ -1457,7 +1461,8 @@ function StoryPanelComponent({
       }
     >
       <header
-        className={`sticky top-0 ${Z_PANEL_HEADER_STICKY} flex items-center justify-between border-b border-gray-200 bg-gray-50 px-3 py-2 [@media(any-pointer:coarse)]:min-h-[45px] [@media(any-pointer:coarse)]:py-0`}
+        {...dragProps?.header}
+        className={`${dragProps ? "cursor-grab " : ""}sticky top-0 ${Z_PANEL_HEADER_STICKY} flex items-center justify-between border-b border-gray-200 bg-gray-50 px-3 py-2 [@media(any-pointer:coarse)]:min-h-[45px] [@media(any-pointer:coarse)]:py-0`}
       >
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-gray-900">
