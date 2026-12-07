@@ -85,7 +85,12 @@ export class D1ProjectApiKeyRepository implements ProjectApiKeyRepository {
       const rows = await this.db
         .select()
         .from(projectApiKeysTable)
-        .where(eq(projectApiKeysTable.projectId, projectId));
+        .where(
+          and(
+            eq(projectApiKeysTable.projectId, projectId),
+            isNull(projectApiKeysTable.revokedAt),
+          ),
+        );
 
       return ok(rows.map(toProjectApiKey));
     } catch {

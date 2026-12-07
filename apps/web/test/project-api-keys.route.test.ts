@@ -179,26 +179,35 @@ describe("project api keys management routes", () => {
     expect(body.apiKeys.some((k) => k.name === "Listed Key")).toBe(true);
   });
 
-  it("owner can revoke an API key", async () => {
+  it("owner can revoke an API key and it leaves the list", async () => {
     const projectId = await createProject();
-
-    const issueResponse = await fetchWithAuth(
-      `https://localhost/api/projects/${projectId}/api-keys`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "To Revoke", scopes: ["story:write"] }),
-      },
-    );
-    const issueBody = (await issueResponse.json()) as {
-      apiKey: { id: string };
+    const issue = async (name: string) => {
+      const response = await fetchWithAuth(
+        `https://localhost/api/projects/${projectId}/api-keys`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name, scopes: ["story:write"] }),
+        },
+      );
+      const body = (await response.json()) as { apiKey: { id: string } };
+      return body.apiKey.id;
     };
+    const revokedId = await issue("To Revoke");
+    const activeId = await issue("Still Active");
 
     const revokeResponse = await fetchWithAuth(
-      `https://localhost/api/projects/${projectId}/api-keys/${issueBody.apiKey.id}`,
+      `https://localhost/api/projects/${projectId}/api-keys/${revokedId}`,
       { method: "DELETE" },
     );
-
     expect(revokeResponse.status).toBe(200);
+
+    const listResponse = await fetchWithAuth(
+      `https://localhost/api/projects/${projectId}/api-keys`,
+    );
+    const body = (await listResponse.json()) as {
+      apiKeys: Array<{ id: string }>;
+    };
+    expect(body.apiKeys.map((k) => k.id)).toEqual([activeId]);
   });
 });
