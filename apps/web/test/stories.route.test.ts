@@ -2217,6 +2217,55 @@ describe("story routes", () => {
     expect(iceboxTitles).toEqual(["Icebox newest", "Icebox item"]);
   });
 
+  it("keeps the requested order of stories tied by Icebox creation and panel moves", async () => {
+    const projectId = await createProject();
+    const create = async (title: string, isIcebox = false) => {
+      const response = await fetchWithAuth(storiesApiPath(projectId), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title, description: title, isIcebox }),
+      });
+      expect(response.status).toBe(201);
+      return (
+        (await response.json()) as {
+          story: { id: string; storyNumber: number };
+        }
+      ).story;
+    };
+    const listBacklog = async () => {
+      const response = await fetchWithAuth(storiesApiPath(projectId));
+      const body = (await response.json()) as {
+        stories: { id: string; position: number; isIcebox: boolean }[];
+      };
+      return body.stories.filter((story) => !story.isIcebox);
+    };
+
+    const first = await create("First");
+    const iceboxed = await create("Iceboxed", true);
+    const moved = await fetchWithAuth(
+      `${storiesApiPath(projectId)}/${iceboxed.storyNumber}`,
+      {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ isIcebox: false }),
+      },
+    );
+    expect(moved.status).toBe(200);
+    const tied = await listBacklog();
+    expect(new Set(tied.map((story) => story.position)).size).toBe(1);
+    const reversed = tied.map((story) => story.id).reverse();
+    expect(reversed).toContain(first.id);
+
+    const response = await fetchWithAuth(storyReorderApiPath(projectId), {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ orderedIds: reversed }),
+    });
+
+    expect(response.status).toBe(200);
+    expect((await listBacklog()).map((story) => story.id)).toEqual(reversed);
+  });
+
   it("returns priority change history after reorder", async () => {
     const projectId = await createProject();
 

@@ -84,8 +84,10 @@ export async function persistStoryReorder({
       // Reorder response can include off-screen stories; only sync already visible rows.
       applyExistingStoriesInPanel(sourcePanel, data.stories);
     }
-    if (data.positions) {
-      applyStoryPositions(data.positions);
+    // Breaking a tie can move stories that other panels show.
+    const positions = data.positions ?? data.stories;
+    if (positions) {
+      applyStoryPositions(positions);
     }
     showSuccessToast();
     await invalidatePanel(sourcePanel);

@@ -85,6 +85,10 @@ describe("persistStoryReorder", () => {
       expect.objectContaining({ id: "b" }),
       expect.objectContaining({ id: "a" }),
     ]);
+    expect(h.applyStoryPositions).toHaveBeenCalledWith([
+      expect.objectContaining({ id: "b", position: 1 }),
+      expect.objectContaining({ id: "a", position: 2 }),
+    ]);
     expect(h.showSuccessToast).toHaveBeenCalledTimes(1);
     expect(h.invalidatePanel).toHaveBeenCalledWith("Backlog");
     expect(h.replacePanelStories).not.toHaveBeenCalled();
