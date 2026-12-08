@@ -315,21 +315,31 @@ describe("StoryPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("tints Started and Delivered cards differently from other statuses", () => {
-    renderPanel({
-      stories: [
-        makeStory({ id: "s-tone-started", status: "Started", position: 1 }),
-        makeStory({ id: "s-tone-delivered", status: "Delivered", position: 2 }),
-        makeStory({ id: "s-tone-unstarted", status: "Unstarted", position: 3 }),
-      ],
-    });
+  it.each([
+    ["Unstarted", "bg-white", "border-gray-200", "border-blue-400"],
+    ["Started", "bg-sky-50", "border-sky-200", "border-sky-400"],
+    ["Finished", "bg-amber-50", "border-amber-200", "border-amber-400"],
+    ["Delivered", "bg-amber-50", "border-amber-200", "border-amber-400"],
+    ["Rejected", "bg-amber-50", "border-amber-200", "border-amber-400"],
+    ["Accepted", "bg-emerald-50", "border-emerald-200", "border-emerald-400"],
+  ] as const)("tints %s cards when collapsed, expanded and inline editable", (status, background, border, expandedBorder) => {
+    for (const storyInlineEdit of [null, STORY_INLINE_EDIT_CONTEXT]) {
+      for (const isExpanded of [false, true]) {
+        renderPanel({
+          stories: [makeStory({ status })],
+          expandedStoryIds: new Set(isExpanded ? ["s1"] : []),
+          storyInlineEdit,
+        });
 
-    const started = screen.getByTestId("panel-story-s-tone-started");
-    const delivered = screen.getByTestId("panel-story-s-tone-delivered");
-    const unstarted = screen.getByTestId("panel-story-s-tone-unstarted");
-    expect(started).toHaveClass("bg-sky-50");
-    expect(delivered).toHaveClass("bg-amber-50");
-    expect(unstarted).toHaveClass("bg-white");
+        const card = screen.getByTestId("panel-story-s1");
+        expect(card).toHaveClass(
+          background,
+          isExpanded ? expandedBorder : border,
+        );
+        expect(card.firstElementChild).toHaveClass(background);
+        cleanup();
+      }
+    }
   });
 
   it("shows blocked icon when story is blocked by others", () => {
