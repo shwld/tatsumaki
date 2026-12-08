@@ -98,31 +98,44 @@ const StoryCardWorkflowActions = memo(function StoryCardWorkflowActions({
   );
 });
 
-const STORY_CARD_STATUS_TONES = {
+type StoryCardStatusTone = {
+  card: string;
+  cardBorder: string;
+  cardBorderExpanded: string;
+};
+
+const PENDING_ACCEPTANCE_STORY_CARD_TONE: StoryCardStatusTone = {
+  card: "bg-amber-50 story-tone-pending-acceptance",
+  cardBorder: "border-amber-200",
+  cardBorderExpanded: "border-amber-400",
+};
+
+const STORY_CARD_STATUS_TONES: Partial<
+  Record<StoryStatus, StoryCardStatusTone>
+> = {
   Started: {
     card: "bg-sky-50 story-tone-started",
     cardBorder: "border-sky-200",
     cardBorderExpanded: "border-sky-400",
   },
-  Delivered: {
-    card: "bg-amber-50 story-tone-delivered",
-    cardBorder: "border-amber-200",
-    cardBorderExpanded: "border-amber-400",
+  Finished: PENDING_ACCEPTANCE_STORY_CARD_TONE,
+  Delivered: PENDING_ACCEPTANCE_STORY_CARD_TONE,
+  Rejected: PENDING_ACCEPTANCE_STORY_CARD_TONE,
+  Accepted: {
+    card: "bg-emerald-50",
+    cardBorder: "border-emerald-200",
+    cardBorderExpanded: "border-emerald-400",
   },
-} as const;
+};
 
-const DEFAULT_STORY_CARD_STATUS_TONE = {
+const DEFAULT_STORY_CARD_STATUS_TONE: StoryCardStatusTone = {
   card: "bg-white",
   cardBorder: "border-gray-200",
   cardBorderExpanded: "border-blue-400",
-} as const;
+};
 
 function getStoryCardStatusTone(status: StoryStatus) {
-  return (
-    (status === "Started" || status === "Delivered"
-      ? STORY_CARD_STATUS_TONES[status]
-      : undefined) ?? DEFAULT_STORY_CARD_STATUS_TONE
-  );
+  return STORY_CARD_STATUS_TONES[status] ?? DEFAULT_STORY_CARD_STATUS_TONE;
 }
 
 function shouldIgnoreHeaderToggleClick(target: EventTarget | null): boolean {
@@ -302,17 +315,19 @@ const StoryCardAccepted = memo(function StoryCardAccepted({
     [onToggleExpand, story.id],
   );
 
+  const statusTone = getStoryCardStatusTone(story.status);
+
   return (
     <div
-      className={`rounded-md border shadow-sm ${
+      className={`rounded-md border shadow-sm ${statusTone.card} ${
         isExpanded
-          ? "border-emerald-400 bg-emerald-50 shadow"
-          : "border-emerald-200 bg-emerald-50 hover:border-emerald-300 hover:shadow"
+          ? `${statusTone.cardBorderExpanded} shadow`
+          : `${statusTone.cardBorder} hover:border-emerald-300 hover:shadow`
       }`}
       data-testid={`panel-story-${story.id}`}
     >
       <div
-        className={`sticky ${Z_STORY_CARD_HEADER_STICKY} rounded-t-md ${stickyHeaderTopClassName} bg-emerald-50`}
+        className={`sticky ${Z_STORY_CARD_HEADER_STICKY} rounded-t-md ${stickyHeaderTopClassName} ${statusTone.card}`}
         style={
           stickyHeaderTopUsesIterationCssVar
             ? ({

@@ -140,12 +140,12 @@ body {
   border-color: #38bdf8 !important;
 }
 
-:root[data-theme="dark"] .story-tone-delivered {
+:root[data-theme="dark"] .story-tone-pending-acceptance {
   background-color: #3a2a0c !important;
   border-color: #b45309 !important;
 }
 
-:root[data-theme="dark"] .story-tone-delivered.story-tone-expanded {
+:root[data-theme="dark"] .story-tone-pending-acceptance.story-tone-expanded {
   border-color: #fbbf24 !important;
 }
 
