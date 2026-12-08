@@ -8,15 +8,17 @@ tatsumaki is an agile project management tool for small Scrum teams that want a 
 
 The project is inspired by the workflow strengths of Pivotal Tracker, while being built as self-hostable open source software for modern web, CLI, and automation workflows.
 
-![Story panels screenshot](apps/web/test/ui-screenshot/stories.spec.ts-snapshots/stories-panels.png)
+![Current と Backlog のストーリーパネル](docs/images/readme/ja/stories.png)
 
 ## 特徴
 
-- ユーザーストーリー・タスクの管理（作成・優先順位付け・ステータス移動）
-- PivotalTracker式のスプリント管理とベロシティ追跡
-- ベロシティに基づく残バックログの完了予測
-- CLI提供によりローカル操作と自動化に利用可能
-- GitHub Issueとの双方向同期
+- 機能・バグ・作業・リリースを Icebox / Current / Backlog のパネルで管理し、PivotalTracker式にステータスを進める
+- イテレーション計画、バーンダウン・バーンアップ付きのベロシティ追跡、ベロシティに基づくバックログの完了予測
+- プランニングポーカーでの見積もり
+- タイムラインでのエピック管理と、ストーリーマップでのリリース計画
+- build 済みの静的サイトを project の [Artifact](#artifacts) として公開
+- [`tm` CLI](apps/cli/README.md) や MCP client からの操作と、[コーディングエージェント](#コーディングエージェント)連携
+- Web UI は日本語と英語に対応
 
 ## Current Status
 
@@ -24,18 +26,23 @@ tatsumaki is pre-1.0 software. It is suitable for evaluation, local development,
 
 ## Screenshots
 
-| Stories                                                                                                | Velocity                                                                                           |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| ![Story backlog screenshot](apps/web/test/ui-screenshot/stories.spec.ts-snapshots/stories-backlog.png) | ![Velocity screenshot](apps/web/test/ui-screenshot/stories.spec.ts-snapshots/project-velocity.png) |
+### ベロシティ
 
-| Project settings                                                                                                    | API keys                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| ![Project settings screenshot](apps/web/test/ui-screenshot/project-settings.spec.ts-snapshots/project-settings.png) | ![Project API keys screenshot](apps/web/test/ui-screenshot/project-settings.spec.ts-snapshots/project-api-keys.png) |
+![バーンダウンチャート付きのベロシティ画面](docs/images/readme/ja/velocity.png)
+
+### エピック
+
+![エピックのタイムライン](docs/images/readme/ja/epics.png)
+
+### ストーリーマップ
+
+![活動・タスク・リリーススライスを並べたストーリーマップ](docs/images/readme/ja/story-map.png)
 
 ## 技術スタック
 
-- **API**: Cloudflare Workers + Cloudflare D1
-- **CLI**: tatsumakiコマンド
+- **Web**: React
+- **API**: Cloudflare Workers、D1、KV、R2、Durable Objects
+- **CLI**: `tm` コマンド（Rust）
 - **デスクトップ**: Electron（viewer shell + CLI refetch IPC）
 
 Desktop 実装手順: [docs/desktop-app.md](docs/desktop-app.md)
@@ -75,6 +82,7 @@ API tokenには次のAccount権限が必要です。
 - Workers R2 Storage Write
 - Workers Scripts Write
 - Access: Apps and Policies Write
+- Zone Read（account単位のZone権限。zoneを特定するため、`--custom-domain` または `--content-domain` を使う場合のみ）
 
 tokenは環境変数からのみ読み取ります。Account ID、resource ID、Access値、secretをリポジトリへ書き込みません。
 
@@ -158,6 +166,26 @@ tm artifact download <artifact-id> --project <project> --version 1 --out ./resto
 - ページは信頼されないコンテンツとして、外部 network（`connect-src none`）、cookie、storage、popup、download を隔離します。クリップボードの挙動はブラウザごとに異なります。Playwright の Firefox と WebKit ではページ内を click した後に `writeText()` で書き込めましたが、実物の Safari では確認していません。閲覧者がブラウザ標準の貼り付け確認に応じる場合、クリップボードの読み取りも可能なことがあります。このテストでは読み取りを確認していません。version は署名付き token の path 配下で配信されるため、asset は相対 path、routing は hash routing（`#/route`）にしてください。外部 CDN、リモート画像、Web font は読み込まれません。
 - owner と member は公開でき、viewer は閲覧と download ができます。project API key は `artifact:read` と `artifact:write` の scope を使います。
 - preview には `Sec-Fetch-Dest` を送るブラウザが必要です。16.4 より古い Safari では描画できません。sandbox は Chromium、Firefox、WebKit で test しています。Safari では content を別 site にしても、Artifact の無限ループが閲覧者のタブを固めることがあります。
+
+## コーディングエージェント
+
+plugin を入れると、agent が `tm` CLI で tatsumaki の project と story を扱えるようになります。
+
+Claude Code:
+
+```bash
+claude plugin marketplace add shwld/tatsumaki
+claude plugin install tatsumaki@tatsumaki
+```
+
+Codex:
+
+```bash
+codex plugin marketplace add shwld/tatsumaki
+codex plugin add tatsumaki@tatsumaki
+```
+
+Cursor と詳細は [docs/agent-integrations.md](docs/agent-integrations.md) を参照してください。MCP server はデプロイ先の `/programmatic-api/mcp` で提供し、OAuth で認証します。
 
 ## ターゲット
 
