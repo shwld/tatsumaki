@@ -274,6 +274,47 @@ function placementShiftStatements(
   });
 }
 
+const REORDER_ATTEMPTS = 3;
+
+interface ReorderMove {
+  storyId: string;
+  fromPosition: number;
+  toPosition: number;
+}
+
+/**
+ * Puts `orderedIds` into the places they occupy in `stories`, which is sorted by
+ * (position, id). Positions only grow where a tie cannot express the new order.
+ * Returns null when an ID is not in `stories`.
+ */
+function planReorder(
+  stories: StoryPosition[],
+  orderedIds: string[],
+): ReorderMove[] | null {
+  const byId = new Map(stories.map((story) => [story.id, story]));
+  const requested = new Set(orderedIds);
+  if (!orderedIds.every((id) => byId.has(id))) return null;
+
+  let next = 0;
+  const reordered = stories.map((story) =>
+    requested.has(story.id)
+      ? (byId.get(orderedIds[next++]) as StoryPosition)
+      : story,
+  );
+
+  let previous: StoryPosition | undefined;
+  return reordered.flatMap((story, index) => {
+    const lowest = previous
+      ? previous.position + (story.id > previous.id ? 0 : 1)
+      : -Infinity;
+    const toPosition = Math.max(stories[index].position, lowest);
+    previous = { id: story.id, position: toPosition };
+    return toPosition === story.position
+      ? []
+      : [{ storyId: story.id, fromPosition: story.position, toPosition }];
+  });
+}
+
 function storyHasAnyLabelId(labelIds: string[]): SQL {
   return sql`exists (
     select 1
@@ -1767,95 +1808,90 @@ export class D1StoryRepository implements StoryRepository {
   async reorder(
     input: ReorderStoriesInput,
   ): Promise<Result<Story[] | null, StoryRepositoryError>> {
-    const stories = await this.db
-      .select({ id: storiesTable.id, position: storiesTable.position })
-      .from(storiesTable)
-      .where(
-        and(
-          eq(storiesTable.projectId, input.projectId),
-          isNull(storiesTable.archivedAt),
-        ),
-      )
-      .orderBy(asc(storiesTable.position), asc(storiesTable.id))
-      .all();
-
-    const positionById = new Map(
-      stories.map((story) => {
-        return [story.id, story.position];
-      }),
+    const active = and(
+      eq(storiesTable.projectId, input.projectId),
+      isNull(storiesTable.archivedAt),
     );
 
-    const allExist = input.orderedIds.every((id) => {
-      return positionById.has(id);
-    });
+    // The new positions depend on every active story, so a write computed from
+    // a stale read is discarded and computed again.
+    for (let attempt = 0; attempt < REORDER_ATTEMPTS; attempt += 1) {
+      const stories = await this.db
+        .select({ id: storiesTable.id, position: storiesTable.position })
+        .from(storiesTable)
+        .where(active)
+        .orderBy(asc(storiesTable.position), asc(storiesTable.id))
+        .all();
 
-    if (!allExist) {
-      return ok(null);
-    }
+      const moves = planReorder(stories, input.orderedIds);
+      if (!moves) return ok(null);
+      if (
+        moves.length === 0 ||
+        (await this.applyReorder(input, stories, moves))
+      )
+        break;
 
-    const currentPositions = input.orderedIds.map((id) => {
-      return positionById.get(id) as number;
-    });
-    const sortedSlots = [...currentPositions].sort((a, b) => {
-      return a - b;
-    });
-
-    const moves = input.orderedIds.flatMap((storyId, index) => {
-      const toPosition = sortedSlots[index];
-      const fromPosition = positionById.get(storyId) as number;
-      return fromPosition === toPosition
-        ? []
-        : [{ storyId, fromPosition, toPosition }];
-    });
-
-    if (moves.length > 0) {
-      // Every statement is guarded on the same condition so a concurrent
-      // archive of any reordered story leaves positions and history untouched.
-      const noneArchived = sql`not exists (select 1 from ${storiesTable} where ${storiesTable.projectId} = ${input.projectId} and ${storiesTable.id} in (select value from json_each(${JSON.stringify(input.orderedIds)})) and ${storiesTable.archivedAt} is not null)`;
-      const [firstUpdate, ...rest] = moves.map((move) =>
-        this.db
-          .update(storiesTable)
-          .set({
-            position: move.toPosition,
-            updatedAt: sql`CURRENT_TIMESTAMP`,
-          })
-          .where(
-            and(
-              eq(storiesTable.projectId, input.projectId),
-              eq(storiesTable.id, move.storyId),
-              noneArchived,
-            ),
-          )
-          .returning({ id: storiesTable.id }),
-      );
-      const history = moves.map((move) =>
-        this.db
-          .insert(storyPriorityHistoryTable)
-          .select(
-            sql`select ${ulid()}, ${move.storyId}, ${move.fromPosition}, ${move.toPosition}, CURRENT_TIMESTAMP where ${noneArchived}`,
+      const archived = await this.db
+        .select({ id: storiesTable.id })
+        .from(storiesTable)
+        .where(
+          and(
+            eq(storiesTable.projectId, input.projectId),
+            isNotNull(storiesTable.archivedAt),
+            sql`${storiesTable.id} in (select value from json_each(${JSON.stringify(input.orderedIds)}))`,
           ),
-      );
-      const [firstResult] = await this.db.batch([
-        firstUpdate,
-        ...rest,
-        ...history,
-      ]);
-      if (firstResult.length === 0) return err(STORY_ARCHIVED_ERROR);
+        )
+        .limit(1)
+        .get();
+      if (archived) return err(STORY_ARCHIVED_ERROR);
+      if (attempt === REORDER_ATTEMPTS - 1) return err(STORY_REPOSITORY_ERROR);
     }
 
     const reordered = await this.db
       .select()
       .from(storiesTable)
-      .where(
-        and(
-          eq(storiesTable.projectId, input.projectId),
-          isNull(storiesTable.archivedAt),
-        ),
-      )
+      .where(active)
       .orderBy(asc(storiesTable.position), asc(storiesTable.id))
       .all();
 
     return ok(await this.listWithRelations(reordered));
+  }
+
+  /** Returns false, writing nothing, when `snapshot` is no longer current. */
+  private async applyReorder(
+    input: ReorderStoriesInput,
+    snapshot: StoryPosition[],
+    moves: ReorderMove[],
+  ): Promise<boolean> {
+    const rows = moves.map((move) => ({ ...move, historyId: ulid() }));
+    // One JSON parameter each keeps large projects under the bind limit of D1.
+    const rowsJson = JSON.stringify(rows);
+    const snapshotJson = JSON.stringify(
+      Object.fromEntries(snapshot.map((story) => [story.id, story.position])),
+    );
+    const unchanged = sql`(select count(*) from ${storiesTable} as c where c.project_id = ${input.projectId} and c.archived_at is null) = ${snapshot.length} and not exists (select 1 from json_each(${snapshotJson}) as e where not exists (select 1 from ${storiesTable} as s where s.id = e.key and s.project_id = ${input.projectId} and s.archived_at is null and s.position = e.value))`;
+
+    // The history is written first because the update changes what `unchanged`
+    // reads; its first row then marks that the guard held.
+    const [inserted] = await this.db.batch([
+      this.db
+        .insert(storyPriorityHistoryTable)
+        .select(
+          sql`select json_extract(m.value, '$.historyId'), json_extract(m.value, '$.storyId'), json_extract(m.value, '$.fromPosition'), json_extract(m.value, '$.toPosition'), CURRENT_TIMESTAMP from json_each(${rowsJson}) as m where ${unchanged}`,
+        )
+        .returning({ id: storyPriorityHistoryTable.id }),
+      this.db
+        .update(storiesTable)
+        .set({
+          position: sql`json_extract(m.value, '$.toPosition')`,
+          updatedAt: sql`CURRENT_TIMESTAMP`,
+        })
+        .from(sql`json_each(${rowsJson}) as m`)
+        .where(
+          sql`${storiesTable.id} = json_extract(m.value, '$.storyId') and exists (select 1 from ${storyPriorityHistoryTable} where ${storyPriorityHistoryTable.id} = ${rows[0].historyId})`,
+        ),
+    ]);
+    return inserted.length > 0;
   }
 
   async listPriorityHistory(
