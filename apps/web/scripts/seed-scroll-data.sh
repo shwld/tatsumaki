@@ -187,6 +187,31 @@ FROM project_numbers
 CROSS JOIN story_numbers
 ;
 
+WITH RECURSIVE
+n(i) AS (
+  SELECT 1
+  UNION ALL
+  SELECT i + 1 FROM n WHERE i < ${PROJECT_COUNT}
+),
+label_names(name) AS (
+  VALUES ('seed'), ('scroll')
+)
+INSERT INTO project_labels (id, project_id, name)
+SELECT
+  printf('${SEED_PREFIX}-label-%03d-%s', i, name),
+  printf('${SEED_PREFIX}-project-%03d', i),
+  name
+FROM n
+CROSS JOIN label_names
+;
+
+INSERT INTO story_labels (project_id, story_id, label_id)
+SELECT s.project_id, s.id, l.id
+FROM stories s
+JOIN project_labels l ON l.project_id = s.project_id
+WHERE s.id LIKE '${SEED_PREFIX}-story-%'
+;
+
 COMMIT;
 SQL
 
