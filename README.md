@@ -8,15 +8,17 @@ tatsumaki is an agile project management tool for small Scrum teams that want a 
 
 The project is inspired by the workflow strengths of Pivotal Tracker, while being built as self-hostable open source software for modern web, CLI, and automation workflows.
 
-![Story panels screenshot](apps/web/test/ui-screenshot/stories.spec.ts-snapshots/stories-panels.png)
+![Current and Backlog story panels](docs/images/readme/en/stories.png)
 
 ## Features
 
-- Manage user stories and tasks, including creation, prioritization, and status transitions.
-- Plan iterations and track velocity using a Pivotal Tracker-style workflow.
-- Forecast backlog completion from team velocity.
-- Use the CLI for local operations and automation.
-- Synchronize with GitHub Issues in both directions.
+- Manage features, bugs, chores, and releases in Icebox, Current, and Backlog panels, with Pivotal Tracker-style status transitions.
+- Plan iterations, track velocity with burndown and burnup charts, and forecast the backlog from team velocity.
+- Estimate together with planning poker.
+- Lay out epics on a timeline and plan releases with story maps.
+- Publish built static sites as project [artifacts](#artifacts).
+- Operate from the [`tm` CLI](apps/cli/README.md) or an MCP client, and connect [coding agents](#coding-agents).
+- Use the web UI in Japanese or English.
 
 ## Current Status
 
@@ -24,18 +26,23 @@ tatsumaki is pre-1.0 software. It is suitable for evaluation, local development,
 
 ## Screenshots
 
-| Stories                                                                                                | Velocity                                                                                           |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| ![Story backlog screenshot](apps/web/test/ui-screenshot/stories.spec.ts-snapshots/stories-backlog.png) | ![Velocity screenshot](apps/web/test/ui-screenshot/stories.spec.ts-snapshots/project-velocity.png) |
+### Velocity
 
-| Project settings                                                                                                    | API keys                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| ![Project settings screenshot](apps/web/test/ui-screenshot/project-settings.spec.ts-snapshots/project-settings.png) | ![Project API keys screenshot](apps/web/test/ui-screenshot/project-settings.spec.ts-snapshots/project-api-keys.png) |
+![Velocity dashboard with a burndown chart](docs/images/readme/en/velocity.png)
+
+### Epics
+
+![Epic timeline](docs/images/readme/en/epics.png)
+
+### Story map
+
+![Story map with activities, tasks, and release slices](docs/images/readme/en/story-map.png)
 
 ## Tech Stack
 
-- **API**: Cloudflare Workers + Cloudflare D1
-- **CLI**: `tatsumaki` command
+- **Web**: React
+- **API**: Cloudflare Workers, D1, KV, R2, and Durable Objects
+- **CLI**: `tm` command (Rust)
 - **Desktop**: Electron viewer shell + CLI refetch IPC
 
 Desktop implementation guide: [docs/desktop-app.md](docs/desktop-app.md)
@@ -159,6 +166,26 @@ tm artifact download <artifact-id> --project <project> --version 1 --out ./resto
 - The page is untrusted and runs in an isolated sandbox with no network access (`connect-src none`), cookies, storage, popups or downloads. Clipboard behavior varies by browser: Playwright Firefox and WebKit allow `writeText()` after a click inside the page; real Safari has not been tested. Reading clipboard data may also be possible through the browser's native paste confirmation and is not covered by this test. Use relative asset paths and hash routing (`#/route`), because a version is served under a signed token path; external CDNs, remote images and web fonts do not load.
 - Owners and members can publish; viewers can read and download. Project API keys use the `artifact:read` and `artifact:write` scopes.
 - Previews need a browser that sends `Sec-Fetch-Dest`; Safari older than 16.4 cannot render them. The sandbox is tested in Chromium, Firefox and WebKit. In Safari, an endless loop in an artifact can freeze the viewer's tab even with a separate content site.
+
+## Coding Agents
+
+The plugins teach an agent to work with tatsumaki projects and stories through the `tm` CLI.
+
+Claude Code:
+
+```bash
+claude plugin marketplace add shwld/tatsumaki
+claude plugin install tatsumaki@tatsumaki
+```
+
+Codex:
+
+```bash
+codex plugin marketplace add shwld/tatsumaki
+codex plugin add tatsumaki@tatsumaki
+```
+
+For Cursor and details, see [docs/agent-integrations.md](docs/agent-integrations.md). The MCP server is served at `/programmatic-api/mcp` on your deployment and authenticates with OAuth.
 
 ## Target Users
 
