@@ -1,0 +1,305 @@
+name: UI screenshot baseline update
+
+# Manually started after `ui-screenshot-diff` fails because of an intended UI
+# change. Regenerates the Linux screenshot baselines on CI (the only place
+# screenshots are generated, see docs/ui-screenshot-test-guide.md) and commits
+# the changed `*-snapshots/*.png` files to the given PR branch.
+#
+# The workflow definition always comes from the default branch; the PR branch
+# is only checked out as data to test. Untrusted branch code runs in a job with
+# a read-only token, and the job that writes to the repository never runs
+# branch code.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "更新する PR のブランチ名（同じリポジトリの開いている PR に限る）"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-screenshot-update-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr_number: ${{ steps.pr.outputs.pr_number }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+    steps:
+      - name: Resolve open PR for the branch
+        id: pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+        with:
+          script: |
+            const branch = process.env.TARGET_BRANCH.trim();
+            const { owner, repo } = context.repo;
+            const defaultBranch = context.payload.repository.default_branch;
+
+            if (!/^[A-Za-z0-9._\/-]+$/.test(branch) || branch.includes('..')) {
+              core.setFailed(`ブランチ名に使えない文字が含まれています: ${branch}`);
+              return;
+            }
+            if (branch === defaultBranch) {
+              core.setFailed(`既定ブランチ (${defaultBranch}) は更新できません。PR のブランチを指定してください。`);
+              return;
+            }
+
+            const { data: pulls } = await github.rest.pulls.list({
+              owner,
+              repo,
+              state: 'open',
+              head: `${owner}:${branch}`,
+              per_page: 10
+            });
+            const sameRepo = pulls.filter(
+              (pr) => pr.head.repo && pr.head.repo.full_name === `${owner}/${repo}` && pr.head.ref === branch
+            );
+            if (sameRepo.length !== 1) {
+              core.setFailed(`ブランチ ${branch} を head とする開いている PR がこのリポジトリに見つかりません。`);
+              return;
+            }
+
+            const pr = sameRepo[0];
+            core.setOutput('pr_number', String(pr.number));
+            core.setOutput('head_sha', pr.head.sha);
+            core.info(`PR #${pr.number} (${branch}) at ${pr.head.sha}`);
+
+  regenerate:
+    needs: resolve
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed_count: ${{ steps.collect.outputs.changed_count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: ${{ needs.resolve.outputs.head_sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          node-version: "24"
+      - run: bun install --frozen-lockfile
+        working-directory: apps/web
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('apps/web/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+      - name: Install Playwright browser
+        run: bunx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Regenerate screenshot baselines
+        run: bun run test:ui:update
+        working-directory: apps/web
+      - name: Collect changed baselines
+        id: collect
+        env:
+          BASE_SHA: ${{ needs.resolve.outputs.head_sha }}
+          OUT_DIR: ${{ runner.temp }}/ui-screenshot-update
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT_DIR/before" "$OUT_DIR/after"
+          printf '%s\n' "$BASE_SHA" > "$OUT_DIR/base-sha.txt"
+          list="$OUT_DIR/changed-files.txt"
+          touch "$list"
+          pattern='^apps/web/test/ui-screenshot/[^/]+\.spec\.ts-snapshots/[^/]+\.png$'
+
+          while IFS= read -r -d '' entry; do
+            status="${entry:0:2}"
+            path="${entry:3}"
+            if ! [[ "$path" =~ $pattern ]]; then
+              continue
+            fi
+            case "$status" in
+              " M"|"??")
+                mkdir -p "$OUT_DIR/after/$(dirname "$path")"
+                cp "$path" "$OUT_DIR/after/$path"
+                if [[ "$status" == " M" ]]; then
+                  mkdir -p "$OUT_DIR/before/$(dirname "$path")"
+                  git show "HEAD:$path" > "$OUT_DIR/before/$path"
+                fi
+                printf '%s\n' "$path" >> "$list"
+                ;;
+              *)
+                echo "::error::想定外の変更 ($status) があります: $path"
+                exit 1
+                ;;
+            esac
+          done < <(git status --porcelain=v1 -z --untracked-files=all -- apps/web/test/ui-screenshot/)
+
+          count=$(wc -l < "$list" | tr -d ' ')
+          echo "changed_count=$count" >> "$GITHUB_OUTPUT"
+          {
+            echo "## 比較画像の再生成"
+            echo ""
+            echo "変わった画像: ${count} 枚"
+            echo ""
+            if [[ "$count" -gt 0 ]]; then
+              echo "artifact \`ui-screenshot-update\` の \`before/\` と \`after/\` で前後を見比べてください。"
+              echo ""
+              sed 's/^/- /' "$list"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload regenerated baselines
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ui-screenshot-update
+          path: ${{ runner.temp }}/ui-screenshot-update/
+          if-no-files-found: error
+
+  commit:
+    needs: [resolve, regenerate]
+    if: needs.regenerate.outputs.changed_count != '0'
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ui-screenshot-update
+          path: ${{ runner.temp }}/ui-screenshot-update
+      # Commits are created through the Git Data API without custom author or
+      # committer, so GitHub signs them as the Actions bot (shown as Verified).
+      # The parent is pinned to the SHA that was tested; if the branch moved in
+      # the meantime the non-force ref update fails instead of overwriting it.
+      - name: Commit baselines to the PR branch
+        id: commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+          PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
+          IN_DIR: ${{ runner.temp }}/ui-screenshot-update
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const { owner, repo } = context.repo;
+            const branch = process.env.TARGET_BRANCH.trim();
+            const inDir = process.env.IN_DIR;
+            const pattern = /^apps\/web\/test\/ui-screenshot\/[^/]+\.spec\.ts-snapshots\/[^/]+\.png$/;
+
+            const baseSha = fs.readFileSync(path.join(inDir, 'base-sha.txt'), 'utf8').trim();
+            if (!/^[0-9a-f]{40}$/.test(baseSha)) {
+              core.setFailed('base-sha.txt が不正です。');
+              return;
+            }
+            const files = fs
+              .readFileSync(path.join(inDir, 'changed-files.txt'), 'utf8')
+              .split('\n')
+              .filter(Boolean);
+            if (files.length === 0) {
+              core.info('変更はありません。');
+              return;
+            }
+
+            const tree = [];
+            for (const file of files) {
+              if (!pattern.test(file)) {
+                core.setFailed(`比較画像以外のパスは commit しません: ${file}`);
+                return;
+              }
+              const local = path.join(inDir, 'after', file);
+              const stat = fs.lstatSync(local);
+              if (!stat.isFile()) {
+                core.setFailed(`通常のファイルではありません: ${file}`);
+                return;
+              }
+              const { data: blob } = await github.rest.git.createBlob({
+                owner,
+                repo,
+                content: fs.readFileSync(local).toString('base64'),
+                encoding: 'base64'
+              });
+              tree.push({ path: file, mode: '100644', type: 'blob', sha: blob.sha });
+            }
+
+            const { data: baseCommit } = await github.rest.git.getCommit({ owner, repo, commit_sha: baseSha });
+            const { data: newTree } = await github.rest.git.createTree({
+              owner,
+              repo,
+              base_tree: baseCommit.tree.sha,
+              tree
+            });
+            const { data: commit } = await github.rest.git.createCommit({
+              owner,
+              repo,
+              message: [
+                'test(web): UI スクリーンショットの比較画像を CI で更新',
+                '',
+                `PR #${process.env.PR_NUMBER} の比較画像 ${files.length} 枚を Linux CI で再生成しました。`,
+                `Run: ${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`
+              ].join('\n'),
+              tree: newTree.sha,
+              parents: [baseSha]
+            });
+            await github.rest.git.updateRef({
+              owner,
+              repo,
+              ref: `heads/${branch}`,
+              sha: commit.sha,
+              force: false
+            });
+
+            const { data: check } = await github.rest.repos.getCommit({ owner, repo, ref: commit.sha });
+            core.info(`commit ${commit.sha} verified=${check.commit.verification?.verified}`);
+            core.setOutput('sha', commit.sha);
+            core.setOutput('count', String(files.length));
+
+      # Pushes made with GITHUB_TOKEN do not start new workflow runs, so CI is
+      # started explicitly (workflow_dispatch is allowed from GITHUB_TOKEN).
+      - name: Start CI on the branch
+        if: steps.commit.outputs.sha != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+        with:
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'ci.yml',
+              ref: process.env.TARGET_BRANCH.trim()
+            });
+
+      - name: Comment on the PR
+        if: steps.commit.outputs.sha != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+          COUNT: ${{ steps.commit.outputs.count }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: Number(process.env.PR_NUMBER),
+              body: [
+                `🖼️ 比較画像 ${process.env.COUNT} 枚を CI で再生成し、${process.env.COMMIT_SHA} として commit しました。`,
+                '',
+                `- 前後の画像: ${runUrl} の artifact \`ui-screenshot-update\`（\`before/\` と \`after/\`）`,
+                '- CI を手動で起動しました。`ui-screenshot-diff` が通ることを確認してください。',
+                '- マージ前に、変わった画像が意図した変更だけか目で確認してください。'
+              ].join('\n')
+            });
