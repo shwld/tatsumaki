@@ -1,0 +1,114 @@
+import { SELF, env } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { resolveLandingLanguage } from "../src/presentation/landing-page";
+import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { resetDatabase } from "./helpers/db";
+
+const SPA_INDEX = '<!doctype html><div id="root"></div>';
+
+const mutableEnv = env as unknown as {
+  ASSETS?: Fetcher;
+  TERMS_URL?: string;
+  PRIVACY_URL?: string;
+};
+
+describe("landing page at /", () => {
+  const originalAssets = mutableEnv.ASSETS;
+
+  beforeEach(async () => {
+    await resetDatabase(env.DB);
+    await setupAccessBindings(env);
+    mutableEnv.ASSETS = {
+      fetch: async () =>
+        new Response(SPA_INDEX, {
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    } as unknown as Fetcher;
+  });
+
+  afterEach(() => {
+    mutableEnv.ASSETS = originalAssets;
+    delete mutableEnv.TERMS_URL;
+    delete mutableEnv.PRIVACY_URL;
+  });
+
+  it("shows the public landing page to signed-out visitors", async () => {
+    const response = await SELF.fetch("https://localhost/", {
+      redirect: "manual",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("content-security-policy")).toContain(
+      "default-src 'none'",
+    );
+    const html = await response.text();
+    expect(html).toContain("<h1>tatsumaki</h1>");
+    expect(html).toContain('href="/projects"');
+    expect(html).not.toContain(SPA_INDEX);
+  });
+
+  it("serves the app to signed-in users as before", async () => {
+    const response = await SELF.fetch("https://localhost/", {
+      headers: await createAuthHeaders(),
+      redirect: "manual",
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(SPA_INDEX);
+  });
+
+  it("shows the landing page when the Access token is invalid", async () => {
+    const response = await SELF.fetch("https://localhost/", {
+      headers: await createAuthHeaders({ aud: ["other-audience"] }),
+      redirect: "manual",
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("<h1>tatsumaki</h1>");
+  });
+
+  it("keeps redirecting other signed-out paths to /login", async () => {
+    const response = await SELF.fetch("https://localhost/projects", {
+      redirect: "manual",
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/login");
+  });
+
+  it("follows Accept-Language for English visitors", async () => {
+    const response = await SELF.fetch("https://localhost/", {
+      headers: { "accept-language": "en-US,en;q=0.9,ja;q=0.5" },
+    });
+
+    const html = await response.text();
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain(">Sign in<");
+  });
+
+  it("links terms and privacy only when https URLs are configured", async () => {
+    mutableEnv.TERMS_URL = "https://example.com/terms";
+    mutableEnv.PRIVACY_URL = "javascript:alert(1)";
+
+    const html = await (await SELF.fetch("https://localhost/")).text();
+
+    expect(html).toContain('href="https://example.com/terms"');
+    expect(html).not.toContain("javascript:");
+  });
+});
+
+describe("resolveLandingLanguage", () => {
+  it.each([
+    [null, "ja"],
+    ["", "ja"],
+    ["ja-JP,ja;q=0.9,en;q=0.8", "ja"],
+    ["en-US,en;q=0.9", "en"],
+    ["en;q=0.4,ja;q=0.6", "ja"],
+    ["fr-FR,fr;q=0.9", "ja"],
+    ["fr,en;q=0.5", "en"],
+  ] as const)("%s -> %s", (header, expected) => {
+    expect(resolveLandingLanguage(header)).toBe(expected);
+  });
+});

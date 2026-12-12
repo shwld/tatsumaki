@@ -51,6 +51,7 @@ import {
 import { redirectLegacyHost } from "./presentation/legacy-host-redirect";
 import { isRateLimited } from "./presentation/rate-limit";
 import { spaIndexHeaders } from "./presentation/spa-headers";
+import { renderLandingPage } from "./presentation/landing-page";
 import { PlanningPokerDO } from "./durable-objects/planning-poker-do";
 import { StoryMapDO } from "./durable-objects/story-map-do";
 import { requireAccessAuth } from "./presentation/middleware/access-auth";
@@ -203,6 +204,24 @@ async function serveSpaIndex(c: Context<Env>) {
 }
 
 app.get("/login", serveSpaIndex);
+
+// サインインしていない訪問者には、ルートで公開のランディングページを見せる。
+// サインイン済みなら従来どおりアプリ(SPA)を返す。
+app.get(
+  "/",
+  devAuth(),
+  async (c, next) => {
+    const currentUser = await getCurrentUserFromAccessRequest(
+      c.req.raw,
+      c.env,
+    ).catch(() => null);
+    if (!currentUser) return renderLandingPage(c.req.raw, c.env);
+    await next();
+  },
+  requireAccessAuth({ redirectOnFailure: true }),
+  rejectBlockedUser(),
+  serveSpaIndex,
+);
 
 app.get(
   "*",
