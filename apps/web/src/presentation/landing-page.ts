@@ -6,7 +6,7 @@ import type { Bindings } from "../index";
  * SPA のアセット (`/assets/*`) は Cloudflare Access の背後にあるため、
  * このページは外部リソースを読まない単体の HTML にする。Access で公開に
  * するのはルートだけで足りる。画面のイメージは HTML と CSS で描いた模型で、
- * ロゴはアプリのメニューと同じ lucide の Tornado アイコンを SVG で埋め込む。
+ * ロゴ (ストーリー #548 の案 A「スタック」) も SVG で埋め込む。
  */
 
 type Language = "ja" | "en";
@@ -333,9 +333,9 @@ function safeExternalUrl(value: string | undefined): string | null {
   }
 }
 
-/** アプリのメニューと同じロゴ (lucide-react の Tornado アイコン)。 */
-function tornadoIcon(className: string) {
-  return `<svg class="${className}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4H3"/><path d="M18 8H6"/><path d="M19 12H9"/><path d="M16 16h-6"/><path d="M11 20H9"/></svg>`;
+/** tatsumaki のロゴ (案 A「スタック」、ストーリー #548)。色は currentColor に従う。 */
+function logoMark(className: string) {
+  return `<svg class="${className}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="3.5" width="20" height="4.5" rx="2.25"/><rect x="8" y="10" width="13" height="4.5" rx="2.25"/><rect x="8.25" y="16.5" width="7" height="4.5" rx="2.25"/></svg>`;
 }
 
 const CARD_TONE_CLASS: Record<NonNullable<BoardCard["tone"]>, string> = {
@@ -490,9 +490,9 @@ export function renderLandingPage(
     )
     .join("");
 
-  const header = `<header class="top"><a class="brand" href="/">${tornadoIcon("logo")}tatsumaki</a><nav><a href="#board">${escapeHtml(copy.nav.board)}</a><a href="#velocity">${escapeHtml(copy.nav.velocity)}</a><a href="#agents">${escapeHtml(copy.nav.agents)}</a><a class="btn btn-primary btn-sm" href="${SIGN_IN_PATH}">${escapeHtml(copy.signIn)}</a></nav></header>`;
+  const header = `<header class="top"><a class="brand" href="/">${logoMark("logo")}tatsumaki</a><nav><a href="#board">${escapeHtml(copy.nav.board)}</a><a href="#velocity">${escapeHtml(copy.nav.velocity)}</a><a href="#agents">${escapeHtml(copy.nav.agents)}</a><a class="btn btn-primary btn-sm" href="${SIGN_IN_PATH}">${escapeHtml(copy.signIn)}</a></nav></header>`;
 
-  const hero = `<section class="hero"><span class="eyebrow">${escapeHtml(copy.eyebrow)}</span>${renderHeading("h1", copy.headline)}<p class="lead">${escapeHtml(copy.lead)}</p><div class="actions"><a class="btn btn-primary" href="${SIGN_IN_PATH}">${escapeHtml(copy.signIn)}</a><a class="btn btn-ghost" href="${REPOSITORY_URL}" rel="noopener">${escapeHtml(copy.viewOnGitHub)}</a></div><div class="window" id="board" aria-hidden="true"><div class="titlebar"><i></i><i></i><i></i></div><div class="appnav">${tornadoIcon("logo")}<b>${escapeHtml(board.project)}</b>${appTabs}</div><div class="board">${renderColumn(board.current, board.startLabel, board.currentIterations)}${renderColumn(board.backlog, board.startLabel, board.backlogIterations)}</div></div></section>`;
+  const hero = `<section class="hero"><span class="eyebrow">${escapeHtml(copy.eyebrow)}</span>${renderHeading("h1", copy.headline)}<p class="lead">${escapeHtml(copy.lead)}</p><div class="actions"><a class="btn btn-primary" href="${SIGN_IN_PATH}">${escapeHtml(copy.signIn)}</a><a class="btn btn-ghost" href="${REPOSITORY_URL}" rel="noopener">${escapeHtml(copy.viewOnGitHub)}</a></div><div class="window" id="board" aria-hidden="true"><div class="titlebar"><i></i><i></i><i></i></div><div class="appnav">${logoMark("logo")}<b>${escapeHtml(board.project)}</b>${appTabs}</div><div class="board">${renderColumn(board.current, board.startLabel, board.currentIterations)}${renderColumn(board.backlog, board.startLabel, board.backlogIterations)}</div></div></section>`;
 
   const velocitySection = `<section class="section" id="velocity"><div class="text"><span class="kicker">${velocity.kicker}</span>${renderHeading("h2", velocity.heading)}<p>${escapeHtml(velocity.body)}</p>${renderList(velocity.points)}</div><div class="visual" aria-hidden="true"><div class="chart-h"><span>${escapeHtml(velocity.average)}<br><b>15.3 pt</b></span><span>${escapeHtml(velocity.forecast)}<br><b>${escapeHtml(velocity.forecastValue)}</b></span></div><svg class="chart" viewBox="0 0 320 150" width="100%"><g style="fill:var(--primary)"><rect x="16" y="70" width="26" height="60" rx="3" opacity=".55"/><rect x="58" y="52" width="26" height="78" rx="3" opacity=".65"/><rect x="100" y="60" width="26" height="70" rx="3" opacity=".75"/><rect x="142" y="40" width="26" height="90" rx="3" opacity=".85"/><rect x="184" y="46" width="26" height="84" rx="3"/></g><g style="stroke:var(--faint)" fill="none" stroke-dasharray="4 4"><rect x="226" y="48" width="26" height="82" rx="3"/><rect x="268" y="48" width="26" height="82" rx="3"/></g><path style="stroke:var(--orange)" d="M16 44 L310 44" stroke-width="1.5" stroke-dasharray="3 3"/><text x="20" y="145">#1</text><text x="62" y="145">#2</text><text x="104" y="145">#3</text><text x="146" y="145">#4</text><text x="188" y="145">#5</text><text x="228" y="145">${escapeHtml(velocity.forecastBar)}</text><text x="270" y="145">${escapeHtml(velocity.forecastBar)}</text></svg><div class="poker"><div class="pc">1</div><div class="pc">2</div><div class="pc sel">3</div><div class="pc">5</div><div class="pc">8</div></div><p class="caption">${escapeHtml(velocity.poker)}</p></div></section>`;
 

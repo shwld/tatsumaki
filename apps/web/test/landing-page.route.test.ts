@@ -47,8 +47,10 @@ describe("landing page at /", () => {
     expect(html).toContain('<html lang="ja">');
     expect(html).toContain("終わる日が見えてくる。");
     expect(html).toContain('href="/projects"');
-    // ロゴはアプリのメニューと同じ Tornado アイコンを埋め込む。
-    expect(html).toContain('<path d="M21 4H3"/>');
+    // ロゴ (#548 の案 A「スタック」) は SVG で埋め込む。
+    expect(html).toContain(
+      '<rect x="2" y="3.5" width="20" height="4.5" rx="2.25"/>',
+    );
     expect(html).not.toContain(SPA_INDEX);
     // Access の背後にあるアセットや外部リソースは読まない。
     expect(html).not.toMatch(/<(script|img|link)\b/);
