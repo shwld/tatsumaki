@@ -80,16 +80,24 @@ describe("StoryMultiPanelScreen UI contracts", () => {
   });
 
   function stubStatusPatches(
-    story: (typeof BASE_STORIES)[number],
     respond: (status: string, count: number) => Promise<Response> | Response,
+    stories = [BASE_STORIES[1]!],
   ) {
-    const baseFetch = createStoryMultiPanelFetchMock({ stories: [story] });
+    const baseFetch = createStoryMultiPanelFetchMock({ stories });
     const statuses: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
         if (
-          String(input) === `/api/projects/${PROJECT_ID}/stories/2` &&
+          url ===
+            `/api/projects/${PROJECT_ID}/iterations/${CURRENT_ITERATION_ID}/stories` &&
+          init?.method === "POST"
+        ) {
+          return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        }
+        if (
+          url.startsWith(`/api/projects/${PROJECT_ID}/stories/`) &&
           init?.method === "PATCH"
         ) {
           const { status } = JSON.parse(String(init.body)) as {
@@ -104,78 +112,151 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     return statuses;
   }
 
-  const okResponse = (story: object, status: string) =>
-    new Response(JSON.stringify({ story: { ...story, status } }), {
-      status: 200,
-    });
-
-  it("sends only the final status of rapid operations", async () => {
-    const story = BASE_STORIES[1]!;
-    const statuses = stubStatusPatches(story, (status) =>
-      okResponse(story, status),
-    );
-    renderStoryMultiPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Deliver" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
-    await waitFor(() => expect(statuses).toEqual(["Accepted"]));
-    await act(() => new Promise((r) => setTimeout(r, 400)));
-    expect(statuses).toEqual(["Accepted"]);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("sends the latest status after an in-flight save resolves", async () => {
-    const story = BASE_STORIES[1]!;
+  function deferredStatusPatches(stories = [BASE_STORIES[1]!]) {
     const pending: Array<(response: Response) => void> = [];
     const statuses = stubStatusPatches(
-      story,
       () =>
         new Promise<Response>((resolve) => {
           pending.push(resolve);
         }),
+      stories,
     );
+    const respond = async (
+      status: string,
+      httpStatus = 200,
+      story = BASE_STORIES[1]!,
+    ) =>
+      act(async () => {
+        pending.shift()!(
+          new Response(
+            JSON.stringify(
+              httpStatus === 200
+                ? { story: { ...story, status } }
+                : { error: "Failed" },
+            ),
+            { status: httpStatus },
+          ),
+        );
+      });
+    return { statuses, respond };
+  }
+
+  // Flushes microtasks only, so a send delayed by a timer would not show up.
+  const click = async (name: string) => {
+    fireEvent.click(await screen.findByRole("button", { name }));
+    await act(async () => {});
+  };
+
+  const panelRequests = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([input]) =>
+        String(input).startsWith(`/api/projects/${PROJECT_ID}/stories?`),
+      ).length;
+
+  const statusToasts = () =>
+    screen
+      .queryAllByRole("status")
+      .map((element) => element.textContent ?? "")
+      .filter((text) => text.includes("Current story"));
+
+  it("sends the first operation at once and toasts only the final state", async () => {
+    const { statuses, respond } = deferredStatusPatches();
     renderStoryMultiPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
-    await waitFor(() => expect(statuses).toEqual(["Finished"]));
-    fireEvent.click(await screen.findByRole("button", { name: "Deliver" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
-    await act(() => new Promise((r) => setTimeout(r, 400)));
+
+    await click("Finish");
     expect(statuses).toEqual(["Finished"]);
-    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    await click("Deliver");
+    await click("Accept");
+    expect(statuses).toEqual(["Finished"]);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Accept" })).toBeNull(),
+    );
 
-    await act(async () => pending.shift()!(okResponse(story, "Finished")));
+    await respond("Finished");
     await waitFor(() => expect(statuses).toEqual(["Finished", "Accepted"]));
+    expect(statusToasts()).toEqual([]);
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
-    await act(async () => pending.shift()!(okResponse(story, "Accepted")));
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await respond("Accepted");
+    await waitFor(() => expect(statusToasts()).toHaveLength(1));
+    expect(statusToasts()[0]).toContain("受け入れ済み");
   });
 
-  it("drops later operations and retries the failed final status", async () => {
-    const story = BASE_STORIES[1]!;
-    const statuses = stubStatusPatches(story, (status, count) =>
-      count === 1
-        ? new Response(JSON.stringify({ error: "Failed" }), { status: 500 })
-        : okResponse(story, status),
-    );
+  it("treats an operation after a finished save as a new send", async () => {
+    const { statuses, respond } = deferredStatusPatches();
     renderStoryMultiPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Deliver" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
-    await waitFor(() => expect(statuses).toEqual(["Accepted"]));
-    fireEvent.click(await screen.findByRole("button", { name: "再試行" }));
-    await waitFor(() => expect(statuses).toEqual(["Accepted", "Accepted"]));
+
+    await click("Finish");
+    await respond("Finished");
+    await waitFor(() => expect(statusToasts()).toHaveLength(1));
+
+    await click("Deliver");
+    expect(statuses).toEqual(["Finished", "Delivered"]);
+    await respond("Delivered");
+    await waitFor(() => expect(statusToasts()).toHaveLength(2));
   });
 
-  it("sends an unsent operation when the screen is left", async () => {
-    const story = BASE_STORIES[1]!;
-    const statuses = stubStatusPatches(story, (status) =>
-      okResponse(story, status),
+  it("drops later operations after a failure and retries the failed one", async () => {
+    const { statuses, respond } = deferredStatusPatches();
+    renderStoryMultiPanel();
+
+    await click("Finish");
+    await click("Deliver");
+    const requestsBeforeFailure = panelRequests();
+    await respond("Finished", 500);
+    await screen.findByRole("button", { name: "再試行" });
+    await waitFor(() =>
+      expect(panelRequests()).toBeGreaterThan(requestsBeforeFailure),
     );
+    expect(statuses).toEqual(["Finished"]);
+
+    await click("再試行");
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Finished"]));
+  });
+
+  it("does not make one story wait for another", async () => {
+    const { statuses } = deferredStatusPatches([
+      BASE_STORIES[0]!,
+      BASE_STORIES[1]!,
+    ]);
+    renderStoryMultiPanel();
+
+    await click("Finish");
+    await click("Start");
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Started"]));
+  });
+
+  it("resyncs after a failure only once other stories are saved", async () => {
+    const { statuses, respond } = deferredStatusPatches([
+      BASE_STORIES[0]!,
+      BASE_STORIES[1]!,
+    ]);
+    renderStoryMultiPanel();
+
+    await click("Finish");
+    await click("Start");
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Started"]));
+    const requestsBeforeFailure = panelRequests();
+    await respond("Finished", 500);
+    await screen.findByRole("button", { name: "再試行" });
+    expect(panelRequests()).toBe(requestsBeforeFailure);
+
+    await respond("Started", 200, BASE_STORIES[0]!);
+    await waitFor(() =>
+      expect(panelRequests()).toBeGreaterThan(requestsBeforeFailure),
+    );
+  });
+
+  it("sends an unsent operation after the screen is left", async () => {
+    const { statuses, respond } = deferredStatusPatches();
     const view = renderStoryMultiPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
-    expect(statuses).toEqual([]);
+
+    await click("Finish");
+    await click("Deliver");
     view.unmount();
-    await waitFor(() => expect(statuses).toEqual(["Finished"]));
+    await respond("Finished");
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Delivered"]));
   });
 
   it("shows Current/Backlog by default and keeps Done/Icebox hidden", async () => {

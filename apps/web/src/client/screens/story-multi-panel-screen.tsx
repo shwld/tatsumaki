@@ -131,8 +131,6 @@ type InlineCreateError =
     }
   | { type: "message"; message: string };
 
-const STATUS_CHANGE_DEBOUNCE_MS = 300;
-
 const SHORTCUT_STATUS_KEYS: ReadonlyArray<readonly [string, StoryStatus]> = [
   ["1", "Unstarted"],
   ["2", "Started"],
@@ -242,11 +240,8 @@ export function StoryMultiPanelScreen() {
 
   // Status change
   const pendingStatusRef = useRef<Map<string, StoryStatus>>(new Map());
-  const statusBaseStoryRef = useRef<Map<string, Story>>(new Map());
-  const statusDebounceTimersRef = useRef<
-    Map<string, ReturnType<typeof setTimeout>>
-  >(new Map());
   const processingStoryIdsRef = useRef<Set<string>>(new Set());
+  const needsStatusResyncRef = useRef(false);
   const optimisticStoryRef = useRef<Map<string, Story>>(new Map());
   const reorderRequestVersionRef = useRef<Record<PanelType, number>>({
     Done: 0,
@@ -939,31 +934,15 @@ export function StoryMultiPanelScreen() {
     panelQueries.applyStoryUpdate(optimisticStory);
 
     pendingStatusRef.current.set(story.id, nextStatus);
-
-    if (processingStoryIdsRef.current.has(story.id)) {
-      return;
+    if (!processingStoryIdsRef.current.has(story.id)) {
+      void sendPendingStatuses(story);
     }
-    if (!statusBaseStoryRef.current.has(story.id)) {
-      statusBaseStoryRef.current.set(story.id, story);
-    }
-
-    const timers = statusDebounceTimersRef.current;
-    clearTimeout(timers.get(story.id));
-    timers.set(
-      story.id,
-      setTimeout(() => {
-        timers.delete(story.id);
-        void flushPendingStatus(story.id);
-      }, STATUS_CHANGE_DEBOUNCE_MS),
-    );
   };
 
-  const flushPendingStatus = async (storyId: string) => {
-    const baseStory = statusBaseStoryRef.current.get(storyId);
-    if (!baseStory || processingStoryIdsRef.current.has(storyId)) {
-      return;
-    }
-    statusBaseStoryRef.current.delete(storyId);
+  // Saves of one story are serialized; operations made during a save collapse
+  // into the last one.
+  const sendPendingStatuses = async (baseStory: Story) => {
+    const storyId = baseStory.id;
     processingStoryIdsRef.current.add(storyId);
 
     try {
@@ -997,6 +976,14 @@ export function StoryMultiPanelScreen() {
             handleStatusChange(latestServerStory, queuedStatus);
           pendingStatusRef.current.delete(storyId);
           panelQueries.applyStoryUpdate(latestServerStory);
+          // The rollback restored whole panels, taking other stories' unsaved
+          // statuses with it.
+          for (const [otherId, otherStory] of optimisticStoryRef.current) {
+            if (otherId !== storyId) {
+              panelQueries.applyStoryUpdate(otherStory);
+            }
+          }
+          needsStatusResyncRef.current = true;
           break;
         }
       }
@@ -1004,21 +991,17 @@ export function StoryMultiPanelScreen() {
       processingStoryIdsRef.current.delete(storyId);
       pendingStatusRef.current.delete(storyId);
       optimisticStoryRef.current.delete(storyId);
+      // A failed save may have been applied in part. Refetching while another
+      // story is still saving would show its old status.
+      if (
+        needsStatusResyncRef.current &&
+        processingStoryIdsRef.current.size === 0
+      ) {
+        needsStatusResyncRef.current = false;
+        void panelQueries.refetchAll();
+      }
     }
   };
-
-  const flushPendingStatusRef = useRef(flushPendingStatus);
-  flushPendingStatusRef.current = flushPendingStatus;
-  useEffect(() => {
-    const timers = statusDebounceTimersRef.current;
-    return () => {
-      for (const [storyId, timer] of timers) {
-        clearTimeout(timer);
-        void flushPendingStatusRef.current(storyId);
-      }
-      timers.clear();
-    };
-  }, []);
 
   // --- Delete ---
 

@@ -266,10 +266,9 @@ export function useStoryMutations({
       );
     },
     onSuccess: (story, variables) => {
-      if (!variables.hasNewerPendingStatus?.()) {
-        panelQueries.applyStoryUpdate(story);
-      }
       setError(null);
+      if (variables.hasNewerPendingStatus?.()) return;
+      panelQueries.applyStoryUpdate(story);
       showToast(
         "success",
         t("storyMultiPanelScreen.mutation.statusChanged", {

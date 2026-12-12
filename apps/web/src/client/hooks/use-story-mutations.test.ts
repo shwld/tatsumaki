@@ -176,6 +176,7 @@ describe("useStoryMutations", () => {
   it("does not apply intermediate status to panels while a newer status is pending", async () => {
     const story = buildStory();
     const panelQueries = createPanelQueriesMock();
+    const showToast = vi.fn();
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_input: string | URL, init?: RequestInit) => {
@@ -194,7 +195,7 @@ describe("useStoryMutations", () => {
           notifySessionExpired: vi.fn(),
           setForbidden: vi.fn(),
           setError: vi.fn(),
-          showToast: vi.fn(),
+          showToast,
         }),
       { wrapper: createWrapper() },
     );
@@ -208,6 +209,7 @@ describe("useStoryMutations", () => {
       });
     });
     expect(panelQueries.applyStoryUpdate).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalled();
 
     await act(async () => {
       await result.current.statusMutation.mutateAsync({
@@ -220,6 +222,7 @@ describe("useStoryMutations", () => {
     expect(panelQueries.applyStoryUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ status: "Finished" }),
     );
+    expect(showToast).toHaveBeenCalledTimes(1);
   });
 
   it("assigns current iteration and clears icebox when starting from Icebox", async () => {
