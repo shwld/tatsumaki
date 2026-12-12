@@ -89,18 +89,16 @@ jobs:
         with:
           ref: ${{ needs.resolve.outputs.head_sha }}
           persist-credentials: false
+      # This run belongs to the default branch's cache scope while it executes
+      # PR branch code, so it must not write any cache that main's CI would
+      # later restore (cache poisoning). No cache action here, and setup-bun's
+      # binary cache is turned off.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           node-version: "24"
+          no-cache: true
       - run: bun install --frozen-lockfile
         working-directory: apps/web
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('apps/web/package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-playwright-
       - name: Install Playwright browser
         run: bunx playwright install --with-deps chromium
         working-directory: apps/web
