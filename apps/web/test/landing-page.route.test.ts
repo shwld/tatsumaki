@@ -44,9 +44,15 @@ describe("landing page at /", () => {
       "default-src 'none'",
     );
     const html = await response.text();
-    expect(html).toContain("<h1>tatsumaki</h1>");
+    expect(html).toContain('<html lang="ja">');
+    expect(html).toContain("終わる日が見えてくる。");
     expect(html).toContain('href="/projects"');
+    // ロゴはアプリのメニューと同じ Tornado アイコンを埋め込む。
+    expect(html).toContain('<path d="M21 4H3"/>');
     expect(html).not.toContain(SPA_INDEX);
+    // Access の背後にあるアセットや外部リソースは読まない。
+    expect(html).not.toMatch(/<(script|img|link)\b/);
+    expect(html).not.toContain("/assets/");
   });
 
   it("serves the app to signed-in users as before", async () => {
@@ -66,7 +72,7 @@ describe("landing page at /", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain("<h1>tatsumaki</h1>");
+    expect(await response.text()).toContain("終わる日が見えてくる。");
   });
 
   it("keeps redirecting other signed-out paths to /login", async () => {
@@ -86,6 +92,7 @@ describe("landing page at /", () => {
     const html = await response.text();
     expect(html).toContain('<html lang="en">');
     expect(html).toContain(">Sign in<");
+    expect(html).toContain("brings your finish date into view.");
   });
 
   it("links terms and privacy only when https URLs are configured", async () => {
