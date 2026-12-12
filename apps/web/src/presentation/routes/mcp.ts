@@ -34,6 +34,10 @@ import {
 import { LABEL_NAMES_WRITE_REMOVED_MESSAGE } from "./stories/request-parsers";
 import { registerEpicTools } from "./mcp/epic-tools";
 import { requireProjectAccess } from "./mcp/project-access";
+import {
+  readOnlyToolAnnotations,
+  writeToolAnnotations,
+} from "./mcp/tool-annotations";
 
 type McpRequestContext = {
   db: D1Database;
@@ -148,6 +152,7 @@ function createMcpServer({
       archived ? "archive_story" : "unarchive_story",
       {
         title: archived ? "Archive Story" : "Restore Story",
+        annotations: writeToolAnnotations,
         description: archived
           ? "Archive an unstarted or rejected story."
           : "Restore an archived story.",
@@ -225,6 +230,7 @@ function createMcpServer({
     "get_project",
     {
       title: "Get Project",
+      annotations: readOnlyToolAnnotations,
       description:
         "Get a project's information from tatsumaki by its ID. Returns project name, settings (pointScaleType, sprintDurationDays, etc.), and the caller's role. Also verifies that the caller has access to this project.",
       inputSchema: z.object({
@@ -296,6 +302,7 @@ function createMcpServer({
     "list_stories",
     {
       title: "List Stories",
+      annotations: readOnlyToolAnnotations,
       description:
         "Fetch stories from a tatsumaki project. Returns stories in priority order. Supports filtering to the current iteration and limiting to the top N stories.",
       inputSchema: z.object({
@@ -428,6 +435,7 @@ function createMcpServer({
     "get_story",
     {
       title: "Get Story",
+      annotations: readOnlyToolAnnotations,
       description:
         "Get a single story from a tatsumaki project by story ID or human-visible story number. Returns id, storyNumber, title, description, status, storyPoint, type, and labels.",
       inputSchema: z
@@ -519,6 +527,7 @@ function createMcpServer({
     "reorder_stories",
     {
       title: "Reorder Stories",
+      annotations: writeToolAnnotations,
       description:
         "Reorder stories in a tatsumaki project by supplying story IDs in the desired order.",
       inputSchema: z.object({
@@ -588,6 +597,7 @@ function createMcpServer({
     "create_story",
     {
       title: "Create Story",
+      annotations: writeToolAnnotations,
       description:
         "Create a story in a tatsumaki project. Returns the created story id, storyNumber, title, status, storyPoint, and type.",
       inputSchema: z.object({
@@ -695,6 +705,7 @@ function createMcpServer({
     "update_story",
     {
       title: "Update Story",
+      annotations: writeToolAnnotations,
       description:
         "Update a story's fields in a tatsumaki project. Supports partial updates — only specified fields are changed. Does not update status — use update_story_status for status changes. Identify the story by storyId or storyNumber. Returns the updated story.",
       inputSchema: z
@@ -850,6 +861,7 @@ function createMcpServer({
     "update_story_status",
     {
       title: "Update Story Status",
+      annotations: writeToolAnnotations,
       description:
         "Update a story status in a tatsumaki project. Identify the story by storyId or storyNumber. Returns the updated story id, storyNumber, title, status, storyPoint, and type.",
       inputSchema: z
@@ -946,6 +958,7 @@ function createMcpServer({
     "create_story_comment",
     {
       title: "Create Story Comment",
+      annotations: writeToolAnnotations,
       description:
         "Add a comment to a story in a tatsumaki project. Identify the story by storyId or storyNumber. Returns the created comment id and body.",
       inputSchema: z

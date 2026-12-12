@@ -29,6 +29,10 @@ import {
   toEpicResponse,
 } from "../epics/responses";
 import { requireProjectAccess } from "./project-access";
+import {
+  readOnlyToolAnnotations,
+  writeToolAnnotations,
+} from "./tool-annotations";
 import type { ProjectWriteGuardBindings } from "../../../infrastructure/entitlements/project-write-guard";
 
 type ToolResult = {
@@ -110,6 +114,7 @@ export function registerEpicTools(
     "list_labels",
     {
       title: "List Labels",
+      annotations: readOnlyToolAnnotations,
       description:
         "List the labels of a project with their IDs, names and colors.",
       inputSchema: z.object({ projectId: projectIdField }),
@@ -132,6 +137,7 @@ export function registerEpicTools(
     "list_epics",
     {
       title: "List Epics",
+      annotations: readOnlyToolAnnotations,
       description:
         "List the epics of a project. An epic is the strategy plan of one label; `enabled` tells whether planning is on.",
       inputSchema: z.object({ projectId: projectIdField }),
@@ -148,6 +154,7 @@ export function registerEpicTools(
     "list_epic_progress",
     {
       title: "List Epic Progress",
+      annotations: readOnlyToolAnnotations,
       description:
         "List the epics with planning on, each with progress derived from its stories: completion rate (accepted ÷ all stories with the label, Icebox included), counts by status, blocked count, supplementary point rate, state and overdue. `total` counts a story shared by several epics once.",
       inputSchema: z.object({ projectId: projectIdField }),
@@ -170,6 +177,7 @@ export function registerEpicTools(
     "get_label_epic_progress",
     {
       title: "Get Label Epic Progress",
+      annotations: readOnlyToolAnnotations,
       description:
         "Get one epic with planning on: its plan, progress breakdown, and the stories carrying its label.",
       inputSchema: z.object({
@@ -196,6 +204,7 @@ export function registerEpicTools(
     "get_label_epic",
     {
       title: "Get Label Epic",
+      annotations: readOnlyToolAnnotations,
       description:
         "Get the strategy plan of a label: description (Markdown), owners, planned period, outcome status and revision.",
       inputSchema: z.object({
@@ -213,6 +222,7 @@ export function registerEpicTools(
     "enable_label_epic",
     {
       title: "Turn On Label Strategy Planning",
+      annotations: writeToolAnnotations,
       description:
         "Turn strategy planning on for a label. The first time creates its epic; when the label already has a saved plan, pass its revision to restore it.",
       inputSchema: z.object({
@@ -238,6 +248,7 @@ export function registerEpicTools(
     "disable_label_epic",
     {
       title: "Turn Off Label Strategy Planning",
+      annotations: writeToolAnnotations,
       description:
         "Turn strategy planning off for a label. The plan is kept and comes back when planning is turned on again; the label stays on its stories.",
       inputSchema: z.object({
@@ -263,6 +274,7 @@ export function registerEpicTools(
     "update_label_epic_plan",
     {
       title: "Update Label Epic Plan",
+      annotations: writeToolAnnotations,
       description:
         "Save the strategy plan of a label. Only the given fields change. plannedStart and plannedEnd go together as YYYY-MM-DD (or both null to clear). outcomeStatus is entered by a person and never inferred from story completion.",
       inputSchema: z.object({
@@ -305,6 +317,7 @@ export function registerEpicTools(
     "get_label_deletion_impact",
     {
       title: "Get Label Deletion Impact",
+      annotations: readOnlyToolAnnotations,
       description:
         "Before deleting a label, show what goes with it: how many stories lose the label, and its epic with the plan. Turning planning off keeps the plan instead.",
       inputSchema: z.object({

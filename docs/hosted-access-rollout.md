@@ -26,6 +26,8 @@
 
 `/oauth/authorize` と `/oauth/consent` は bypass に含めない。ユーザーのログインと同意が必要なため、Access の背後に残す。
 
+OAuth の client は動的登録(`/oauth/register`)のほか、Client ID Metadata Document(CIMD)でも名乗れる。CIMD の client は `client_id` が HTTPS URL で、`/oauth/register` を呼ばないためそのレート制限を受けない。metadata 文書は Worker が `/oauth/authorize` と `/oauth/token` で取得するので、Access の構成を変える必要はない。取得先は `global_fetch_strictly_public` により公開アドレスに限られる。
+
 ### 本体 application の認証設定
 
 - 「利用可能なすべての ID プロバイダーを受け入れる」をオフにし、**One-time PIN だけ**を選ぶ

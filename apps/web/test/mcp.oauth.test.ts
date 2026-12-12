@@ -68,6 +68,8 @@ describe("MCP OAuth", () => {
       registration_endpoint: "https://localhost/oauth/register",
       scopes_supported: ["mcp"],
       code_challenge_methods_supported: ["S256"],
+      client_id_metadata_document_supported: true,
+      token_endpoint_auth_methods_supported: expect.arrayContaining(["none"]),
     });
 
     const protectedResourceResponse = await SELF.fetch(
@@ -382,6 +384,71 @@ describe("MCP OAuth", () => {
     expect(hiddenStoriesPayload.result?.content?.[0]?.text).toContain(
       "You do not have access to this project.",
     );
+  });
+
+  it("annotates every MCP tool with a title and a read-only or destructive hint", async () => {
+    const accessToken = await issueMcpAccessToken();
+
+    const response = await fetchMcp(accessToken, {
+      jsonrpc: "2.0",
+      id: "tools",
+      method: "tools/list",
+      params: {},
+    });
+
+    expect(response.status).toBe(200);
+    const body = (await parseMcpResult(response)) as {
+      result: {
+        tools: {
+          name: string;
+          title?: string;
+          annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+        }[];
+      };
+    };
+    const tools = body.result.tools;
+
+    for (const tool of tools) {
+      expect(tool.title, tool.name).toBeTruthy();
+      expect(
+        tool.annotations?.readOnlyHint === true ||
+          tool.annotations?.destructiveHint === true,
+        tool.name,
+      ).toBe(true);
+    }
+    expect(
+      tools
+        .filter((tool) => tool.annotations?.readOnlyHint === true)
+        .map((tool) => tool.name)
+        .sort(),
+    ).toEqual([
+      "get_label_deletion_impact",
+      "get_label_epic",
+      "get_label_epic_progress",
+      "get_project",
+      "get_story",
+      "list_epic_progress",
+      "list_epics",
+      "list_labels",
+      "list_stories",
+    ]);
+    expect(
+      tools
+        .filter((tool) => tool.annotations?.destructiveHint === true)
+        .map((tool) => tool.name)
+        .sort(),
+    ).toEqual([
+      "archive_story",
+      "create_story",
+      "create_story_comment",
+      "disable_label_epic",
+      "enable_label_epic",
+      "reorder_stories",
+      "unarchive_story",
+      "update_label_epic_plan",
+      "update_story",
+      "update_story_status",
+    ]);
   });
 
   it("creates a story through create_story and returns the created story details", async () => {
