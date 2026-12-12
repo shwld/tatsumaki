@@ -371,7 +371,9 @@ pub fn resolve_base_url<CS: ConfigStore>(config_store: &CS, cli_base_url: Option
     if !is_legacy_base_url(&stored) {
         return Ok(stored);
     }
-    config_store.save_base_url(CANONICAL_BASE_URL).map_err(|e| (e, EXIT_CONFIG))?;
+    if config_store.save_base_url(CANONICAL_BASE_URL).is_err() {
+        return Ok(stored);
+    }
     // トークンの audience は発行元の origin に束縛されるため、旧ホストで取得したトークンは新ホストで受理されない。
     eprintln!("base-url を {stored} から {CANONICAL_BASE_URL} に切り替えました。認証をやり直してください: tm login");
     Ok(CANONICAL_BASE_URL.to_string())
