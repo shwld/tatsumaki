@@ -40,7 +40,7 @@ const COPY = {
     signIn: "サインイン",
     viewOnGitHub: "GitHub で見る",
     eyebrow: "小さなスクラムチームのための、ストーリー管理",
-    headline: ["未来を見通し、", "プロジェクトをそだてる。"],
+    headline: ["未来を見通し", "プロジェクトをそだてる。"],
     lead: "ストーリーをポイントで見積もり、ひとつずつ進めていく。積み重ねたベロシティから、プロジェクトがこの先どう進むかを tatsumaki が見通します。",
     board: {
       project: "モバイルオーダー",
@@ -119,7 +119,7 @@ const COPY = {
     },
     velocity: {
       kicker: "VELOCITY",
-      heading: ["実績から、", "終わる日が分かる。"],
+      heading: ["実績から", "見通す。"],
       body: "Accept したストーリーのポイントからベロシティを計算します。バーンダウン・バーンアップで、計画とのずれにすぐ気づけます。",
       points: [
         "ベロシティに合わせて、バックログをイテレーションに自動で割り振る",
@@ -134,7 +134,7 @@ const COPY = {
     },
     agents: {
       kicker: "AI AGENTS · MCP",
-      heading: ["コーディングエージェントと、", "同じボードを使う。"],
+      heading: ["コーディングエージェントと", "同じボードを使う。"],
       body: "MCP サーバーを内蔵しています。AI エージェントがストーリーを読み、作り、状態を進めます。誰が操作したかは履歴に残ります。",
       points: [
         "OAuth で接続",
@@ -146,9 +146,9 @@ const COPY = {
         "#26「受け取り時刻を予約できる」を Finished にしました。次の Backlog は #27「2枚のカードに分けて支払える」(8 pt) です。",
     },
     cli: {
-      kicker: "CLI · DESKTOP",
-      heading: ["ターミナルからも、", "デスクトップからも。"],
-      body: "`tm` CLI でストーリーの一覧・作成・状態変更ができます。リポジトリに `tatsumaki.toml` を置けば、プロジェクトを指定せずに操作できます。デスクトップアプリもあります。",
+      kicker: "CLI",
+      heading: ["ターミナルから", "ストーリーを動かす。"],
+      body: "`tm` CLI でストーリーの一覧・作成・状態変更ができます。リポジトリに `tatsumaki.toml` を置けば、プロジェクトを指定せずに操作できます。",
       rows: [
         "#21  3pt  Started    準備ができたら通知する",
         "#22  5pt  Finished   会員登録せずに購入できる",
@@ -237,7 +237,7 @@ const COPY = {
     },
     velocity: {
       kicker: "VELOCITY",
-      heading: ["Know when you'll finish,", "from what you've shipped."],
+      heading: ["See further", "from what you've shipped."],
       body: "Velocity comes from the points of accepted stories. Burndown and burnup charts show you early when the plan starts to drift.",
       points: [
         "The backlog is split into iterations to match your velocity",
@@ -264,9 +264,9 @@ const COPY = {
         'I marked #26 "Schedule a pickup time" as Finished. Next in the backlog is #27 "Split a payment across two cards" (8 pt).',
     },
     cli: {
-      kicker: "CLI · DESKTOP",
-      heading: ["From your terminal,", "or from the desktop."],
-      body: "List, create, and update stories with the `tm` CLI. Put a `tatsumaki.toml` in your repository and you no longer need to pass the project. There is a desktop app too.",
+      kicker: "CLI",
+      heading: ["Move stories", "from your terminal."],
+      body: "List, create, and update stories with the `tm` CLI. Put a `tatsumaki.toml` in your repository and you no longer need to pass the project.",
       rows: [
         "#21  3pt  Started    Notify when the order is ready",
         "#22  5pt  Finished   Check out without an account",
@@ -458,7 +458,7 @@ h2{font-size:1.8rem;line-height:1.35;margin:.4rem 0 0}
 .closing a:focus-visible{outline-color:#fff}
 footer{padding:2rem 0 3rem;font-size:.85rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem}
 footer ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem 1.25rem}
-@media (max-width:56rem){h1{font-size:2.1rem}h2{font-size:1.5rem}.section,.section.rev{grid-template-columns:1fr;gap:1.75rem;padding-top:3.5rem}.section.rev .text{order:0}.board{grid-template-columns:1fr}.board>div+div{display:none}nav a:not(.btn){display:none}}
+@media (max-width:56rem){h1{font-size:min(2.1rem,6.8vw)}h2{font-size:1.5rem}.section,.section.rev{grid-template-columns:1fr;gap:1.75rem;padding-top:3.5rem}.section.rev .text{order:0}.board{grid-template-columns:1fr}.board>div+div{display:none}nav a:not(.btn){display:none}}
 `;
 
 export function renderLandingPage(

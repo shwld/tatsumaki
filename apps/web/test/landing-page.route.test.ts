@@ -45,7 +45,10 @@ describe("landing page at /", () => {
     );
     const html = await response.text();
     expect(html).toContain('<html lang="ja">');
-    expect(html).toContain("プロジェクトをそだてる。");
+    // 「見通し」のあとは常に改行し、読点は付けない。
+    expect(html).toContain(
+      "<h1>未来を見通し<br><em>プロジェクトをそだてる。</em></h1>",
+    );
     expect(html).toContain('href="/projects"');
     // ロゴ (#548 の案 A「スタック」) は SVG で埋め込む。
     expect(html).toContain(
@@ -55,6 +58,8 @@ describe("landing page at /", () => {
     // Access の背後にあるアセットや外部リソースは読まない。
     expect(html).not.toMatch(/<(script|img|link)\b/);
     expect(html).not.toContain("/assets/");
+    // デスクトップアプリはまだ紹介しない。
+    expect(html).not.toContain("デスクトップ");
   });
 
   it("serves the app to signed-in users as before", async () => {
@@ -93,6 +98,7 @@ describe("landing page at /", () => {
 
     const html = await response.text();
     expect(html).toContain('<html lang="en">');
+    expect(html.toLowerCase()).not.toContain("desktop");
     expect(html).toContain(">Sign in<");
     expect(html).toContain("See further.<br><em>Grow your project.</em>");
   });
