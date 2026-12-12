@@ -351,14 +351,30 @@ pub fn compatibility_warning(current_version: &str, server: &CliVersionResponse)
     None
 }
 
+const LEGACY_HOST: &str = "tatsumaki.shwld.app";
+const CANONICAL_BASE_URL: &str = "https://tatsumaki.app";
+
+fn is_legacy_base_url(base_url: &str) -> bool {
+    url::Url::parse(base_url)
+        .map(|u| u.scheme() == "https" && u.host_str() == Some(LEGACY_HOST))
+        .unwrap_or(false)
+}
+
 pub fn resolve_base_url<CS: ConfigStore>(config_store: &CS, cli_base_url: Option<String>) -> Result<String, (CliError, i32)> {
     if let Some(url) = cli_base_url {
         return Ok(url);
     }
-    config_store
+    let stored = config_store
         .load_base_url()
         .map_err(|e| (e, EXIT_CONFIG))?
-        .ok_or_else(|| (CliError::Message("base-url is not configured. Run: tm config set base-url <URL>".to_string()), EXIT_CONFIG))
+        .ok_or_else(|| (CliError::Message("base-url is not configured. Run: tm config set base-url <URL>".to_string()), EXIT_CONFIG))?;
+    if !is_legacy_base_url(&stored) {
+        return Ok(stored);
+    }
+    config_store.save_base_url(CANONICAL_BASE_URL).map_err(|e| (e, EXIT_CONFIG))?;
+    // トークンの audience は発行元の origin に束縛されるため、旧ホストで取得したトークンは新ホストで受理されない。
+    eprintln!("base-url を {stored} から {CANONICAL_BASE_URL} に切り替えました。認証をやり直してください: tm login");
+    Ok(CANONICAL_BASE_URL.to_string())
 }
 
 fn now_unix() -> u64 {
@@ -434,7 +450,60 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{compatibility_warning, CliVersionResponse};
+    use super::{compatibility_warning, resolve_base_url, CliVersionResponse};
+    use crate::application::ports::ConfigStore;
+    use crate::CliError;
+    use std::cell::RefCell;
+
+    struct FakeConfig {
+        base_url: RefCell<Option<String>>,
+    }
+
+    impl FakeConfig {
+        fn with(base_url: &str) -> Self {
+            Self { base_url: RefCell::new(Some(base_url.to_string())) }
+        }
+    }
+
+    impl ConfigStore for FakeConfig {
+        fn load_base_url(&self) -> Result<Option<String>, CliError> {
+            Ok(self.base_url.borrow().clone())
+        }
+        fn save_base_url(&self, base_url: &str) -> Result<(), CliError> {
+            *self.base_url.borrow_mut() = Some(base_url.to_string());
+            Ok(())
+        }
+        fn show_raw(&self) -> Result<String, CliError> {
+            Ok(String::new())
+        }
+    }
+
+    #[test]
+    fn migrates_stored_legacy_base_url() {
+        for stored in ["https://tatsumaki.shwld.app", "https://tatsumaki.shwld.app/"] {
+            let config = FakeConfig::with(stored);
+            let resolved = resolve_base_url(&config, None).unwrap();
+            assert_eq!(resolved, "https://tatsumaki.app");
+            assert_eq!(config.base_url.borrow().as_deref(), Some("https://tatsumaki.app"));
+        }
+    }
+
+    #[test]
+    fn keeps_explicit_base_url_even_when_legacy() {
+        let config = FakeConfig::with("https://tatsumaki.shwld.app");
+        let resolved = resolve_base_url(&config, Some("https://tatsumaki.shwld.app".to_string())).unwrap();
+        assert_eq!(resolved, "https://tatsumaki.shwld.app");
+        assert_eq!(config.base_url.borrow().as_deref(), Some("https://tatsumaki.shwld.app"));
+    }
+
+    #[test]
+    fn keeps_self_hosted_base_url() {
+        for stored in ["https://tm.example.com", "https://tatsumaki.shwld.app.example.com", "http://localhost:8787"] {
+            let config = FakeConfig::with(stored);
+            assert_eq!(resolve_base_url(&config, None).unwrap(), stored);
+            assert_eq!(config.base_url.borrow().as_deref(), Some(stored));
+        }
+    }
 
     #[test]
     fn warns_when_client_is_older_than_minimum() {

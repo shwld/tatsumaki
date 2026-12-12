@@ -48,6 +48,7 @@ import {
   createArtifactPinRoutes,
   createArtifactReadRoutes,
 } from "./presentation/routes/artifacts/routes";
+import { redirectLegacyHost } from "./presentation/legacy-host-redirect";
 import { isRateLimited } from "./presentation/rate-limit";
 import { spaIndexHeaders } from "./presentation/spa-headers";
 import { PlanningPokerDO } from "./durable-objects/planning-poker-do";
@@ -82,6 +83,8 @@ export type Bindings = {
   ARTIFACT_CONTENT_SIGNING_KEY_PREVIOUS?: string;
   ARTIFACT_CONTENT_ORIGIN?: string;
   ARTIFACT_APP_ORIGIN?: string;
+  LEGACY_APP_ORIGIN?: string;
+  CANONICAL_APP_ORIGIN?: string;
   OAUTH_KV?: KVNamespace;
   ACCESS_AUD?: string;
   ACCESS_TEAM_DOMAIN?: string;
@@ -312,6 +315,9 @@ function isMcpOAuthEnabled(env: Bindings): env is OAuthBindings {
 
 export default {
   async fetch(request: Request, env: Bindings, ctx: ExecutionContext) {
+    const legacyRedirect = redirectLegacyHost(request, env);
+    if (legacyRedirect) return legacyRedirect;
+
     const contentHostResponse = await routeByContentHost(request, env, ctx);
     if (contentHostResponse) return contentHostResponse;
 
