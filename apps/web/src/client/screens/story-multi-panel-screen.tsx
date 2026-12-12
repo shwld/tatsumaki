@@ -241,6 +241,7 @@ export function StoryMultiPanelScreen() {
   // Status change
   const pendingStatusRef = useRef<Map<string, StoryStatus>>(new Map());
   const processingStoryIdsRef = useRef<Set<string>>(new Set());
+  const needsStatusResyncRef = useRef(false);
   const optimisticStoryRef = useRef<Map<string, Story>>(new Map());
   const reorderRequestVersionRef = useRef<Record<PanelType, number>>({
     Done: 0,
@@ -975,8 +976,14 @@ export function StoryMultiPanelScreen() {
             handleStatusChange(latestServerStory, queuedStatus);
           pendingStatusRef.current.delete(storyId);
           panelQueries.applyStoryUpdate(latestServerStory);
-          // The failed save may have been applied in part.
-          void panelQueries.refetchAll();
+          // The rollback restored whole panels, taking other stories' unsaved
+          // statuses with it.
+          for (const [otherId, otherStory] of optimisticStoryRef.current) {
+            if (otherId !== storyId) {
+              panelQueries.applyStoryUpdate(otherStory);
+            }
+          }
+          needsStatusResyncRef.current = true;
           break;
         }
       }
@@ -984,6 +991,15 @@ export function StoryMultiPanelScreen() {
       processingStoryIdsRef.current.delete(storyId);
       pendingStatusRef.current.delete(storyId);
       optimisticStoryRef.current.delete(storyId);
+      // A failed save may have been applied in part. Refetching while another
+      // story is still saving would show its old status.
+      if (
+        needsStatusResyncRef.current &&
+        processingStoryIdsRef.current.size === 0
+      ) {
+        needsStatusResyncRef.current = false;
+        void panelQueries.refetchAll();
+      }
     }
   };
 

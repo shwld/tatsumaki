@@ -121,13 +121,17 @@ describe("StoryMultiPanelScreen UI contracts", () => {
         }),
       stories,
     );
-    const respond = async (status: string, httpStatus = 200) =>
+    const respond = async (
+      status: string,
+      httpStatus = 200,
+      story = BASE_STORIES[1]!,
+    ) =>
       act(async () => {
         pending.shift()!(
           new Response(
             JSON.stringify(
               httpStatus === 200
-                ? { story: { ...BASE_STORIES[1]!, status } }
+                ? { story: { ...story, status } }
                 : { error: "Failed" },
             ),
             { status: httpStatus },
@@ -142,6 +146,13 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     fireEvent.click(await screen.findByRole("button", { name }));
     await act(async () => {});
   };
+
+  const panelRequests = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([input]) =>
+        String(input).startsWith(`/api/projects/${PROJECT_ID}/stories?`),
+      ).length;
 
   const statusToasts = () =>
     screen
@@ -192,12 +203,6 @@ describe("StoryMultiPanelScreen UI contracts", () => {
 
     await click("Finish");
     await click("Deliver");
-    const panelRequests = () =>
-      vi
-        .mocked(fetch)
-        .mock.calls.filter(([input]) =>
-          String(input).startsWith(`/api/projects/${PROJECT_ID}/stories?`),
-        ).length;
     const requestsBeforeFailure = panelRequests();
     await respond("Finished", 500);
     await screen.findByRole("button", { name: "再試行" });
@@ -220,6 +225,27 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     await click("Finish");
     await click("Start");
     await waitFor(() => expect(statuses).toEqual(["Finished", "Started"]));
+  });
+
+  it("resyncs after a failure only once other stories are saved", async () => {
+    const { statuses, respond } = deferredStatusPatches([
+      BASE_STORIES[0]!,
+      BASE_STORIES[1]!,
+    ]);
+    renderStoryMultiPanel();
+
+    await click("Finish");
+    await click("Start");
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Started"]));
+    const requestsBeforeFailure = panelRequests();
+    await respond("Finished", 500);
+    await screen.findByRole("button", { name: "再試行" });
+    expect(panelRequests()).toBe(requestsBeforeFailure);
+
+    await respond("Started", 200, BASE_STORIES[0]!);
+    await waitFor(() =>
+      expect(panelRequests()).toBeGreaterThan(requestsBeforeFailure),
+    );
   });
 
   it("sends an unsent operation after the screen is left", async () => {
