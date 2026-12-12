@@ -24,6 +24,14 @@
 | api-key-route | `<app-host>/api-key/*` | bypass(Everyone) | project API key |
 | programmatic-api | `<app-host>/programmatic-api`、`/.well-known/oauth-authorization-server`、`/.well-known/oauth-protected-resource*`、`/oauth/token`、`/oauth/register` | bypass(Everyone) | OAuth Bearer(`/oauth/token`・`/oauth/register` は OAuth の仕様上匿名) |
 
+ルート `/` は、サインインしていない訪問者に公開のランディングページを返す(Worker は `Cf-Access-Jwt-Assertion` が無いか無効なら landing、有効なら従来どおり SPA を返す)。landing は外部リソースを読まない単体の HTML なので、公開にするのはルートだけでよい。
+
+ルートだけを公開にするには、本体 application の **Public path overrides** に `/` を足す。手順は Zero Trust の Access controls > Applications で本体 application を Edit し、Destinations の Public path overrides で Manage public paths を開いて、本体 host に `/` を追加して Apply、application を Save する。パターンは完全一致で、`/` は `/projects` などを含まない。override に一致したリクエストは Access の認証とポリシーを通らない。
+
+path を空にした bypass application と、`<app-host>/*` に絞った本体の組み合わせは使えない。`<app-host>/*` はルートも含むため、ルートだけを分けられない([Application paths](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/))。
+
+ルートが公開になると、Access はルートでヘッダーを付けないため、サインイン済みの利用者もルートでは landing を見る。「サインイン」から `/projects` に進めば、Access のセッションがあればそのままアプリに入る。設定後は下の「バイパス経路の確認」で `/` が 200、`/projects` が 302 になることを確かめる。PR preview と staging の host にも同じ override を足すと、preview で landing を確認できる。
+
 `/oauth/authorize` と `/oauth/consent` は bypass に含めない。ユーザーのログインと同意が必要なため、Access の背後に残す。
 
 OAuth の client は動的登録(`/oauth/register`)のほか、Client ID Metadata Document(CIMD)でも名乗れる。CIMD の client は `client_id` が HTTPS URL で、`/oauth/register` を呼ばないためそのレート制限を受けない。metadata 文書は Worker が `/oauth/authorize` と `/oauth/token` で取得するので、Access の構成を変える必要はない。取得先は `global_fetch_strictly_public` により公開アドレスに限られる。
@@ -58,9 +66,10 @@ secret の追加は即時に反映され、再 deploy は不要。deploy は `--
 
 ```bash
 H=https://<app-host>
-for p in / /api/projects /api/onboarding /api-key /oauth/authorize /oauth/consent /invite/x /artifact-content/x; do
+for p in /projects /api/projects /api/onboarding /api-key /oauth/authorize /oauth/consent /invite/x /artifact-content/x; do
   printf '%-32s ' "$p"; curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$H$p"
 done
+printf '%-32s ' /; curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$H/"
 for p in /programmatic-api/mcp /programmatic-api/v1/me; do
   printf '%-32s ' "$p"; curl -s -o /dev/null -X POST -H 'Authorization: Bearer invalid' -w '%{http_code}\n' "$H$p"
 done
@@ -72,7 +81,8 @@ curl -s -o /dev/null -w '%{http_code}\n' "https://<content-host>/artifact-conten
 
 | 経路 | 期待 |
 | --- | --- |
-| `/`、`/api/*`、`/api-key`、`/oauth/authorize`、`/oauth/consent`、`/invite/*`、`/artifact-content/*`(本体 host) | 302 → Access ログイン |
+| `/`(landing を公開にした後) | 200(ランディングページ) |
+| `/projects`、`/api/*`、`/api-key`、`/oauth/authorize`、`/oauth/consent`、`/invite/*`、`/artifact-content/*`(本体 host) | 302 → Access ログイン |
 | `/programmatic-api/*`(無効な Bearer) | 401 |
 | `/oauth/token`(GET) | 405。POST は 400(`invalid_request`) |
 | `/.well-known/oauth-*` | 200 |
