@@ -297,6 +297,11 @@ function createOAuthProvider(request: Request) {
     clientRegistrationEndpoint: `${origin}/oauth/register`,
     scopesSupported: ["mcp"],
     allowPlainPKCE: false,
+    // Claude などのクライアントが client_id に metadata 文書の URL を使えるようにする。
+    // 動的登録と違い登録の呼び出しが要らないため、送信元 IP が少数に集まる
+    // クライアントでも OAUTH_REGISTER_RATE_LIMITER に当たらない。取得は
+    // global_fetch_strictly_public で公開アドレスに限られる。
+    clientIdMetadataDocumentEnabled: true,
     resourceMetadata: {
       authorization_servers: [origin],
       scopes_supported: ["mcp"],
