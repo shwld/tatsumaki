@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "tatsumaki CLI API",
-    "version": "0.0.17"
+    "version": "0.0.18"
   },
   "components": {
     "schemas": {
@@ -363,7 +363,7 @@
         "properties": {
           "apiVersion": {
             "type": "string",
-            "example": "0.0.17"
+            "example": "0.0.18"
           },
           "minClientVersion": {
             "type": "string",
