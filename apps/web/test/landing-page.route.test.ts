@@ -45,7 +45,7 @@ describe("landing page at /", () => {
     );
     const html = await response.text();
     expect(html).toContain('<html lang="ja">');
-    expect(html).toContain("終わる日が見えてくる。");
+    expect(html).toContain("プロジェクトをそだてる。");
     expect(html).toContain('href="/projects"');
     // ロゴ (#548 の案 A「スタック」) は SVG で埋め込む。
     expect(html).toContain(
@@ -74,7 +74,7 @@ describe("landing page at /", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain("終わる日が見えてくる。");
+    expect(await response.text()).toContain("プロジェクトをそだてる。");
   });
 
   it("keeps redirecting other signed-out paths to /login", async () => {
@@ -94,7 +94,7 @@ describe("landing page at /", () => {
     const html = await response.text();
     expect(html).toContain('<html lang="en">');
     expect(html).toContain(">Sign in<");
-    expect(html).toContain("brings your finish date into view.");
+    expect(html).toContain("and grow your project.");
   });
 
   it("links terms and privacy only when https URLs are configured", async () => {

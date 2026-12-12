@@ -40,8 +40,8 @@ const COPY = {
     signIn: "サインイン",
     viewOnGitHub: "GitHub で見る",
     eyebrow: "小さなスクラムチームのための、ストーリー管理",
-    headline: ["ストーリーを積むたび、", "終わる日が見えてくる。"],
-    lead: "ストーリーをポイントで見積もり、順に進めるだけ。チームのベロシティから、バックログがいつ終わるかを tatsumaki が見通します。",
+    headline: ["未来を見通し、", "プロジェクトをそだてる。"],
+    lead: "ストーリーをポイントで見積もり、ひとつずつ進めていく。積み重ねたベロシティから、プロジェクトがこの先どう進むかを tatsumaki が見通します。",
     board: {
       project: "モバイルオーダー",
       tabs: ["ストーリー", "ベロシティ", "エピック", "ストーリーマップ"],
@@ -170,8 +170,8 @@ const COPY = {
     signIn: "Sign in",
     viewOnGitHub: "View on GitHub",
     eyebrow: "Story tracking for small Scrum teams",
-    headline: ["Every story you add", "brings your finish date into view."],
-    lead: "Estimate stories in points and work through them in order. tatsumaki uses your team's velocity to forecast when the backlog will be done.",
+    headline: ["See what's ahead,", "and grow your project."],
+    lead: "Estimate stories in points and move them forward one by one. tatsumaki turns the velocity you build up into a view of where your project is heading.",
     board: {
       project: "Mobile Order",
       tabs: ["Stories", "Velocity", "Epics", "Story map"],
