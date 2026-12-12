@@ -334,9 +334,14 @@ function safeExternalUrl(value: string | undefined): string | null {
 }
 
 /** tatsumaki のロゴ (案 A「スタック」、ストーリー #548)。色は currentColor に従う。 */
+const LOGO_RECTS = `<rect x="2" y="3.5" width="20" height="4.5" rx="2.25"/><rect x="8" y="10" width="13" height="4.5" rx="2.25"/><rect x="8.25" y="16.5" width="7" height="4.5" rx="2.25"/>`;
+
 function logoMark(className: string) {
-  return `<svg class="${className}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="3.5" width="20" height="4.5" rx="2.25"/><rect x="8" y="10" width="13" height="4.5" rx="2.25"/><rect x="8.25" y="16.5" width="7" height="4.5" rx="2.25"/></svg>`;
+  return `<svg class="${className}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${LOGO_RECTS}</svg>`;
 }
+
+// ルート以外は Access の背後にあるため、favicon はファイルを参照せず埋め込む。
+const FAVICON_HREF = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#37686a"/><g transform="translate(4 4)" fill="#ffffff">${LOGO_RECTS}</g></svg>`)}`;
 
 const CARD_TONE_CLASS: Record<NonNullable<BoardCard["tone"]>, string> = {
   accepted: " acc",
@@ -505,7 +510,7 @@ export function renderLandingPage(
 
   const closingSection = `<section class="closing"><h2>${escapeHtml(closing.heading)}</h2><p>${escapeHtml(closing.body)}</p><div class="actions"><a class="btn btn-light" href="${REPOSITORY_URL}" rel="noopener">${escapeHtml(copy.viewOnGitHub)}</a><a class="btn btn-outline" href="${SIGN_IN_PATH}">${escapeHtml(copy.signIn)}</a></div></section>`;
 
-  const body = `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(copy.title)}</title><meta name="description" content="${escapeHtml(copy.description)}"><style>${STYLE}</style></head><body><div class="wrap">${header}<main>${hero}${velocitySection}${agentsSection}${cliSection}${closingSection}</main><footer><span>© tatsumaki</span><ul>${footerLinks}</ul></footer></div></body></html>`;
+  const body = `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(copy.title)}</title><meta name="description" content="${escapeHtml(copy.description)}"><link rel="icon" type="image/svg+xml" href="${FAVICON_HREF}"><style>${STYLE}</style></head><body><div class="wrap">${header}<main>${hero}${velocitySection}${agentsSection}${cliSection}${closingSection}</main><footer><span>© tatsumaki</span><ul>${footerLinks}</ul></footer></div></body></html>`;
 
   return new Response(body, {
     status: 200,
@@ -517,7 +522,7 @@ export function renderLandingPage(
       "x-frame-options": "DENY",
       "referrer-policy": "strict-origin-when-cross-origin",
       "content-security-policy":
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+        "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
     },
   });
 }

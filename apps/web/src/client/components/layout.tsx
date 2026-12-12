@@ -1,6 +1,6 @@
 import { Button } from "./ui/button";
 import { useEffect, useState, useRef, type ReactNode } from "react";
-import { Bell, Tornado } from "lucide-react";
+import { Bell } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 import { HeaderToolbarContext } from "./header-toolbar";
@@ -9,6 +9,7 @@ import {
   useProjectName,
 } from "../contexts/project-name-context";
 import { ProjectNav } from "./project-nav";
+import { TatsumakiLogo } from "./tatsumaki-logo";
 import { useScrollHeader } from "../hooks/use-scroll-header";
 import type { Notification } from "../types/notification";
 import {
@@ -203,7 +204,7 @@ function LayoutContent({ children }: LayoutProps) {
                 className="ui-button ui-button--ghost ui-button--icon ui-focus shrink-0"
                 aria-label={t("app.name")}
               >
-                <Tornado className="size-5" aria-hidden="true" />
+                <TatsumakiLogo className="size-5" />
               </Link>
               <ProjectNav />
               <div ref={setToolbarHost} className="min-w-max flex-1" />
