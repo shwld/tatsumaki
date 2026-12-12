@@ -518,37 +518,39 @@ export function createEnsureProjectCurrentIteration(
 ): EnsureProjectCurrentIteration {
   return async (projectId) => {
     const today = todayIso();
-    const findCurrent = async () => {
-      const list = await iterationRepository.list(projectId);
-      return list.map(
-        (iterations) =>
-          iterations.find(
-            (it) => it.startDate <= today && it.endDate > today,
-          ) ?? null,
-      );
-    };
-
-    const existing = await findCurrent();
-    if (existing.isErr()) return err(existing.error);
-    if (existing.value) return ok(existing.value);
+    const list = await iterationRepository.list(projectId);
+    if (list.isErr()) return err(list.error);
+    const existing = list.value.find(
+      (it) => it.startDate <= today && it.endDate > today,
+    );
+    if (existing) return ok(existing);
 
     const project = await projectRepository.findById(projectId);
     if (project.isErr()) return err(project.error);
     if (!project.value) return err(PROJECT_REPOSITORY_ERROR);
 
-    const ensured = await ensureCurrentIteration(iterationRepository, {
-      projectId,
-      sprintDurationDays: project.value.sprintDurationDays,
-      iterationStartDay: project.value.iterationStartDay,
-      today,
-    });
-    if (ensured.isOk()) return ensured;
+    let reachedEndDate = "";
+    for (;;) {
+      const ensured = await ensureCurrentIteration(iterationRepository, {
+        projectId,
+        sprintDurationDays: project.value.sprintDurationDays,
+        iterationStartDay: project.value.iterationStartDay,
+        today,
+      });
+      if (ensured.isOk()) return ensured;
 
-    // Cron or another request may have created it in the meantime.
-    const concurrent = await findCurrent();
-    return concurrent.isOk() && concurrent.value
-      ? ok(concurrent.value)
-      : ensured;
+      // Cron or another request may be creating the same iterations. Continue
+      // from where it got to, for as long as it keeps getting further.
+      const latest = await iterationRepository.findLatest(projectId);
+      if (
+        latest.isErr() ||
+        !latest.value ||
+        latest.value.endDate <= reachedEndDate
+      ) {
+        return ensured;
+      }
+      reachedEndDate = latest.value.endDate;
+    }
   };
 }
 
