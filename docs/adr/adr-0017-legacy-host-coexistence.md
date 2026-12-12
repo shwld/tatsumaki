@@ -20,6 +20,7 @@ access token の audience は発行時の origin に束縛される。旧ホス�
 - 旧ホストは `/oauth`、`/programmatic-api`、`/.well-known` を直接配信し続ける。それ以外の GET / HEAD は、環境変数 `LEGACY_APP_ORIGIN` と `CANONICAL_APP_ORIGIN` がどちらも設定されているときだけ、新ホストの同じパスへ 308 で飛ばす。未設定ならセルフホストを含め従来どおり。
 - CLI は、保存済みの `base_url` が旧ホストなら新ホストに書き換え、`tm login` のやり直しを案内する。`--base-url` で明示した値と旧ホスト以外の値は変えない。
 - デスクトップは既定値を新ホストにし、保存済みの旧ホストを新ホストに置き換える。
+- `LEGACY_APP_ORIGIN` と `CANONICAL_APP_ORIGIN` は `wrangler.toml` に置かず、本番の origin 切替(story #534)で hosted の環境にだけ設定する。
 - 旧ホストの廃止条件と手順は story #534 で扱う。旧ホストへの API と OAuth のアクセスが観測上ゼロになるまで廃止しない。
 
 ## Consequences

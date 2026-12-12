@@ -65,7 +65,14 @@ export class ConfigStore {
             ? parsed.desktopIpcAuthToken
             : DEFAULT_DESKTOP_IPC_AUTH_TOKEN,
       };
-      return migrated ? this.save(config) : config;
+      if (migrated) {
+        try {
+          return this.save(config);
+        } catch {
+          return config;
+        }
+      }
+      return config;
     } catch {
       return defaultConfig();
     }
