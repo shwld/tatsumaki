@@ -20,6 +20,12 @@ import type {
   IterationRepository,
   IterationRepositoryError,
 } from "../../domain/repositories/iteration-repository";
+import {
+  PROJECT_REPOSITORY_ERROR,
+  type ProjectRepository,
+  type ProjectRepositoryError,
+} from "../../domain/repositories/project-repository";
+import { todayIso } from "../../shared/date/today-iso";
 
 export type ManageIterationError =
   | IterationRepositoryError
@@ -496,6 +502,54 @@ export async function ensureCurrentIteration(
   }
 
   return ok(created);
+}
+
+export type EnsureProjectCurrentIteration = (
+  projectId: string,
+) => Promise<Result<Iteration, ManageIterationError | ProjectRepositoryError>>;
+
+/**
+ * For writes that need the current iteration before cron has created it
+ * (ADR-0005).
+ */
+export function createEnsureProjectCurrentIteration(
+  projectRepository: Pick<ProjectRepository, "findById">,
+  iterationRepository: IterationRepository,
+): EnsureProjectCurrentIteration {
+  return async (projectId) => {
+    const today = todayIso();
+    const findCurrent = async () => {
+      const list = await iterationRepository.list(projectId);
+      return list.map(
+        (iterations) =>
+          iterations.find(
+            (it) => it.startDate <= today && it.endDate > today,
+          ) ?? null,
+      );
+    };
+
+    const existing = await findCurrent();
+    if (existing.isErr()) return err(existing.error);
+    if (existing.value) return ok(existing.value);
+
+    const project = await projectRepository.findById(projectId);
+    if (project.isErr()) return err(project.error);
+    if (!project.value) return err(PROJECT_REPOSITORY_ERROR);
+
+    const ensured = await ensureCurrentIteration(iterationRepository, {
+      projectId,
+      sprintDurationDays: project.value.sprintDurationDays,
+      iterationStartDay: project.value.iterationStartDay,
+      today,
+    });
+    if (ensured.isOk()) return ensured;
+
+    // Cron or another request may have created it in the meantime.
+    const concurrent = await findCurrent();
+    return concurrent.isOk() && concurrent.value
+      ? ok(concurrent.value)
+      : ensured;
+  };
 }
 
 export async function backfillIncompleteStoriesIntoCurrentIteration(

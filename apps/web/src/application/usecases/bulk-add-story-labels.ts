@@ -18,6 +18,7 @@ import {
   type UpdateStoryError,
   updateStory,
 } from "./update-story";
+import type { EnsureProjectCurrentIteration } from "./manage-iterations";
 
 export const EMPTY_STORY_IDS_ERROR = "EMPTY_STORY_IDS_ERROR" as const;
 export const EMPTY_LABELS_ERROR = "EMPTY_LABELS_ERROR" as const;
@@ -49,7 +50,8 @@ export async function bulkAddStoryLabels(
     labelIds: string[];
     actor: StoryUpdateActor;
   },
-  options?: {
+  options: {
+    ensureCurrentIteration: EnsureProjectCurrentIteration;
     notificationRepository?: NotificationRepository;
   },
 ): Promise<Result<Story[], BulkAddStoryLabelsError>> {

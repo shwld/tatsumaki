@@ -63,6 +63,7 @@ describe("updateStory usecase", () => {
           name: "member@example.com",
         },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isOk()).toBe(true);
@@ -128,6 +129,7 @@ describe("updateStory usecase", () => {
           name: "member@example.com",
         },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isErr()).toBe(true);
@@ -157,6 +159,7 @@ describe("updateStory usecase", () => {
           name: "member@example.com",
         },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isErr()).toBe(true);
@@ -193,6 +196,7 @@ describe("updateStory usecase", () => {
           name: "member@example.com",
         },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isErr()).toBe(true);
@@ -237,6 +241,7 @@ describe("updateStory usecase", () => {
           name: "member@example.com",
         },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isOk()).toBe(true);
@@ -266,6 +271,7 @@ describe("updateStory usecase", () => {
           name: "member@example.com",
         },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isOk()).toBe(true);
@@ -306,6 +312,7 @@ describe("updateStory usecase", () => {
           name: "member@example.com",
         },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isOk()).toBe(true);
@@ -346,6 +353,7 @@ describe("updateStory usecase", () => {
           name: "member@example.com",
         },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isOk()).toBe(true);
@@ -396,6 +404,7 @@ describe("updateStory usecase", () => {
           name: "member@example.com",
         },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isOk()).toBe(true);
@@ -436,6 +445,7 @@ describe("updateStory usecase", () => {
           name: "member@example.com",
         },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isOk()).toBe(true);
@@ -483,6 +493,7 @@ describe("updateStory usecase", () => {
         repository as never,
         activityRepository as never,
         { projectId: "project-1", id: "story-1", status: "Accepted", actor },
+        { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
       );
       expect(result.isOk()).toBe(true);
       const recorded = activityRepository.recordMany.mock.calls.flatMap(
@@ -505,6 +516,7 @@ describe("updateStory usecase", () => {
         repository as never,
         activityRepository as never,
         { projectId: "project-1", id: "story-1", status: "Accepted", actor },
+        { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
       );
       expect(result._unsafeUnwrapErr()).toEqual({
         code: "ESTIMATE_REQUIRED_ERROR",
@@ -528,6 +540,7 @@ describe("updateStory usecase", () => {
           storyPoint: 3,
           actor,
         },
+        { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
       );
       expect(result.isOk()).toBe(true);
       expect(applied[0]).toEqual({ status: "Started", storyPoint: 3 });
@@ -549,6 +562,7 @@ describe("updateStory usecase", () => {
           labelIds: ["missing-label"],
           actor,
         },
+        { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
       );
       expect(result.isErr()).toBe(true);
       expect(applied).toEqual([]);
@@ -568,9 +582,40 @@ describe("updateStory usecase", () => {
         repository as never,
         activityRepository as never,
         { projectId: "project-1", id: "story-1", status: "Accepted", actor },
+        { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
       );
       expect(result.isErr()).toBe(true);
       expect(applied.map((row) => row.status)).toEqual(["Started"]);
     });
+  });
+});
+
+describe("updateStory without a current iteration", () => {
+  it("saves nothing when the current iteration cannot be created", async () => {
+    const repository = {
+      findById: vi.fn().mockResolvedValue(ok(buildStory({ storyPoint: 1 }))),
+      update: vi.fn(),
+    } as const;
+    const activityRepository = { recordMany: vi.fn() } as const;
+
+    const result = await updateStory(
+      repository as never,
+      activityRepository as never,
+      {
+        projectId: "project-1",
+        id: "story-1",
+        status: "Accepted",
+        actor: { id: "github|member-1", name: "member@example.com" },
+      },
+      {
+        ensureCurrentIteration: vi
+          .fn()
+          .mockResolvedValue(err("ITERATION_REPOSITORY_ERROR")),
+      },
+    );
+
+    expect(result._unsafeUnwrapErr()).toBe("ITERATION_REPOSITORY_ERROR");
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(activityRepository.recordMany).not.toHaveBeenCalled();
   });
 });

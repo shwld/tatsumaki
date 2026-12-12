@@ -108,15 +108,20 @@ export class D1IterationRepository implements IterationRepository {
       .get();
     const nextIterationNumber = (maxNumberRow?.maxIterationNumber ?? 0) + 1;
 
-    await this.db.insert(iterationsTable).values({
-      id,
-      projectId: input.projectId,
-      iterationNumber: nextIterationNumber,
-      startDate: input.startDate,
-      endDate: input.endDate,
-      createdAt: now,
-      updatedAt: now,
-    });
+    try {
+      await this.db.insert(iterationsTable).values({
+        id,
+        projectId: input.projectId,
+        iterationNumber: nextIterationNumber,
+        startDate: input.startDate,
+        endDate: input.endDate,
+        createdAt: now,
+        updatedAt: now,
+      });
+    } catch (error) {
+      console.error("Failed to insert iteration", error);
+      return err(ITERATION_REPOSITORY_ERROR);
+    }
 
     const created = await this.db
       .select()

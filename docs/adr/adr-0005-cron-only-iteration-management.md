@@ -40,3 +40,10 @@ tatsumaki では PivotalTracker に倣い、イテレーション（スプリン
 
 - cron が停止するとイテレーションが作成されない（ページ読み込み時の lazy ensure は意図的に入れていない — GET に副作用を持たせない方針）
 - 過去のイテレーションを手動で修正する手段がない（必要になった場合は DB 直接操作 or 新しい管理 API を検討）
+
+## Amendment (2026-12-12): ステータス変更時の生成
+
+cron は毎時のため、作成直後のプロジェクトには今日を含むイテレーションがない。この間にストーリーを Started 以降へ進めると、`iterationId` のない完了ストーリーが保存され、後から割り当て直されなかった (tatsumaki story #537)。
+
+そのため、今日を含むイテレーションがなく、ストーリーを Started / Finished / Delivered / Accepted へ変更する場合は、保存の前に `ensureCurrentIteration` を呼ぶ。生成ロジックは `ensureCurrentIteration` のままとし、手動の作成・削除 API を提供しないこと、GET に副作用を持たせないことは変えない。
+
