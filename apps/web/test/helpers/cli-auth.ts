@@ -7,6 +7,7 @@ export async function submitConsent(
   authorizeUrl: URL,
   decision: "approve" | "deny",
   identity?: Parameters<typeof createAuthHeaders>[0],
+  origin = "https://localhost",
 ) {
   const headers = await createAuthHeaders(identity);
   const consentPage = await SELF.fetch(authorizeUrl, {
@@ -18,11 +19,11 @@ export async function submitConsent(
     await consentPage.text(),
   )?.[1];
   expect(nonce).toBeTruthy();
-  return SELF.fetch("https://localhost/oauth/authorize", {
+  return SELF.fetch(`${origin}/oauth/authorize`, {
     method: "POST",
     headers: {
       ...headers,
-      origin: "https://localhost",
+      origin,
       "content-type": "application/x-www-form-urlencoded",
     },
     body: new URLSearchParams({ nonce: nonce ?? "", decision }).toString(),
@@ -35,7 +36,15 @@ export async function issueAccessToken(
   identity?: Parameters<typeof createAuthHeaders>[0],
   resource = "https://localhost/programmatic-api/v1",
 ) {
-  const response = await SELF.fetch("https://localhost/oauth/register", {
+  return (await issueTokens(identity, resource)).accessToken;
+}
+
+export async function issueTokens(
+  identity?: Parameters<typeof createAuthHeaders>[0],
+  resource = "https://localhost/programmatic-api/v1",
+  origin = "https://localhost",
+) {
+  const response = await SELF.fetch(`${origin}/oauth/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -61,7 +70,7 @@ export async function issueAccessToken(
     .replace(/\//g, "_")
     .replace(/=+$/g, "");
 
-  const authorizeUrl = new URL("https://localhost/oauth/authorize");
+  const authorizeUrl = new URL(`${origin}/oauth/authorize`);
   authorizeUrl.searchParams.set("response_type", "code");
   authorizeUrl.searchParams.set("client_id", client_id ?? "");
   authorizeUrl.searchParams.set("redirect_uri", "https://tm.example/callback");
@@ -75,13 +84,14 @@ export async function issueAccessToken(
     authorizeUrl,
     "approve",
     identity,
+    origin,
   );
   expect(authorizeResponse.status).toBe(302);
   const redirectUrl = new URL(authorizeResponse.headers.get("location") ?? "");
   const code = redirectUrl.searchParams.get("code");
   expect(code).toBeTruthy();
 
-  const tokenResponse = await SELF.fetch("https://localhost/oauth/token", {
+  const tokenResponse = await SELF.fetch(`${origin}/oauth/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -93,9 +103,15 @@ export async function issueAccessToken(
     }).toString(),
   });
   expect(tokenResponse.status).toBe(200);
-  const { access_token } = (await tokenResponse.json()) as {
+  const { access_token, refresh_token } = (await tokenResponse.json()) as {
     access_token?: string;
+    refresh_token?: string;
   };
   expect(access_token).toBeTruthy();
-  return access_token ?? "";
+  expect(refresh_token).toBeTruthy();
+  return {
+    accessToken: access_token ?? "",
+    refreshToken: refresh_token ?? "",
+    clientId: client_id ?? "",
+  };
 }

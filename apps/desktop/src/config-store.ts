@@ -9,7 +9,8 @@ type AppConfig = {
   desktopIpcAuthToken: string;
 };
 
-const DEFAULT_BASE_URL = "https://tatsumaki.shwld.app";
+const DEFAULT_BASE_URL = "https://tatsumaki.app";
+const LEGACY_HOST = "tatsumaki.shwld.app";
 const DEFAULT_DESKTOP_IPC_ENDPOINT = "";
 const DEFAULT_DESKTOP_IPC_PROTOCOL_VERSION = 1;
 const DEFAULT_DESKTOP_IPC_AUTH_TOKEN = "";
@@ -46,8 +47,10 @@ export class ConfigStore {
     try {
       const raw = readFileSync(this.path, "utf8");
       const parsed = JSON.parse(raw) as Partial<AppConfig>;
-      const url = validateHttpsUrl(parsed.baseUrl ?? DEFAULT_BASE_URL);
-      return {
+      const stored = validateHttpsUrl(parsed.baseUrl ?? DEFAULT_BASE_URL);
+      const migrated = stored.hostname === LEGACY_HOST;
+      const url = migrated ? validateHttpsUrl(DEFAULT_BASE_URL) : stored;
+      const config = {
         baseUrl: url.toString(),
         desktopIpcEndpoint:
           typeof parsed.desktopIpcEndpoint === "string"
@@ -62,6 +65,14 @@ export class ConfigStore {
             ? parsed.desktopIpcAuthToken
             : DEFAULT_DESKTOP_IPC_AUTH_TOKEN,
       };
+      if (migrated) {
+        try {
+          return this.save(config);
+        } catch {
+          return config;
+        }
+      }
+      return config;
     } catch {
       return defaultConfig();
     }
