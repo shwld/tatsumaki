@@ -11,13 +11,14 @@ Web E2E 全体の標準方針（accessibility-tree 優先）は `docs/web-e2e-st
 
 ## 0. 実行環境
 
-スクリーンショットの生成・比較は Linux CI の `ui-screenshot-diff` ジョブのみで行う。ローカルでの `bun run test:ui` / `bun run test:ui:update` は運用手順に含めない。
+スクリーンショットの生成・比較は Linux CI の `ui-screenshot-diff` ジョブのみで行う（比較に失敗したときは、同じジョブがベースラインの作り直しまで行う）。ローカルでの `bun run test:ui` / `bun run test:ui:update` は運用手順に含めない。
 
 ## 1. 差分の確認
 
 失敗時は以下を確認する。
 
 - CI: `ui-screenshot-diff` artifact（`test-results/` と `playwright-report/`）
+- CI: `ui-screenshot-update` artifact（同じジョブが作り直したベースライン。`before/` が今の画像、`after/` が作り直した画像）
 
 判定基準:
 
@@ -26,13 +27,27 @@ Web E2E 全体の標準方針（accessibility-tree 優先）は `docs/web-e2e-st
 
 ## 2-A. 意図した変更の場合（ベースライン更新）
 
-CI artifact の actual 画像を目視確認して該当する Linux ベースラインへ反映し、再実行した CI で検証する。
+`ui-screenshot-diff` が失敗すると、同じジョブが Linux でベースラインを作り直し、artifact `ui-screenshot-update` に残す。意図した変更なら、手動ワークフロー `UI screenshot baseline update`（`.github/workflows/ui-screenshot-update.yml`）でそれを PR ブランチへ commit する。画像を手元で作らない。
 
-対応内容:
+手順:
 
-- `apps/web/test/ui-screenshot/<screen>.spec.ts-snapshots/*.png` の差分を確認
-- 変更意図と一致していることを確認してコミット
-- PR説明に「なぜ画像更新が必要か」を明記
+1. 失敗した CI の artifact `ui-screenshot-update` の `before/` と `after/` を見比べ、変わった画像が意図した変更だけであることを目で確認する（「1. 差分の確認」）
+2. GitHub の Actions タブで `UI screenshot baseline update` を開き、**Run workflow** を押す。`Use workflow from` は既定ブランチ（`main`）のまま、`branch` に PR のブランチ名を入れて実行する
+3. ワークフローが PR の最新コミットの CI から `ui-screenshot-update` を取り出し、変わった `*-snapshots/*.png` だけを PR ブランチに 1 コミットで積む。コミットは GitHub Actions のボット名義で、署名済み（Verified）になる
+4. 続けて `ci.yml` が自動で起動される（`GITHUB_TOKEN` の commit では CI が自動で走らないため、ワークフローが明示的に起動する）。PR にも実行結果のコメントが付く
+5. `ui-screenshot-diff` が通ることを確認し、PR 説明に「なぜ画像更新が必要か」を書く
+
+ワークフローの制約:
+
+- 対象は、このリポジトリ内の開いている PR の head ブランチだけ。既定ブランチやフォークのブランチは拒否する
+- 使うのは PR の最新コミットで `ui-screenshot-diff` が失敗した CI の画像だけ。CI が終わる前や、その後に push した場合は、新しいコミットの CI が失敗するのを待ってから実行する
+- commit するのは `apps/web/test/ui-screenshot/<screen>.spec.ts-snapshots/*.png` の追加・更新だけ
+- 実行中に PR ブランチへ別の push があった場合は上書きせずに失敗する。最新の状態でもう一度実行する
+- 同じブランチへの実行は同時に 1 つまで（後から起動したものは待つ）
+- ワークフローの定義は既定ブランチのものが使われる。既定ブランチにマージされる前は Actions タブに出ない
+- このワークフローは PR ブランチのコードを checkout も実行もしない。既定ブランチの権限とキャッシュの範囲で PR のコードを動かさないため、画像の作り直しは PR 自身の CI で行う
+
+ワークフローが使えないときは、CI artifact の actual 画像を目視確認して該当する Linux ベースラインへ反映し、再実行した CI で検証する。
 
 ## 2-B. 意図しない変更の場合（根本原因修正）
 

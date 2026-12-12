@@ -1,0 +1,252 @@
+name: UI screenshot baseline update
+
+# Manually started after `ui-screenshot-diff` fails because of an intended UI
+# change. When that job fails, CI regenerates the Linux screenshot baselines in
+# the PR's own run and uploads them as the `ui-screenshot-update` artifact (see
+# ci.yml and docs/ui-screenshot-test-guide.md). This workflow takes that
+# artifact from the latest CI run of the PR head and commits the changed
+# `*-snapshots/*.png` files to the PR branch.
+#
+# It never checks out or runs branch code: it runs from the default branch, so
+# executing branch code here would expose the default branch's cache scope.
+# The artifact is treated as data: only PNG files under the snapshot
+# directories are read, and only through the GitHub API.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "更新する PR のブランチ名（同じリポジトリの開いている PR に限る）"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-screenshot-update-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  commit:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+    steps:
+      - name: Find the PR and its regenerated baselines
+        id: resolve
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+        with:
+          script: |
+            const branch = process.env.TARGET_BRANCH.trim();
+            const { owner, repo } = context.repo;
+            const fullName = `${owner}/${repo}`;
+            const defaultBranch = context.payload.repository.default_branch;
+
+            if (!/^[A-Za-z0-9._\/-]+$/.test(branch) || branch.includes('..')) {
+              core.setFailed(`ブランチ名に使えない文字が含まれています: ${branch}`);
+              return;
+            }
+            if (branch === defaultBranch) {
+              core.setFailed(`既定ブランチ (${defaultBranch}) は更新できません。PR のブランチを指定してください。`);
+              return;
+            }
+
+            const { data: pulls } = await github.rest.pulls.list({
+              owner,
+              repo,
+              state: 'open',
+              head: `${owner}:${branch}`,
+              per_page: 10
+            });
+            const matches = pulls.filter(
+              (pr) => pr.head.repo && pr.head.repo.full_name === fullName && pr.head.ref === branch
+            );
+            if (matches.length !== 1) {
+              core.setFailed(`ブランチ ${branch} を head とする開いている PR がこのリポジトリに見つかりません。`);
+              return;
+            }
+            const pr = matches[0];
+            const headSha = pr.head.sha;
+
+            const { data: runs } = await github.rest.actions.listWorkflowRuns({
+              owner,
+              repo,
+              workflow_id: 'ci.yml',
+              head_sha: headSha,
+              status: 'completed',
+              per_page: 20
+            });
+            const sameRepoRuns = runs.workflow_runs
+              .filter((run) => run.head_repository && run.head_repository.full_name === fullName)
+              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+            for (const run of sameRepoRuns) {
+              const { data: artifacts } = await github.rest.actions.listWorkflowRunArtifacts({
+                owner,
+                repo,
+                run_id: run.id,
+                name: 'ui-screenshot-update'
+              });
+              const artifact = artifacts.artifacts.find((a) => !a.expired);
+              if (artifact) {
+                core.setOutput('pr_number', String(pr.number));
+                core.setOutput('head_sha', headSha);
+                core.setOutput('run_id', String(run.id));
+                core.setOutput('run_url', run.html_url);
+                core.info(`PR #${pr.number} (${branch}) at ${headSha}, CI run ${run.html_url}`);
+                return;
+              }
+            }
+            core.setFailed(
+              `PR #${pr.number} の最新コミット (${headSha.slice(0, 7)}) の CI に、作り直した比較画像 (ui-screenshot-update) がありません。` +
+              ' ui-screenshot-diff が失敗した CI の実行を待ってから起動してください。'
+            );
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ui-screenshot-update
+          path: ${{ runner.temp }}/ui-screenshot-update
+          run-id: ${{ steps.resolve.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      # Commits are created through the Git Data API without custom author or
+      # committer, so GitHub signs them as the Actions bot (shown as Verified).
+      # The parent is pinned to the PR head that CI tested; if the branch moved
+      # in the meantime the non-force ref update fails instead of overwriting it.
+      - name: Commit baselines to the PR branch
+        id: commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+          PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
+          SOURCE_RUN_URL: ${{ steps.resolve.outputs.run_url }}
+          IN_DIR: ${{ runner.temp }}/ui-screenshot-update
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const { owner, repo } = context.repo;
+            const branch = process.env.TARGET_BRANCH.trim();
+            const headSha = process.env.HEAD_SHA;
+            const inDir = process.env.IN_DIR;
+            const pattern = /^apps\/web\/test\/ui-screenshot\/[^/]+\.spec\.ts-snapshots\/[^/]+\.png$/;
+            const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+            const baseSha = fs.readFileSync(path.join(inDir, 'base-sha.txt'), 'utf8').trim();
+            if (baseSha !== headSha) {
+              core.setFailed(`artifact の元コミット (${baseSha}) が PR の最新コミット (${headSha}) と一致しません。`);
+              return;
+            }
+            const files = fs
+              .readFileSync(path.join(inDir, 'changed-files.txt'), 'utf8')
+              .split('\n')
+              .filter(Boolean);
+            if (files.length === 0) {
+              core.info('作り直した比較画像に変更はありません。');
+              return;
+            }
+
+            const tree = [];
+            for (const file of files) {
+              if (!pattern.test(file)) {
+                core.setFailed(`比較画像以外のパスは commit しません: ${file}`);
+                return;
+              }
+              const local = path.join(inDir, 'after', file);
+              const stat = fs.lstatSync(local);
+              if (!stat.isFile()) {
+                core.setFailed(`通常のファイルではありません: ${file}`);
+                return;
+              }
+              const content = fs.readFileSync(local);
+              if (!content.subarray(0, 8).equals(pngSignature)) {
+                core.setFailed(`PNG ではありません: ${file}`);
+                return;
+              }
+              const { data: blob } = await github.rest.git.createBlob({
+                owner,
+                repo,
+                content: content.toString('base64'),
+                encoding: 'base64'
+              });
+              tree.push({ path: file, mode: '100644', type: 'blob', sha: blob.sha });
+            }
+
+            const { data: baseCommit } = await github.rest.git.getCommit({ owner, repo, commit_sha: headSha });
+            const { data: newTree } = await github.rest.git.createTree({
+              owner,
+              repo,
+              base_tree: baseCommit.tree.sha,
+              tree
+            });
+            const { data: commit } = await github.rest.git.createCommit({
+              owner,
+              repo,
+              message: [
+                'test(web): UI スクリーンショットの比較画像を CI で更新',
+                '',
+                `PR #${process.env.PR_NUMBER} の比較画像 ${files.length} 枚を、Linux CI で作り直したものに差し替えました。`,
+                `CI: ${process.env.SOURCE_RUN_URL}`,
+                `Run: ${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`
+              ].join('\n'),
+              tree: newTree.sha,
+              parents: [headSha]
+            });
+            await github.rest.git.updateRef({
+              owner,
+              repo,
+              ref: `heads/${branch}`,
+              sha: commit.sha,
+              force: false
+            });
+
+            const { data: check } = await github.rest.repos.getCommit({ owner, repo, ref: commit.sha });
+            core.info(`commit ${commit.sha} verified=${check.commit.verification?.verified}`);
+            core.setOutput('sha', commit.sha);
+            core.setOutput('count', String(files.length));
+
+      # Pushes made with GITHUB_TOKEN do not start new workflow runs, so CI is
+      # started explicitly (workflow_dispatch is allowed from GITHUB_TOKEN).
+      - name: Start CI on the branch
+        if: steps.commit.outputs.sha != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+        with:
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'ci.yml',
+              ref: process.env.TARGET_BRANCH.trim()
+            });
+
+      - name: Comment on the PR
+        if: steps.commit.outputs.sha != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+          COUNT: ${{ steps.commit.outputs.count }}
+          SOURCE_RUN_URL: ${{ steps.resolve.outputs.run_url }}
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: Number(process.env.PR_NUMBER),
+              body: [
+                `🖼️ CI で作り直した比較画像 ${process.env.COUNT} 枚を ${process.env.COMMIT_SHA} として commit しました。`,
+                '',
+                `- 前後の画像: ${process.env.SOURCE_RUN_URL} の artifact \`ui-screenshot-update\`（\`before/\` と \`after/\`）`,
+                '- CI を手動で起動しました。`ui-screenshot-diff` が通ることを確認してください。',
+                '- マージ前に、変わった画像が意図した変更だけか目で確認してください。'
+              ].join('\n')
+            });
