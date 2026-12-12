@@ -1,3 +1,4 @@
+import { d1EnsureCurrentIteration } from "../lib/ensure-current-iteration";
 import { Hono } from "hono";
 import {
   McpServer,
@@ -818,7 +819,11 @@ function createMcpServer({
             name: currentUser.email ?? currentUser.id,
           },
         },
-        { notificationRepository, projectRepository },
+        {
+          ensureCurrentIteration: d1EnsureCurrentIteration(db),
+          notificationRepository,
+          projectRepository,
+        },
       );
 
       if (result.isErr()) {
@@ -917,7 +922,10 @@ function createMcpServer({
             name: currentUser.email ?? currentUser.id,
           },
         },
-        { notificationRepository },
+        {
+          ensureCurrentIteration: d1EnsureCurrentIteration(db),
+          notificationRepository,
+        },
       );
 
       if (result.isErr()) {

@@ -16,6 +16,7 @@ import {
   type UpdateStoryError,
   updateStory,
 } from "./update-story";
+import type { EnsureProjectCurrentIteration } from "./manage-iterations";
 import type {
   StoryActivityRepository,
   StoryActivityRepositoryError,
@@ -52,7 +53,8 @@ export async function bulkUpdateStoryStatus(
     status: string;
     actor: StoryUpdateActor;
   },
-  options?: {
+  options: {
+    ensureCurrentIteration: EnsureProjectCurrentIteration;
     notificationRepository?: NotificationRepository;
   },
 ): Promise<Result<Story[], BulkUpdateStoryStatusError>> {
