@@ -28,8 +28,8 @@ export function redirectLegacyHost(
   const url = new URL(request.url);
   if (url.origin !== legacy || isServedOnLegacyHost(url.pathname)) return null;
 
-  return Response.redirect(
-    new URL(`${url.pathname}${url.search}`, canonical).toString(),
-    308,
-  );
+  const target = new URL(canonical);
+  target.pathname = url.pathname;
+  target.search = url.search;
+  return Response.redirect(target.toString(), 308);
 }

@@ -34,6 +34,16 @@ describe("legacy host", () => {
     );
   });
 
+  it("keeps the redirect on the canonical origin for double-slash paths", async () => {
+    const response = await SELF.fetch(`${LEGACY}//attacker.example/path`, {
+      redirect: "manual",
+    });
+    expect(response.status).toBe(308);
+    expect(new URL(response.headers.get("location") ?? "").origin).toBe(
+      CANONICAL,
+    );
+  });
+
   it.each([
     "/oauth/authorize",
     "/programmatic-api/v1/version",
