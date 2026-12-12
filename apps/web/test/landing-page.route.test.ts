@@ -94,7 +94,7 @@ describe("landing page at /", () => {
     const html = await response.text();
     expect(html).toContain('<html lang="en">');
     expect(html).toContain(">Sign in<");
-    expect(html).toContain("and grow your project.");
+    expect(html).toContain("See further.<br><em>Grow your project.</em>");
   });
 
   it("links terms and privacy only when https URLs are configured", async () => {

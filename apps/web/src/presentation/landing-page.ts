@@ -170,7 +170,7 @@ const COPY = {
     signIn: "Sign in",
     viewOnGitHub: "View on GitHub",
     eyebrow: "Story tracking for small Scrum teams",
-    headline: ["See what's ahead,", "and grow your project."],
+    headline: ["See further.", "Grow your project."],
     lead: "Estimate stories in points and move them forward one by one. tatsumaki turns the velocity you build up into a view of where your project is heading.",
     board: {
       project: "Mobile Order",
