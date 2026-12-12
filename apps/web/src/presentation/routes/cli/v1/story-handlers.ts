@@ -1,3 +1,4 @@
+import { d1EnsureCurrentIteration } from "../../../lib/ensure-current-iteration";
 import type { Context } from "hono";
 import type { ProjectMember } from "../../../../domain/entities/project-member";
 import { getPointScale } from "../../../../domain/entities/project";
@@ -153,7 +154,11 @@ export async function handleCliStoryUpdate(
         name: actorName,
       },
     },
-    { notificationRepository, projectRepository },
+    {
+      ensureCurrentIteration: d1EnsureCurrentIteration(c.env.DB),
+      notificationRepository,
+      projectRepository,
+    },
   );
 
   const positionOnly =

@@ -1,3 +1,4 @@
+import { d1EnsureCurrentIteration } from "../lib/ensure-current-iteration";
 import { Hono } from "hono";
 import {
   bulkAddStoryLabels,
@@ -479,7 +480,10 @@ storiesRoute.patch("/projects/:projectId/stories/bulk-status", async (c) => {
         name: c.get("currentUser").email ?? c.get("currentUser").id,
       },
     },
-    { notificationRepository },
+    {
+      ensureCurrentIteration: d1EnsureCurrentIteration(c.env.DB),
+      notificationRepository,
+    },
   );
 
   if (result.isErr()) {
@@ -528,7 +532,10 @@ storiesRoute.patch("/projects/:projectId/stories/bulk-labels", async (c) => {
         name: c.get("currentUser").email ?? c.get("currentUser").id,
       },
     },
-    { notificationRepository },
+    {
+      ensureCurrentIteration: d1EnsureCurrentIteration(c.env.DB),
+      notificationRepository,
+    },
   );
 
   if (result.isErr()) {
@@ -607,7 +614,11 @@ storiesRoute.patch("/projects/:projectId/stories/:storyNumber", async (c) => {
       allowedStoryPoints,
       ...parsed.value,
     },
-    { notificationRepository, projectRepository: membership.repository },
+    {
+      ensureCurrentIteration: d1EnsureCurrentIteration(c.env.DB),
+      notificationRepository,
+      projectRepository: membership.repository,
+    },
   );
 
   if (result.isErr()) {

@@ -1,3 +1,4 @@
+import { d1EnsureCurrentIteration } from "../presentation/lib/ensure-current-iteration";
 import { and, eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { updateStory } from "../application/usecases/update-story";
@@ -375,7 +376,10 @@ export class PlanningPokerDO {
           allowedStoryPoints,
           actor: { id: userId, name: userEmail },
         },
-        { notificationRepository: new D1NotificationRepository(this.env.DB) },
+        {
+          ensureCurrentIteration: d1EnsureCurrentIteration(this.env.DB),
+          notificationRepository: new D1NotificationRepository(this.env.DB),
+        },
       );
 
       if (updateResult.isErr()) {

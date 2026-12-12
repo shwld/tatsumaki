@@ -212,3 +212,11 @@ export type StoryPriorityHistory = {
   toPosition: number;
   changedAt: string;
 };
+
+/** A story must not enter these statuses without belonging to an iteration. */
+export function requiresIterationForStatusChange(
+  from: StoryStatus,
+  to: StoryStatus,
+): boolean {
+  return from !== to && to !== "Unstarted" && to !== "Rejected";
+}

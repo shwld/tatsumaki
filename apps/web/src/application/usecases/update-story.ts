@@ -5,6 +5,7 @@ import {
   INVALID_STORY_IS_ICEBOX_ERROR,
   listAllowedStoryStatusTransitions,
   requiresEstimateForTransition,
+  requiresIterationForStatusChange,
   resolveStoryIsIcebox,
   resolveStoryStatusPath,
   type Story,
@@ -36,6 +37,10 @@ import {
 import type { StoryActivityField } from "../../domain/entities/story-timeline";
 import { createAssigneeStoryActivityNotifications } from "./create-assignee-story-activity-notifications";
 import { createMentionNotifications } from "./create-mention-notifications";
+import type {
+  EnsureProjectCurrentIteration,
+  ManageIterationError,
+} from "./manage-iterations";
 import { sha256Hex } from "../../domain/artifacts/sha256";
 import type {
   ProjectRepository,
@@ -84,7 +89,8 @@ export type UpdateStoryError =
   | StoryActivityRepositoryError
   | StoryRepositoryError
   | NotificationRepositoryError
-  | ProjectRepositoryError;
+  | ProjectRepositoryError
+  | ManageIterationError;
 
 type StoryUpdateActor = {
   id: string;
@@ -217,7 +223,8 @@ export async function updateStory(
     allowedStoryPoints?: number[];
     actor: StoryUpdateActor;
   },
-  options?: {
+  options: {
+    ensureCurrentIteration: EnsureProjectCurrentIteration;
     notificationRepository?: NotificationRepository;
     projectRepository?: Pick<ProjectRepository, "listMembers">;
   },
@@ -379,6 +386,23 @@ export async function updateStory(
     return err(resolvedIsIcebox.error);
   }
 
+  if (
+    normalizedStatus?.isOk() &&
+    currentResult.value.iterationId === null &&
+    !(resolvedIsIcebox.value ?? currentResult.value.isIcebox) &&
+    requiresIterationForStatusChange(
+      currentResult.value.status,
+      normalizedStatus.value,
+    )
+  ) {
+    const iterationResult = await options.ensureCurrentIteration(
+      input.projectId,
+    );
+    if (iterationResult.isErr()) {
+      return err(iterationResult.error);
+    }
+  }
+
   const result = await repository.update({
     projectId: input.projectId,
     id: input.id,
@@ -447,7 +471,7 @@ export async function updateStory(
   }
 
   if (
-    options?.notificationRepository &&
+    options.notificationRepository &&
     activities.length > 0 &&
     result.value.ownerIds.length > 0
   ) {
@@ -474,7 +498,7 @@ export async function updateStory(
   // 内容で決まるので、再送しても通知は重複しない。
   if (
     input.description !== undefined &&
-    options?.notificationRepository &&
+    options.notificationRepository &&
     options.projectRepository
   ) {
     const membersResult = await options.projectRepository.listMembers(

@@ -125,6 +125,7 @@ describe("updateStory status transition matrix", () => {
         status: to,
         actor: { id: "github|member-1", name: "member@example.com" },
       },
+      { ensureCurrentIteration: vi.fn().mockResolvedValue(ok(undefined)) },
     );
 
     expect(result.isOk()).toBe(true);

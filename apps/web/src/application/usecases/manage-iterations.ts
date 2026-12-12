@@ -20,6 +20,12 @@ import type {
   IterationRepository,
   IterationRepositoryError,
 } from "../../domain/repositories/iteration-repository";
+import {
+  PROJECT_REPOSITORY_ERROR,
+  type ProjectRepository,
+  type ProjectRepositoryError,
+} from "../../domain/repositories/project-repository";
+import { todayIso } from "../../shared/date/today-iso";
 
 export type ManageIterationError =
   | IterationRepositoryError
@@ -496,6 +502,56 @@ export async function ensureCurrentIteration(
   }
 
   return ok(created);
+}
+
+export type EnsureProjectCurrentIteration = (
+  projectId: string,
+) => Promise<Result<Iteration, ManageIterationError | ProjectRepositoryError>>;
+
+/**
+ * For writes that need the current iteration before cron has created it
+ * (ADR-0005).
+ */
+export function createEnsureProjectCurrentIteration(
+  projectRepository: Pick<ProjectRepository, "findById">,
+  iterationRepository: IterationRepository,
+): EnsureProjectCurrentIteration {
+  return async (projectId) => {
+    const today = todayIso();
+    const list = await iterationRepository.list(projectId);
+    if (list.isErr()) return err(list.error);
+    const existing = list.value.find(
+      (it) => it.startDate <= today && it.endDate > today,
+    );
+    if (existing) return ok(existing);
+
+    const project = await projectRepository.findById(projectId);
+    if (project.isErr()) return err(project.error);
+    if (!project.value) return err(PROJECT_REPOSITORY_ERROR);
+
+    let reachedEndDate = "";
+    for (;;) {
+      const ensured = await ensureCurrentIteration(iterationRepository, {
+        projectId,
+        sprintDurationDays: project.value.sprintDurationDays,
+        iterationStartDay: project.value.iterationStartDay,
+        today,
+      });
+      if (ensured.isOk()) return ensured;
+
+      // Cron or another request may be creating the same iterations. Continue
+      // from where it got to, for as long as it keeps getting further.
+      const latest = await iterationRepository.findLatest(projectId);
+      if (
+        latest.isErr() ||
+        !latest.value ||
+        latest.value.endDate <= reachedEndDate
+      ) {
+        return ensured;
+      }
+      reachedEndDate = latest.value.endDate;
+    }
+  };
 }
 
 export async function backfillIncompleteStoriesIntoCurrentIteration(

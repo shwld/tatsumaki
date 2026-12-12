@@ -26,6 +26,7 @@ import type {
 import {
   INVALID_STORY_IS_ICEBOX_ERROR,
   isResolvedStoryStatus,
+  requiresIterationForStatusChange,
   resolveStoryIsIcebox,
   STORY_STATUSES,
 } from "../../../domain/entities/story";
@@ -1359,7 +1360,8 @@ export class D1StoryRepository implements StoryRepository {
     if (
       current.iterationId === null &&
       !nextIsIcebox &&
-      CURRENT_PANEL_STATUSES.has(nextStatus)
+      (CURRENT_PANEL_STATUSES.has(nextStatus) ||
+        requiresIterationForStatusChange(prevStatus, nextStatus))
     ) {
       const today = todayIso();
       const currentIteration = await this.db
