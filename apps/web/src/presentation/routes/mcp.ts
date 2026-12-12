@@ -5,7 +5,18 @@ import {
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { createStory } from "../../application/usecases/create-story";
+import {
+  createStoryAtPlacement,
+  updateStoryAtPlacement,
+} from "../../application/usecases/write-story-at-placement";
+import {
+  moveStoryToPosition,
+  parseStoryPlacement,
+} from "../../application/usecases/move-story-to-position";
+import {
+  findCurrentIterationId,
+  resolveStorySection,
+} from "../../domain/entities/story-section";
 import { createStoryComment } from "../../application/usecases/create-story-comment";
 import { getProject } from "../../application/usecases/get-project";
 import { getStory } from "../../application/usecases/get-story";
@@ -24,21 +35,51 @@ import { D1StoryCommentRepository } from "../../infrastructure/db/repositories/d
 import { D1StoryRepository } from "../../infrastructure/db/repositories/d1-story-repository";
 import type { Env } from "../../index";
 import { todayIso } from "../../shared/date/today-iso";
-import { parseStoryNumberReference } from "../lib/story-number-reference";
-import type { CurrentUser } from "../middleware/access-auth";
-import { STORY_COMMENT_NOT_FOUND_ERROR } from "../../domain/repositories/story-comment-repository";
 import {
-  toCreateStoryErrorResponse,
+  mcpStoryReferenceSchemaFields,
+  refineMcpStoryReference,
+  resolveMcpStoryId,
+} from "./mcp/story-reference";
+import { toolFailure, toolJson } from "./mcp/tool-result";
+import type { CurrentUser } from "../middleware/access-auth";
+import {
+  STORY_COMMENT_ARCHIVED_ERROR,
+  STORY_COMMENT_NOT_FOUND_ERROR,
+} from "../../domain/repositories/story-comment-repository";
+import {
+  toCreateStoryAtPlacementErrorResponse,
+  toMoveStoryErrorResponse,
   toReorderStoriesErrorResponse,
+  toStoryArchiveErrorResponse,
+  toUpdateStoryAtPlacementErrorResponse,
   toUpdateStoryErrorResponse,
 } from "./stories/error-responses";
-import { LABEL_NAMES_WRITE_REMOVED_MESSAGE } from "./stories/request-parsers";
+import {
+  isValidReleaseDateField,
+  LABEL_NAMES_WRITE_REMOVED_MESSAGE,
+  RELEASE_DATE_INVALID_MESSAGE,
+} from "./stories/request-parsers";
+import { registerLabelTools } from "./mcp/label-tools";
+import { registerStoryRelationTools } from "./mcp/story-relation-tools";
 import { registerEpicTools } from "./mcp/epic-tools";
 import { requireProjectAccess } from "./mcp/project-access";
 import {
   readOnlyToolAnnotations,
   writeToolAnnotations,
 } from "./mcp/tool-annotations";
+
+const mcpStoryPlacementSchema = z
+  .object({
+    position: z.enum(["top", "end", "after", "before"]),
+    relativeToStoryNumber: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe("Required for after and before, not allowed otherwise."),
+  })
+  .strict()
+  .describe("Position among the stories outside the Icebox.");
 
 type McpRequestContext = {
   db: D1Database;
@@ -53,90 +94,6 @@ const legacyLabelNames = z
   .refine((value) => value === undefined, {
     message: LABEL_NAMES_WRITE_REMOVED_MESSAGE,
   });
-
-const mcpStoryReferenceSchemaFields = {
-  storyId: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      "The story ID (ULID). Provide exactly one of storyId or storyNumber.",
-    ),
-  storyNumber: z
-    .union([z.number().int().positive(), z.string().min(1)])
-    .optional()
-    .describe(
-      'Human-visible story number (e.g. 42 or "#42"). Provide exactly one of storyId or storyNumber.',
-    ),
-};
-
-function refineMcpStoryReference(
-  data: { storyId?: string; storyNumber?: number | string },
-  ctx: z.RefinementCtx,
-) {
-  const hasId = data.storyId !== undefined;
-  const hasNum = data.storyNumber !== undefined;
-  if (hasId === hasNum) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: "Specify exactly one of storyId or storyNumber.",
-    });
-  }
-}
-
-function parseMcpStoryNumber(value: number | string): number | null {
-  if (typeof value === "number") {
-    return Number.isSafeInteger(value) && value > 0 ? value : null;
-  }
-  return parseStoryNumberReference(value);
-}
-
-async function resolveMcpStoryId(
-  repository: D1StoryRepository,
-  projectId: string,
-  storyId: string | undefined,
-  storyNumber: number | string | undefined,
-): Promise<{ ok: true; storyId: string } | { ok: false; message: string }> {
-  const hasId = storyId !== undefined;
-  const hasNum = storyNumber !== undefined;
-  if (hasId && hasNum) {
-    return {
-      ok: false,
-      message: "Specify exactly one of storyId or storyNumber.",
-    };
-  }
-  if (!hasId && !hasNum) {
-    return {
-      ok: false,
-      message: "Specify storyId or storyNumber.",
-    };
-  }
-  if (hasId) {
-    return { ok: true, storyId: storyId! };
-  }
-  const num = parseMcpStoryNumber(storyNumber as number | string);
-  if (num === null) {
-    return {
-      ok: false,
-      message:
-        'Invalid storyNumber. Use a positive integer or a string such as "42" or "#42".',
-    };
-  }
-  const found = await repository.findByStoryNumber(projectId, num);
-  if (found.isErr()) {
-    return {
-      ok: false,
-      message: `Failed to resolve story: ${found.error}`,
-    };
-  }
-  if (!found.value) {
-    return {
-      ok: false,
-      message: `Story not found for storyNumber ${num}.`,
-    };
-  }
-  return { ok: true, storyId: found.value.id };
-}
 
 function createMcpServer({
   db,
@@ -206,15 +163,7 @@ function createMcpServer({
           },
         );
         if (result.isErr())
-          return {
-            content: [
-              {
-                type: "text" as const,
-                text: `Failed to change archive state: ${result.error}`,
-              },
-            ],
-            isError: true,
-          };
+          return toolFailure(toStoryArchiveErrorResponse(result.error).message);
         return {
           content: [
             {
@@ -276,26 +225,9 @@ function createMcpServer({
         };
       }
 
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify({
-              project: {
-                id: result.value.id,
-                name: result.value.name,
-                sprintDurationDays: result.value.sprintDurationDays,
-                pointScaleType: result.value.pointScaleType,
-                customPointScale: result.value.customPointScale,
-                estimateBugs: result.value.estimateBugs,
-                estimateChores: result.value.estimateChores,
-                iterationStartDay: result.value.iterationStartDay,
-                currentUserRole: access.member.role,
-              },
-            }),
-          },
-        ],
-      };
+      return toolJson({
+        project: { ...result.value, currentUserRole: access.member.role },
+      });
     },
   );
 
@@ -305,7 +237,7 @@ function createMcpServer({
       title: "List Stories",
       annotations: readOnlyToolAnnotations,
       description:
-        "Fetch stories from a tatsumaki project. Returns stories in priority order. Supports filtering to the current iteration and limiting to the top N stories.",
+        "Fetch stories from a tatsumaki project. Returns stories in priority order with their section and iteration number. Supports filtering to the current iteration or the Icebox and limiting to the top N stories.",
       inputSchema: z.object({
         projectId: z.string().min(1).describe("The project ID"),
         archived: z.enum(["exclude", "include", "only"]).optional(),
@@ -325,6 +257,12 @@ function createMcpServer({
           .describe(
             "Return stories carrying any of these label IDs (see list_labels).",
           ),
+        icebox: z
+          .literal(true)
+          .optional()
+          .describe(
+            "Return only stories in the Icebox. Cannot be combined with iterationScope.",
+          ),
         limit: z
           .number()
           .int()
@@ -342,6 +280,7 @@ function createMcpServer({
       limit,
       archived,
       labelIds,
+      icebox,
     }) => {
       const projectRepository = new D1ProjectRepository(db);
       const access = await requireProjectAccess(
@@ -354,52 +293,39 @@ function createMcpServer({
         return access.response;
       }
 
+      if (icebox && iterationScope !== undefined) {
+        return toolFailure("icebox and iterationScope cannot be combined");
+      }
+
+      const iterations = await new D1IterationRepository(db).list(projectId);
+      if (iterations.isErr()) {
+        return toolFailure(
+          `Failed to fetch current iteration: ${iterations.error}`,
+        );
+      }
+      const currentIterationId = findCurrentIterationId(
+        iterations.value,
+        todayIso(),
+      );
+
       const repository = new D1StoryRepository(db);
       const result = await listStories(repository, {
         projectId,
         ...(archived ? { archived } : {}),
         ...(status !== undefined ? { status } : {}),
         ...(labelIds && labelIds.length > 0 ? { labelIds } : {}),
+        ...(icebox ? { isIcebox: true } : {}),
       });
 
       if (result.isErr()) {
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: `Failed to fetch stories: ${result.error}`,
-            },
-          ],
-          isError: true,
-        };
+        return toolFailure(`Failed to fetch stories: ${result.error}`);
       }
 
       let stories = result.value;
 
       if (iterationScope === "current") {
-        const iterationRepository = new D1IterationRepository(db);
-        const iterationResult = await iterationRepository.list(projectId);
-
-        if (iterationResult.isErr()) {
-          return {
-            content: [
-              {
-                type: "text" as const,
-                text: `Failed to fetch current iteration: ${iterationResult.error}`,
-              },
-            ],
-            isError: true,
-          };
-        }
-
-        const today = todayIso();
-        const currentIteration =
-          iterationResult.value.find((iteration) => {
-            return iteration.startDate <= today && iteration.endDate > today;
-          }) ?? null;
-
-        stories = currentIteration
-          ? stories.filter((story) => story.iterationId === currentIteration.id)
+        stories = currentIterationId
+          ? stories.filter((story) => story.iterationId === currentIterationId)
           : [];
       }
 
@@ -407,28 +333,20 @@ function createMcpServer({
         stories = stories.slice(0, limit);
       }
 
-      const serializedStories = stories.map((story) => ({
-        id: story.id,
-        storyNumber: story.storyNumber,
-        title: story.title,
-        description: story.description,
-        status: story.status,
-        isIcebox: story.isIcebox,
-        archivedAt: story.archivedAt,
-        storyPoint: story.storyPoint,
-        type: story.type,
-        labels: story.labels,
-        iterationId: story.iterationId,
-      }));
-
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify({ stories: serializedStories }),
-          },
-        ],
-      };
+      const iterationNumberById = new Map(
+        iterations.value.map((iteration) => [
+          iteration.id,
+          iteration.iterationNumber,
+        ]),
+      );
+      return toolJson({
+        stories: stories.map((story) => ({
+          ...story,
+          section: resolveStorySection(story, currentIterationId),
+          iterationNumber:
+            iterationNumberById.get(story.iterationId ?? "") ?? null,
+        })),
+      });
     },
   );
 
@@ -438,7 +356,7 @@ function createMcpServer({
       title: "Get Story",
       annotations: readOnlyToolAnnotations,
       description:
-        "Get a single story from a tatsumaki project by story ID or human-visible story number. Returns id, storyNumber, title, description, status, storyPoint, type, and labels.",
+        "Get a single story from a tatsumaki project by story ID or human-visible story number. Returns the whole story, including labels, owners and blockers.",
       inputSchema: z
         .object({
           projectId: z.string().min(1).describe("The project ID"),
@@ -500,27 +418,7 @@ function createMcpServer({
         };
       }
 
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify({
-              story: {
-                id: result.value.id,
-                storyNumber: result.value.storyNumber,
-                title: result.value.title,
-                description: result.value.description,
-                status: result.value.status,
-                isIcebox: result.value.isIcebox,
-                archivedAt: result.value.archivedAt,
-                storyPoint: result.value.storyPoint,
-                type: result.value.type,
-                labels: result.value.labels,
-              },
-            }),
-          },
-        ],
-      };
+      return toolJson({ story: result.value });
     },
   );
 
@@ -530,18 +428,26 @@ function createMcpServer({
       title: "Reorder Stories",
       annotations: writeToolAnnotations,
       description:
-        "Reorder stories in a tatsumaki project by supplying story IDs in the desired order.",
+        "Change story priority in a tatsumaki project. Either supply story IDs in the desired order (orderedIds), or move one story by number (storyNumber with placement) among the stories outside the Icebox.",
       inputSchema: z.object({
         projectId: z.string().min(1).describe("The project ID"),
         orderedIds: z
           .array(z.string().min(1))
           .min(1)
+          .optional()
           .describe(
             "Story IDs in the desired order. Must be unique and belong to the same project.",
           ),
+        storyNumber: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("The story to move. Use together with placement."),
+        placement: mcpStoryPlacementSchema.optional(),
       }),
     },
-    async ({ projectId, orderedIds }) => {
+    async ({ projectId, orderedIds, storyNumber, placement }) => {
       const projectRepository = new D1ProjectRepository(db);
       const access = await requireProjectAccess(
         projectRepository,
@@ -554,43 +460,37 @@ function createMcpServer({
         return access.response;
       }
 
+      if (orderedIds !== undefined && storyNumber !== undefined) {
+        return toolFailure("orderedIds and storyNumber cannot be combined");
+      }
+
       const repository = new D1StoryRepository(db);
+      if (storyNumber !== undefined) {
+        const parsed = parseStoryPlacement(placement);
+        if (parsed.isErr()) {
+          return toolFailure("storyNumber and placement must be valid");
+        }
+        const moved = await moveStoryToPosition(repository, {
+          projectId,
+          storyNumber,
+          placement: parsed.value,
+        });
+        if (moved.isErr()) {
+          return toolFailure(toMoveStoryErrorResponse(moved.error).message);
+        }
+        return toolJson({ stories: moved.value });
+      }
+
+      if (orderedIds === undefined) {
+        return toolFailure("orderedIds must be a string array");
+      }
       const result = await reorderStories(repository, projectId, orderedIds);
 
       if (result.isErr()) {
-        const response = toReorderStoriesErrorResponse(result.error);
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: response.message,
-            },
-          ],
-          isError: true,
-        };
+        return toolFailure(toReorderStoriesErrorResponse(result.error).message);
       }
 
-      const serializedStories = result.value.map((story) => ({
-        id: story.id,
-        storyNumber: story.storyNumber,
-        title: story.title,
-        description: story.description,
-        status: story.status,
-        isIcebox: story.isIcebox,
-        storyPoint: story.storyPoint,
-        type: story.type,
-        labels: story.labels,
-        iterationId: story.iterationId,
-      }));
-
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify({ stories: serializedStories }),
-          },
-        ],
-      };
+      return toolJson({ stories: result.value });
     },
   );
 
@@ -600,7 +500,7 @@ function createMcpServer({
       title: "Create Story",
       annotations: writeToolAnnotations,
       description:
-        "Create a story in a tatsumaki project. Returns the created story id, storyNumber, title, status, storyPoint, and type.",
+        "Create a story in a tatsumaki project. Returns the created story.",
       inputSchema: z.object({
         projectId: z.string().min(1).describe("The project ID"),
         title: z.string().optional().describe("The story title. Required."),
@@ -619,9 +519,30 @@ function createMcpServer({
           .boolean()
           .optional()
           .describe("Whether the story should start in Icebox."),
+        storyPoint: z
+          .number()
+          .nullable()
+          .optional()
+          .describe("The story point estimate, on the project's point scale."),
+        releaseDate: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("Planned date of a release marker (YYYY-MM-DD)."),
+        placement: mcpStoryPlacementSchema.optional(),
       }),
     },
-    async ({ projectId, title, type, description, labelIds, isIcebox }) => {
+    async ({
+      projectId,
+      title,
+      type,
+      description,
+      labelIds,
+      isIcebox,
+      storyPoint,
+      releaseDate,
+      placement,
+    }) => {
       const projectRepository = new D1ProjectRepository(db);
       const access = await requireProjectAccess(
         projectRepository,
@@ -632,6 +553,15 @@ function createMcpServer({
 
       if (!access.ok) {
         return access.response;
+      }
+
+      if (!isValidReleaseDateField(releaseDate)) {
+        return toolFailure(RELEASE_DATE_INVALID_MESSAGE);
+      }
+      const parsedPlacement =
+        placement === undefined ? null : parseStoryPlacement(placement);
+      if (parsedPlacement?.isErr()) {
+        return toolFailure("Invalid placement");
       }
 
       const projectResult = await projectRepository.findById(projectId);
@@ -649,7 +579,7 @@ function createMcpServer({
       const repository = new D1StoryRepository(db);
       const activityRepository = new D1StoryActivityRepository(db);
       const notificationRepository = new D1NotificationRepository(db);
-      const result = await createStory(
+      const result = await createStoryAtPlacement(
         repository,
         activityRepository,
         {
@@ -659,9 +589,11 @@ function createMcpServer({
           description,
           status: "Unstarted",
           isIcebox: isIcebox ?? false,
-          storyPoint: null,
+          storyPoint: storyPoint ?? null,
           allowedStoryPoints,
           labelIds: labelIds ?? [],
+          ...(releaseDate !== undefined ? { releaseDate } : {}),
+          placement: parsedPlacement?.isOk() ? parsedPlacement.value : null,
           actorUserId: currentUser.id,
           actorName: currentUser.email ?? currentUser.id,
         },
@@ -669,36 +601,15 @@ function createMcpServer({
       );
 
       if (result.isErr()) {
-        const response = toCreateStoryErrorResponse(result.error);
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: response.message,
-            },
-          ],
-          isError: true,
-        };
+        return toolFailure(
+          toCreateStoryAtPlacementErrorResponse(
+            result.error,
+            parsedPlacement !== null,
+          ).message,
+        );
       }
 
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify({
-              story: {
-                id: result.value.id,
-                storyNumber: result.value.storyNumber,
-                title: result.value.title,
-                status: result.value.status,
-                isIcebox: result.value.isIcebox,
-                storyPoint: result.value.storyPoint,
-                type: result.value.type,
-              },
-            }),
-          },
-        ],
-      };
+      return toolJson({ story: result.value });
     },
   );
 
@@ -742,7 +653,23 @@ function createMcpServer({
           isIcebox: z
             .boolean()
             .optional()
-            .describe("Whether the story should be in Icebox."),
+            .describe(
+              'Whether the story should be in Icebox. A story leaving the Icebox keeps its priority; add placement {"position":"top"} to put it first.',
+            ),
+          ownerIds: z
+            .array(z.string())
+            .optional()
+            .describe(
+              "User IDs of the owners; replaces all owners, [] clears.",
+            ),
+          releaseDate: z
+            .string()
+            .nullable()
+            .optional()
+            .describe(
+              "Planned date of a release marker (YYYY-MM-DD). Set to null to clear.",
+            ),
+          placement: mcpStoryPlacementSchema.optional(),
         })
         .superRefine(refineMcpStoryReference),
     },
@@ -758,6 +685,9 @@ function createMcpServer({
       addLabelIds,
       removeLabelIds,
       isIcebox,
+      ownerIds,
+      releaseDate,
+      placement,
     }) => {
       const projectRepository = new D1ProjectRepository(db);
       const access = await requireProjectAccess(
@@ -797,9 +727,18 @@ function createMcpServer({
         };
       }
 
+      if (!isValidReleaseDateField(releaseDate)) {
+        return toolFailure(RELEASE_DATE_INVALID_MESSAGE);
+      }
+      const parsedPlacement =
+        placement === undefined ? null : parseStoryPlacement(placement);
+      if (parsedPlacement?.isErr()) {
+        return toolFailure("Invalid placement");
+      }
+
       const activityRepository = new D1StoryActivityRepository(db);
       const notificationRepository = new D1NotificationRepository(db);
-      const result = await updateStory(
+      const result = await updateStoryAtPlacement(
         repository,
         activityRepository,
         {
@@ -814,6 +753,9 @@ function createMcpServer({
           ...(addLabelIds !== undefined ? { addLabelIds } : {}),
           ...(removeLabelIds !== undefined ? { removeLabelIds } : {}),
           ...(isIcebox !== undefined ? { isIcebox } : {}),
+          ...(ownerIds !== undefined ? { ownerIds } : {}),
+          ...(releaseDate !== undefined ? { releaseDate } : {}),
+          placement: parsedPlacement?.isOk() ? parsedPlacement.value : null,
           actor: {
             id: currentUser.id,
             name: currentUser.email ?? currentUser.id,
@@ -827,38 +769,12 @@ function createMcpServer({
       );
 
       if (result.isErr()) {
-        const response = toUpdateStoryErrorResponse(result.error);
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: response.message,
-            },
-          ],
-          isError: true,
-        };
+        return toolFailure(
+          toUpdateStoryAtPlacementErrorResponse(result.error).message,
+        );
       }
 
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify({
-              story: {
-                id: result.value.id,
-                storyNumber: result.value.storyNumber,
-                title: result.value.title,
-                description: result.value.description,
-                status: result.value.status,
-                isIcebox: result.value.isIcebox,
-                storyPoint: result.value.storyPoint,
-                type: result.value.type,
-                labels: result.value.labels,
-              },
-            }),
-          },
-        ],
-      };
+      return toolJson({ story: result.value });
     },
   );
 
@@ -868,7 +784,7 @@ function createMcpServer({
       title: "Update Story Status",
       annotations: writeToolAnnotations,
       description:
-        "Update a story status in a tatsumaki project. Identify the story by storyId or storyNumber. Returns the updated story id, storyNumber, title, status, storyPoint, and type.",
+        "Update a story status in a tatsumaki project. Identify the story by storyId or storyNumber. Returns the updated story.",
       inputSchema: z
         .object({
           projectId: z.string().min(1).describe("The project ID"),
@@ -941,24 +857,7 @@ function createMcpServer({
         };
       }
 
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify({
-              story: {
-                id: result.value.id,
-                storyNumber: result.value.storyNumber,
-                title: result.value.title,
-                status: result.value.status,
-                isIcebox: result.value.isIcebox,
-                storyPoint: result.value.storyPoint,
-                type: result.value.type,
-              },
-            }),
-          },
-        ],
-      };
+      return toolJson({ story: result.value });
     },
   );
 
@@ -1035,9 +934,11 @@ function createMcpServer({
 
       if (result.isErr()) {
         const message =
-          result.error === STORY_COMMENT_NOT_FOUND_ERROR
-            ? `Story not found: ${resolved.storyId}`
-            : `Failed to create comment: ${result.error}`;
+          result.error === STORY_COMMENT_ARCHIVED_ERROR
+            ? "Archived stories are read-only"
+            : result.error === STORY_COMMENT_NOT_FOUND_ERROR
+              ? `Story not found: ${resolved.storyId}`
+              : `Failed to create comment: ${result.error}`;
         return {
           content: [{ type: "text" as const, text: message }],
           isError: true,
@@ -1060,6 +961,8 @@ function createMcpServer({
     },
   );
 
+  registerStoryRelationTools(server, { db, env, currentUser });
+  registerLabelTools(server, { db, env, currentUser });
   registerEpicTools(server, { db, env, currentUser });
 
   return server;

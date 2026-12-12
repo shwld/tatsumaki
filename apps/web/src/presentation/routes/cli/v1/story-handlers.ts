@@ -8,25 +8,11 @@ import { D1StoryActivityRepository } from "../../../../infrastructure/db/reposit
 import { D1StoryRepository } from "../../../../infrastructure/db/repositories/d1-story-repository";
 import type { Env } from "../../../../index";
 import {
-  STORY_PLACEMENT_ANCHOR_NOT_FOUND_ERROR,
-  STORY_PLACEMENT_ANCHOR_NOT_IN_BACKLOG_ERROR,
-  type StoryPlacementTarget,
-} from "../../../../domain/repositories/story-repository";
-import {
-  moveStoryToPosition,
   parseStoryPlacement,
-  resolveStoryPlacementAnchor,
-  toPlacementTarget,
   type StoryPlacement,
 } from "../../../../application/usecases/move-story-to-position";
-import {
-  NO_STORY_FIELDS_TO_UPDATE_ERROR,
-  updateStory,
-} from "../../../../application/usecases/update-story";
-import {
-  toMoveStoryErrorResponse,
-  toUpdateStoryErrorResponse,
-} from "../../stories/error-responses";
+import { updateStoryAtPlacement } from "../../../../application/usecases/write-story-at-placement";
+import { toUpdateStoryAtPlacementErrorResponse } from "../../stories/error-responses";
 import { parseUpdateStoryRequest } from "../../stories/request-parsers";
 import { parseStoryNumberReference } from "../../../lib/story-number-reference";
 
@@ -102,36 +88,12 @@ export async function handleCliStoryUpdate(
   }
 
   let placement: StoryPlacement | null = null;
-  let placementTarget: StoryPlacementTarget | null = null;
-  let storyNumberOfTarget = 0;
   if (payload.placement !== undefined) {
     const parsedPlacement = parseStoryPlacement(payload.placement);
     if (parsedPlacement.isErr()) {
       return c.json({ error: "Invalid placement" }, 400);
     }
     placement = parsedPlacement.value;
-    const current = await storyRepository.findById(projectId, resolvedStoryId);
-    if (current.isErr() || !current.value) {
-      return c.json({ error: "Story not found" }, 404);
-    }
-    if ((parsed.value.isIcebox ?? current.value.isIcebox) === true) {
-      return c.json(
-        { error: "Only stories outside the Icebox can be positioned" },
-        409,
-      );
-    }
-    const anchor = await resolveStoryPlacementAnchor(
-      storyRepository,
-      projectId,
-      placement,
-      current.value.storyNumber,
-    );
-    storyNumberOfTarget = current.value.storyNumber;
-    if (anchor.isErr()) {
-      const response = toMoveStoryErrorResponse(anchor.error);
-      return c.json({ error: response.message }, response.status);
-    }
-    placementTarget = toPlacementTarget(placement, anchor.value);
   }
 
   const activityRepository = new D1StoryActivityRepository(
@@ -139,7 +101,7 @@ export async function handleCliStoryUpdate(
     c.get("agentName"),
   );
   const notificationRepository = new D1NotificationRepository(c.env.DB);
-  const result = await updateStory(
+  const result = await updateStoryAtPlacement(
     storyRepository,
     activityRepository,
     {
@@ -148,7 +110,7 @@ export async function handleCliStoryUpdate(
       allowedStoryPoints,
       ...parsed.value,
       moveToTopOnLeavingIcebox: true,
-      ...(placementTarget ? { placement: placementTarget } : {}),
+      placement,
       actor: {
         id: actorId,
         name: actorName,
@@ -161,43 +123,9 @@ export async function handleCliStoryUpdate(
     },
   );
 
-  const positionOnly =
-    placement !== null &&
-    result.isErr() &&
-    result.error === NO_STORY_FIELDS_TO_UPDATE_ERROR;
-  if (result.isErr() && !positionOnly) {
-    const response =
-      result.error === STORY_PLACEMENT_ANCHOR_NOT_FOUND_ERROR ||
-      result.error === STORY_PLACEMENT_ANCHOR_NOT_IN_BACKLOG_ERROR
-        ? toMoveStoryErrorResponse(result.error)
-        : toUpdateStoryErrorResponse(result.error);
-    return c.json({ error: response.message }, response.status);
-  }
-
-  if (placement) {
-    // Fields and placement were written together above; only a placement-only
-    // request still needs the move.
-    const moved = !positionOnly
-      ? null
-      : await moveStoryToPosition(storyRepository, {
-          projectId,
-          storyNumber: storyNumberOfTarget,
-          placement,
-        });
-    if (moved?.isErr()) {
-      const response = toMoveStoryErrorResponse(moved.error);
-      return c.json({ error: response.message }, response.status);
-    }
-    const positioned = await storyRepository.findById(
-      projectId,
-      resolvedStoryId,
-    );
-    if (positioned.isOk() && positioned.value) {
-      return c.json({ story: positioned.value });
-    }
-  }
   if (result.isErr()) {
-    return c.json({ error: "Story not found" }, 404);
+    const response = toUpdateStoryAtPlacementErrorResponse(result.error);
+    return c.json({ error: response.message }, response.status);
   }
   return c.json({ story: result.value });
 }

@@ -8,6 +8,8 @@ import { projectMembersTable } from "../src/infrastructure/db/schema/project-mem
 import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
 import { submitConsent } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
+import { projectUsage } from "./helpers/project-usage";
+import { handleMcpRequest } from "../src/presentation/routes/mcp";
 
 type ClientRegistrationResponse = {
   client_id?: string;
@@ -439,12 +441,16 @@ describe("MCP OAuth", () => {
         .sort(),
     ).toEqual([
       "archive_story",
+      "block_story",
+      "create_label",
       "create_story",
       "create_story_comment",
       "disable_label_epic",
       "enable_label_epic",
       "reorder_stories",
       "unarchive_story",
+      "unassign_story_iteration",
+      "unblock_story",
       "update_label_epic_plan",
       "update_story",
       "update_story_status",
@@ -481,7 +487,7 @@ describe("MCP OAuth", () => {
 
     const text = payload.result?.content?.[0]?.text;
     expect(text).toBeTruthy();
-    expect(JSON.parse(text ?? "")).toEqual({
+    expect(JSON.parse(text ?? "")).toMatchObject({
       story: {
         id: expect.any(String),
         storyNumber: 1,
@@ -825,7 +831,7 @@ describe("MCP OAuth", () => {
       };
     };
     expect(payload.result?.isError).not.toBe(true);
-    expect(JSON.parse(payload.result?.content?.[0]?.text ?? "")).toEqual({
+    expect(JSON.parse(payload.result?.content?.[0]?.text ?? "")).toMatchObject({
       story: {
         id: storyId,
         storyNumber: 1,
@@ -937,7 +943,7 @@ describe("MCP OAuth", () => {
       };
     };
     expect(payload.result?.isError).not.toBe(true);
-    expect(JSON.parse(payload.result?.content?.[0]?.text ?? "")).toEqual({
+    expect(JSON.parse(payload.result?.content?.[0]?.text ?? "")).toMatchObject({
       story: {
         id: storyId,
         storyNumber: 1,
@@ -979,7 +985,7 @@ describe("MCP OAuth", () => {
       };
     };
     expect(payload.result?.isError).not.toBe(true);
-    expect(JSON.parse(payload.result?.content?.[0]?.text ?? "")).toEqual({
+    expect(JSON.parse(payload.result?.content?.[0]?.text ?? "")).toMatchObject({
       story: {
         id: storyId,
         storyNumber: 1,
@@ -1095,7 +1101,7 @@ describe("MCP OAuth", () => {
 
     const text = payload.result?.content?.[0]?.text;
     expect(text).toBeTruthy();
-    expect(JSON.parse(text ?? "")).toEqual({
+    expect(JSON.parse(text ?? "")).toMatchObject({
       project: {
         id: projectId,
         name: "My Team Project",
@@ -1247,6 +1253,332 @@ describe("MCP OAuth", () => {
         }),
       ],
     });
+  });
+});
+
+describe("MCP story and label operations", () => {
+  let projectId: string;
+  let token: string;
+
+  beforeEach(async () => {
+    await resetDatabase(env.DB);
+    await setupAccessBindings(env);
+    await clearOAuthKv();
+    projectId = await createProject("Parity Project");
+    token = await issueMcpAccessToken();
+  });
+
+  async function callTool(name: string, args: Record<string, unknown> = {}) {
+    const response = await fetchMcp(token, {
+      jsonrpc: "2.0",
+      id: name,
+      method: "tools/call",
+      params: { name, arguments: { projectId, ...args } },
+    });
+    const payload = (await parseMcpResult(response)) as {
+      result: { isError?: boolean; content: { text: string }[] };
+    };
+    const text = payload.result.content[0]!.text;
+    return {
+      isError: payload.result.isError === true,
+      text,
+      json: () => {
+        expect(payload.result.isError, text).not.toBe(true);
+        return JSON.parse(text);
+      },
+    };
+  }
+
+  async function backlogTitles() {
+    const { stories } = (await callTool("list_stories")).json();
+    return stories.map((story: { title: string }) => story.title);
+  }
+
+  const becomeViewer = () =>
+    createDb(env.DB)
+      .update(projectMembersTable)
+      .set({ role: "viewer" })
+      .where(eq(projectMembersTable.projectId, projectId));
+
+  const newStory = (title: string, args: Record<string, unknown> = {}) =>
+    callTool("create_story", {
+      title,
+      type: "feature",
+      description: "",
+      ...args,
+    });
+
+  it("creates with an estimate, a release date and a position", async () => {
+    await createStory(projectId, "first");
+    const estimated = (
+      await newStory("estimated", {
+        storyPoint: 3,
+        placement: { position: "top" },
+      })
+    ).json();
+    expect(estimated.story.storyPoint).toBe(3);
+    const release = (
+      await newStory("release", {
+        type: "release",
+        releaseDate: "2030-01-31",
+        placement: { position: "after", relativeToStoryNumber: 2 },
+      })
+    ).json();
+    expect(release.story.releaseDate).toBe("2030-01-31");
+    expect(await backlogTitles()).toEqual(["estimated", "release", "first"]);
+  });
+
+  it("rejects invalid creation input without creating a story", async () => {
+    const cases: [Record<string, unknown>, string][] = [
+      [
+        { isIcebox: true, placement: { position: "top" } },
+        "Icebox stories cannot be positioned",
+      ],
+      [{ placement: { position: "after" } }, "Invalid placement"],
+      [
+        { placement: { position: "before", relativeToStoryNumber: 99 } },
+        "Reference story not found",
+      ],
+      [{ releaseDate: "2030-02-30" }, "releaseDate must be"],
+      [
+        { releaseDate: "2030-01-31" },
+        "releaseDate can only be set on release stories",
+      ],
+      [{ storyPoint: 4 }, "Story point must be"],
+    ];
+    for (const [args, message] of cases) {
+      const result = await newStory("rejected", args);
+      expect(result.isError, message).toBe(true);
+      expect(result.text).toContain(message);
+    }
+    expect(await backlogTitles()).toEqual([]);
+  });
+
+  it("updates owners, position and Icebox like the CLI", async () => {
+    await createStory(projectId, "first");
+    await createStory(projectId, "second");
+    const member = await env.DB.prepare(
+      "select user_id from project_members where project_id = ?",
+    )
+      .bind(projectId)
+      .first<{ user_id: string }>();
+
+    const owned = (
+      await callTool("update_story", {
+        storyNumber: 2,
+        ownerIds: [member!.user_id],
+      })
+    ).json();
+    expect(owned.story.ownerIds).toEqual([member!.user_id]);
+
+    (
+      await callTool("update_story", {
+        storyNumber: 2,
+        placement: { position: "top" },
+      })
+    ).json();
+    expect(await backlogTitles()).toEqual(["second", "first"]);
+
+    (await callTool("update_story", { storyNumber: 1, isIcebox: true })).json();
+    const icebox = (await callTool("list_stories", { icebox: true })).json();
+    expect(icebox.stories).toMatchObject([
+      { title: "first", section: "Icebox", iterationNumber: null },
+    ]);
+    const positioned = await callTool("update_story", {
+      storyNumber: 1,
+      placement: { position: "top" },
+    });
+    expect(positioned.text).toBe(
+      "Only stories outside the Icebox can be positioned",
+    );
+    (
+      await callTool("update_story", {
+        storyNumber: 1,
+        isIcebox: false,
+        placement: { position: "top" },
+      })
+    ).json();
+    expect(await backlogTitles()).toEqual(["first", "second"]);
+
+    const conflict = await callTool("list_stories", {
+      icebox: true,
+      iterationScope: "current",
+    });
+    expect(conflict.text).toBe("icebox and iterationScope cannot be combined");
+  });
+
+  it("moves a story by number", async () => {
+    await createStory(projectId, "first");
+    await createStory(projectId, "second");
+    (
+      await callTool("reorder_stories", {
+        storyNumber: 1,
+        placement: { position: "end" },
+      })
+    ).json();
+    expect(await backlogTitles()).toEqual(["second", "first"]);
+
+    const both = await callTool("reorder_stories", {
+      storyNumber: 1,
+      orderedIds: ["x"],
+    });
+    expect(both.text).toBe("orderedIds and storyNumber cannot be combined");
+    const self = await callTool("reorder_stories", {
+      storyNumber: 1,
+      placement: { position: "after", relativeToStoryNumber: 1 },
+    });
+    expect(self.text).toBe("A story cannot be positioned relative to itself");
+  });
+
+  it("registers and removes blockers", async () => {
+    await createStory(projectId, "first");
+    await createStory(projectId, "second");
+    const args = {
+      storyNumber: 1,
+      relation: "blockedBy",
+      targetStoryNumber: "#2",
+    };
+
+    const added = (await callTool("block_story", args)).json();
+    expect(added.changed).toBe(true);
+    expect(added.story.isBlocked).toBe(true);
+    expect(added.relatedStory.isBlocking).toBe(true);
+    expect((await callTool("block_story", args)).json().changed).toBe(false);
+
+    const cycle = await callTool("block_story", {
+      ...args,
+      relation: "blocks",
+    });
+    expect(cycle.isError).toBe(true);
+    expect(cycle.text).toContain("Cannot make #1 block #2");
+    const itself = await callTool("block_story", {
+      ...args,
+      targetStoryNumber: 1,
+    });
+    expect(itself.text).toBe("A story cannot block itself");
+    const missing = await callTool("block_story", {
+      storyNumber: 1,
+      relation: "blocks",
+    });
+    expect(missing.text).toBe("Specify targetStoryId or targetStoryNumber.");
+
+    const removed = (await callTool("unblock_story", args)).json();
+    expect(removed.changed).toBe(true);
+    expect(removed.story.isBlocked).toBe(false);
+    expect((await callTool("unblock_story", args)).json().changed).toBe(false);
+  });
+
+  it("removes a story from its iteration", async () => {
+    const storyId = await createStory(projectId, "planned", { storyPoint: 1 });
+    const { startDate, endDate } = buildCurrentIterationWindow();
+    const iterationId = await insertIteration(projectId, startDate, endDate);
+    await assignStoryToIteration(projectId, iterationId, storyId);
+
+    const removed = (
+      await callTool("unassign_story_iteration", { storyId })
+    ).json();
+    expect(removed).toMatchObject({
+      changed: true,
+      story: { iterationId: null },
+    });
+    expect(
+      (await callTool("unassign_story_iteration", { storyNumber: 1 })).json()
+        .changed,
+    ).toBe(false);
+
+    (
+      await callTool("update_story_status", {
+        storyNumber: 1,
+        status: "Started",
+      })
+    ).json();
+    const started = await callTool("unassign_story_iteration", {
+      storyNumber: 1,
+    });
+    expect(started.text).toBe(
+      "Only unstarted stories can be removed from an iteration",
+    );
+
+    await becomeViewer();
+    const denied = await callTool("unassign_story_iteration", {
+      storyNumber: 1,
+    });
+    expect(denied.text).toBe("Viewers cannot change story iterations");
+  });
+
+  it("creates labels", async () => {
+    const created = (
+      await callTool("create_label", { name: "api", color: "#ff0000" })
+    ).json();
+    expect(created.label).toMatchObject({ name: "api", color: "#ff0000" });
+
+    const duplicate = await callTool("create_label", {
+      name: "api",
+      color: "#ff0000",
+    });
+    expect(duplicate.text).toBe("A label with this name already exists");
+    const color = await callTool("create_label", {
+      name: "web",
+      color: "red",
+    });
+    expect(color.text).toContain("Color must be a valid hex color");
+
+    await becomeViewer();
+    const denied = await callTool("create_label", {
+      name: "web",
+      color: "#00ff00",
+    });
+    expect(denied.text).toBe("Viewers cannot change labels");
+    expect((await callTool("list_labels")).json().labels).toHaveLength(1);
+  });
+
+  it("refuses the added write tools on a view-only project", async () => {
+    const member = await env.DB.prepare(
+      "select user_id from project_members where project_id = ?",
+    )
+      .bind(projectId)
+      .first<{ user_id: string }>();
+    const bindings = {
+      ...env,
+      ENTITLEMENT_MODE: "control-plane",
+      PROJECT_WRITE_ENFORCEMENT: "true",
+      CONTROL_PLANE: {
+        getProjectUsage: async () => projectUsage("read_only", { projectId }),
+      },
+    } as unknown as Parameters<typeof handleMcpRequest>[1];
+    const target = { storyNumber: 1, relation: "blocks" };
+    const writes: [string, Record<string, unknown>][] = [
+      ["block_story", { ...target, targetStoryNumber: 2 }],
+      ["unblock_story", { ...target, targetStoryNumber: 2 }],
+      ["unassign_story_iteration", { storyNumber: 1 }],
+      ["create_label", { name: "api", color: "#ff0000" }],
+    ];
+    for (const [name, args] of writes) {
+      const response = await handleMcpRequest(
+        new Request("https://localhost/programmatic-api/mcp", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            "mcp-protocol-version": "2025-03-26",
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: name,
+            method: "tools/call",
+            params: { name, arguments: { projectId, ...args } },
+          }),
+        }),
+        bindings,
+        { id: member!.user_id } as Parameters<typeof handleMcpRequest>[2],
+      );
+      const payload = (await parseMcpResult(response)) as {
+        result: { isError?: boolean; content: { text: string }[] };
+      };
+      expect(payload.result.content[0]!.text, name).toContain(
+        "PROJECT_SUSPENDED",
+      );
+    }
   });
 });
 

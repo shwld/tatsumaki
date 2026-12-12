@@ -185,7 +185,7 @@ codex plugin marketplace add shwld/tatsumaki
 codex plugin add tatsumaki@tatsumaki
 ```
 
-Cursor と詳細は [docs/agent-integrations.md](docs/agent-integrations.md) を参照してください。MCP server はデプロイ先の `/programmatic-api/mcp` で提供し、OAuth で認証します。
+Cursor と詳細は [docs/agent-integrations.md](docs/agent-integrations.md) を参照してください。MCP server はデプロイ先の `/programmatic-api/mcp` で提供し、OAuth で認証します。ストーリー・ラベル操作の CLI との対応は [docs/mcp-story-label-tools.md](docs/mcp-story-label-tools.md) を参照してください。
 
 ## ターゲット
 

@@ -50,11 +50,126 @@ import {
   INVALID_STORY_IS_ICEBOX_ERROR,
   STORY_TYPES,
 } from "../../../domain/entities/story";
+import {
+  STORY_PLACEMENT_IN_ICEBOX_ERROR,
+  type CreateStoryAtPlacementError,
+  type UpdateStoryAtPlacementError,
+} from "../../../application/usecases/write-story-at-placement";
+import type { ArchiveStoryError } from "../../../application/usecases/set-story-archived";
+import {
+  STORY_ITERATION_UNASSIGN_INVALID_STATUS_ERROR,
+  STORY_ITERATION_UNASSIGN_NOT_FOUND_ERROR,
+  type UnassignStoryIterationError,
+} from "../../../application/usecases/unassign-story-iteration";
+import {
+  STORY_BLOCKER_STORY_NOT_FOUND_ERROR,
+  STORY_BLOCKS_ITSELF_ERROR,
+} from "../../../application/usecases/add-story-blocker";
+import {
+  STORY_BLOCKER_RELOAD_FAILED_ERROR,
+  STORY_BLOCKER_RESOLVE_FAILED_ERROR,
+  type ChangeStoryBlockerError,
+} from "../../../application/usecases/change-story-blocker";
 
 type ErrorResponse = {
   message: string;
   status: 400 | 404 | 409 | 500;
 };
+
+export function toCreateStoryAtPlacementErrorResponse(
+  error: CreateStoryAtPlacementError,
+  placed: boolean,
+): ErrorResponse {
+  if (error === STORY_PLACEMENT_IN_ICEBOX_ERROR) {
+    return { message: "Icebox stories cannot be positioned", status: 400 };
+  }
+  if (
+    error === STORY_MOVE_ANCHOR_NOT_FOUND_ERROR ||
+    error === STORY_MOVE_NOT_IN_BACKLOG_ERROR ||
+    (placed && error === STORY_ARCHIVED_ERROR)
+  ) {
+    return toMoveStoryErrorResponse(error);
+  }
+  return toCreateStoryErrorResponse(error as CreateStoryError);
+}
+
+export function toUpdateStoryAtPlacementErrorResponse(
+  error: UpdateStoryAtPlacementError,
+): ErrorResponse {
+  if (
+    error === STORY_MOVE_TARGET_NOT_FOUND_ERROR ||
+    error === STORY_MOVE_ANCHOR_NOT_FOUND_ERROR ||
+    error === STORY_MOVE_NOT_IN_BACKLOG_ERROR ||
+    error === STORY_MOVE_ANCHOR_IS_TARGET_ERROR ||
+    error === INVALID_STORY_PLACEMENT_ERROR
+  ) {
+    return toMoveStoryErrorResponse(error);
+  }
+  return toUpdateStoryErrorResponse(error as UpdateStoryError);
+}
+
+export function toStoryArchiveErrorResponse(
+  error: ArchiveStoryError,
+): ErrorResponse {
+  if (error === "STORY_ARCHIVE_INVALID_STATUS") {
+    return {
+      message: "Only unstarted or rejected stories can be archived",
+      status: 409,
+    };
+  }
+  if (error === "STORY_ARCHIVE_CONFLICT") {
+    return { message: "Story changed concurrently", status: 409 };
+  }
+  if (error === "STORY_NOT_FOUND") {
+    return { message: "Story not found", status: 404 };
+  }
+  return { message: "Failed to change archive state", status: 500 };
+}
+
+export function toUnassignStoryIterationErrorResponse(
+  error: UnassignStoryIterationError,
+): ErrorResponse {
+  if (error === STORY_ITERATION_UNASSIGN_NOT_FOUND_ERROR) {
+    return { message: "Story not found", status: 404 };
+  }
+  if (error === STORY_ARCHIVED_ERROR) {
+    return { message: "Archived stories are read-only", status: 409 };
+  }
+  if (error === STORY_ITERATION_UNASSIGN_INVALID_STATUS_ERROR) {
+    return {
+      message: "Only unstarted stories can be removed from an iteration",
+      status: 409,
+    };
+  }
+  return { message: "Failed to unassign story iteration", status: 500 };
+}
+
+export function toChangeStoryBlockerErrorResponse(
+  error: ChangeStoryBlockerError,
+): ErrorResponse {
+  if (typeof error === "object") {
+    const { blockingStoryNumber: blocking, blockedStoryNumber: blocked } =
+      error;
+    return {
+      message: `Cannot make #${blocking} block #${blocked}: #${blocked} already blocks #${blocking} (directly or through other stories)`,
+      status: 409,
+    };
+  }
+  switch (error) {
+    case STORY_ARCHIVED_ERROR:
+      return { message: "Archived stories are read-only", status: 409 };
+    case STORY_BLOCKS_ITSELF_ERROR:
+      return { message: "A story cannot block itself", status: 400 };
+    case STORY_BLOCKER_STORY_NOT_FOUND_ERROR:
+      return { message: "Story not found", status: 404 };
+    case STORY_BLOCKER_RESOLVE_FAILED_ERROR:
+      return { message: "Failed to resolve story", status: 500 };
+    case STORY_BLOCKER_RELOAD_FAILED_ERROR:
+      return { message: "Failed to load updated story", status: 500 };
+    default:
+      return { message: "Failed to update story blockers", status: 500 };
+  }
+}
 
 function formatStoryTypeList(): string {
   const [first, ...rest] = [...STORY_TYPES];

@@ -5,6 +5,7 @@ import { D1StoryRepository } from "../../../infrastructure/db/repositories/d1-st
 import type { ProjectMember } from "../../../domain/entities/project-member";
 import type { Env } from "../../../index";
 import { parseStoryNumberReference } from "../../lib/story-number-reference";
+import { toStoryArchiveErrorResponse } from "./error-responses";
 import { requireProjectMembership } from "../project-membership";
 
 export async function handleStoryArchive(
@@ -38,16 +39,8 @@ export async function handleStoryArchive(
     },
   );
   if (result.isErr()) {
-    if (result.error === "STORY_ARCHIVE_INVALID_STATUS")
-      return c.json(
-        { error: "Only unstarted or rejected stories can be archived" },
-        409,
-      );
-    if (result.error === "STORY_ARCHIVE_CONFLICT")
-      return c.json({ error: "Story changed concurrently" }, 409);
-    if (result.error === "STORY_NOT_FOUND")
-      return c.json({ error: "Story not found" }, 404);
-    return c.json({ error: "Failed to change archive state" }, 500);
+    const response = toStoryArchiveErrorResponse(result.error);
+    return c.json({ error: response.message }, response.status);
   }
   return c.json({ story: result.value });
 }
