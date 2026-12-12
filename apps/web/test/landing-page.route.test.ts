@@ -56,7 +56,13 @@ describe("landing page at /", () => {
     );
     expect(html).not.toContain(SPA_INDEX);
     // Access の背後にあるアセットや外部リソースは読まない。
-    expect(html).not.toMatch(/<(script|img|link)\b/);
+    expect(html).not.toMatch(/<(script|img)\b/);
+    expect(html.match(/<link\b[^>]*>/g)).toEqual([
+      expect.stringContaining('rel="icon" type="image/svg+xml" href="data:'),
+    ]);
+    expect(response.headers.get("content-security-policy")).toContain(
+      "img-src data:",
+    );
     expect(html).not.toContain("/assets/");
     // デスクトップアプリはまだ紹介しない。
     expect(html).not.toContain("デスクトップ");
