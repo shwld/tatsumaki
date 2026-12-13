@@ -3,14 +3,10 @@ import {
   createProjectLabel,
   listProjectLabels,
 } from "../../../../application/usecases/manage-project-labels";
-import {
-  INVALID_LABEL_COLOR_ERROR,
-  INVALID_LABEL_NAME_ERROR,
-} from "../../../../application/usecases/project-label-input";
-import { PROJECT_LABEL_DUPLICATE_NAME_ERROR } from "../../../../domain/repositories/project-label-repository";
 import { D1ProjectLabelRepository } from "../../../../infrastructure/db/repositories/d1-project-label-repository";
 import type { Env } from "../../../../index";
 import { requireProjectMembership } from "../../project-membership";
+import { toCreateLabelErrorResponse } from "../../labels/error-responses";
 
 export const cliV1LabelsRoute = new Hono<Env>();
 
@@ -60,19 +56,8 @@ cliV1LabelsRoute.post("/:projectId/labels", async (c) => {
     { projectId, name, color },
   );
   if (result.isErr()) {
-    if (result.error === INVALID_LABEL_NAME_ERROR) {
-      return c.json({ error: "Label name must be 1-50 characters" }, 400);
-    }
-    if (result.error === INVALID_LABEL_COLOR_ERROR) {
-      return c.json(
-        { error: "Color must be a valid hex color (e.g. #ff0000)" },
-        400,
-      );
-    }
-    if (result.error === PROJECT_LABEL_DUPLICATE_NAME_ERROR) {
-      return c.json({ error: "A label with this name already exists" }, 409);
-    }
-    return c.json({ error: "Failed to create label" }, 500);
+    const response = toCreateLabelErrorResponse(result.error);
+    return c.json({ error: response.message }, response.status);
   }
 
   const { id, name: createdName, color: createdColor } = result.value;

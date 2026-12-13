@@ -7,30 +7,18 @@ import { listStories } from "../../../../application/usecases/list-stories";
 import {
   moveStoryToPosition,
   parseStoryPlacement,
-  resolveStoryPlacementAnchor,
-  toPlacementTarget,
   type StoryPlacement,
 } from "../../../../application/usecases/move-story-to-position";
 import { reorderStories } from "../../../../application/usecases/reorder-stories";
-import {
-  STORY_ITERATION_UNASSIGN_INVALID_STATUS_ERROR,
-  STORY_ITERATION_UNASSIGN_NOT_FOUND_ERROR,
-  unassignStoryIterationByNumber,
-} from "../../../../application/usecases/unassign-story-iteration";
+import { unassignStoryIterationByNumber } from "../../../../application/usecases/unassign-story-iteration";
 import {
   findCurrentIterationId,
   resolveStorySection,
 } from "../../../../domain/entities/story-section";
 import { todayIso } from "../../../../shared/date/today-iso";
-import { STORY_ARCHIVED_ERROR } from "../../../../domain/repositories/story-repository";
-import {
-  STORY_PLACEMENT_ANCHOR_NOT_FOUND_ERROR,
-  STORY_PLACEMENT_ANCHOR_NOT_IN_BACKLOG_ERROR,
-  type StoryPlacementTarget,
-} from "../../../../domain/repositories/story-repository";
 import { D1IterationRepository } from "../../../../infrastructure/db/repositories/d1-iteration-repository";
 import { INVALID_STORY_STATUS_ERROR } from "../../../../application/usecases/story-input";
-import { createStory } from "../../../../application/usecases/create-story";
+import { createStoryAtPlacement } from "../../../../application/usecases/write-story-at-placement";
 import { createStoryComment } from "../../../../application/usecases/create-story-comment";
 import { D1NotificationRepository } from "../../../../infrastructure/db/repositories/d1-notification-repository";
 import { D1ProjectRepository } from "../../../../infrastructure/db/repositories/d1-project-repository";
@@ -41,9 +29,10 @@ import type { Env } from "../../../../index";
 import { parseStoryNumberReference } from "../../../lib/story-number-reference";
 import { requireProjectMembership } from "../../project-membership";
 import {
-  toCreateStoryErrorResponse,
+  toCreateStoryAtPlacementErrorResponse,
   toMoveStoryErrorResponse,
   toReorderStoriesErrorResponse,
+  toUnassignStoryIterationErrorResponse,
 } from "../../stories/error-responses";
 import {
   STORY_COMMENT_NOT_FOUND_ERROR,
@@ -226,30 +215,14 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
     return c.json({ error: RELEASE_DATE_INVALID_MESSAGE }, 400);
   }
   let placement: StoryPlacement | null = null;
-  let placementTarget: StoryPlacementTarget | null = null;
   if (payload.placement !== undefined) {
     const parsedPlacement = parseStoryPlacement(payload.placement);
     if (parsedPlacement.isErr()) {
       return c.json({ error: "Invalid placement" }, 400);
     }
-    if (payload.isIcebox === true) {
-      return c.json({ error: "Icebox stories cannot be positioned" }, 400);
-    }
     placement = parsedPlacement.value;
   }
   const repository = new D1StoryRepository(c.env.DB);
-  if (placement) {
-    const anchor = await resolveStoryPlacementAnchor(
-      repository,
-      projectId,
-      placement,
-    );
-    if (anchor.isErr()) {
-      const response = toMoveStoryErrorResponse(anchor.error);
-      return c.json({ error: response.message }, response.status);
-    }
-    placementTarget = toPlacementTarget(placement, anchor.value);
-  }
   const projectRepository = new D1ProjectRepository(c.env.DB);
   const projectResult = await projectRepository.findById(projectId);
   if (projectResult.isErr()) {
@@ -267,7 +240,7 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
     c.get("agentName"),
   );
   const notificationRepository = new D1NotificationRepository(c.env.DB);
-  const result = await createStory(
+  const result = await createStoryAtPlacement(
     repository,
     activityRepository,
     {
@@ -279,7 +252,7 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
       isIcebox: payload.isIcebox ?? false,
       storyPoint: payload.storyPoint ?? null,
       allowedStoryPoints,
-      ...(placementTarget ? { placement: placementTarget } : {}),
+      placement,
       labelIds: Array.isArray(payload.labelIds) ? payload.labelIds : [],
       ...(payload.releaseDate !== undefined
         ? { releaseDate: payload.releaseDate }
@@ -291,29 +264,11 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
   );
 
   if (result.isErr()) {
-    const response =
-      result.error === STORY_PLACEMENT_ANCHOR_NOT_FOUND_ERROR ||
-      result.error === STORY_PLACEMENT_ANCHOR_NOT_IN_BACKLOG_ERROR ||
-      (placement !== null && result.error === STORY_ARCHIVED_ERROR)
-        ? toMoveStoryErrorResponse(result.error)
-        : toCreateStoryErrorResponse(result.error);
+    const response = toCreateStoryAtPlacementErrorResponse(
+      result.error,
+      placement !== null,
+    );
     return c.json({ error: response.message }, response.status);
-  }
-
-  if (placement) {
-    const positioned = await repository.findByStoryNumber(
-      projectId,
-      result.value.storyNumber,
-    );
-    return c.json(
-      {
-        story:
-          positioned.isOk() && positioned.value
-            ? positioned.value
-            : result.value,
-      },
-      201,
-    );
   }
 
   return c.json({ story: result.value }, 201);
@@ -397,19 +352,8 @@ cliV1StoriesRoute.delete(
       { projectId, storyNumber },
     );
     if (result.isErr()) {
-      if (result.error === STORY_ITERATION_UNASSIGN_NOT_FOUND_ERROR) {
-        return c.json({ error: "Story not found" }, 404);
-      }
-      if (result.error === STORY_ARCHIVED_ERROR) {
-        return c.json({ error: "Archived stories are read-only" }, 409);
-      }
-      if (result.error === STORY_ITERATION_UNASSIGN_INVALID_STATUS_ERROR) {
-        return c.json(
-          { error: "Only unstarted stories can be removed from an iteration" },
-          409,
-        );
-      }
-      return c.json({ error: "Failed to unassign story iteration" }, 500);
+      const response = toUnassignStoryIterationErrorResponse(result.error);
+      return c.json({ error: response.message }, response.status);
     }
 
     return c.json(result.value);

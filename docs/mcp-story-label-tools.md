@@ -1,0 +1,41 @@
+# MCP のストーリー・ラベル操作
+
+MCP server（`/programmatic-api/mcp`）のツールと `tm` コマンドの対応。権限、プロジェクトの書き込み制限、入力の検証は CLI と同じ。
+
+ツールはすべて `projectId` を取る。ストーリーは `storyNumber`（`42` または `"#42"`）か `storyId` のどちらかで指定する。
+
+## 対応表
+
+| `tm` | MCP ツール | 補足 |
+| --- | --- | --- |
+| `project get` | `get_project` | 呼び出した人の `currentUserRole` も返す |
+| `story list` | `list_stories` | `--iteration current` は `iterationScope: "current"`、`--icebox` は `icebox: true`、`--label` は `labelIds` |
+| `story get` | `get_story` | |
+| `story create` | `create_story` | `storyPoint`、`releaseDate`、`placement` を指定できる |
+| `story update` | `update_story` | 担当者は `ownerIds`（空配列で全解除） |
+| `story status` | `update_story_status` | |
+| `story comment` | `create_story_comment` | |
+| `story archive` / `unarchive` | `archive_story` / `unarchive_story` | |
+| `story block` / `unblock` | `block_story` / `unblock_story` | `--by N` は `relation: "blockedBy"`、`--blocks N` は `relation: "blocks"` と `targetStoryNumber: N` |
+| `story reorder` | `reorder_stories` | `orderedIds`、または `storyNumber` と `placement` |
+| `story unassign-iteration` | `unassign_story_iteration` | |
+| `label list` | `list_labels` | |
+| `label create` | `create_label` | |
+| `label deletion-impact` | `get_label_deletion_impact` | |
+| `epic list` / `get` / `progress` | `list_epics` / `get_label_epic` / `list_epic_progress`、`get_label_epic_progress` | |
+| `epic enable` / `disable` / `update` | `enable_label_epic` / `disable_label_epic` / `update_label_epic_plan` | |
+
+`placement` は Icebox 外での位置で、CLI の位置指定と次のように対応する。
+
+| CLI | `placement` |
+| --- | --- |
+| `--to-top` | `{"position": "top"}` |
+| `--to-end` | `{"position": "end"}` |
+| `--after N` | `{"position": "after", "relativeToStoryNumber": N}` |
+| `--before N` | `{"position": "before", "relativeToStoryNumber": N}` |
+
+## CLI との違い
+
+- ラベルは ID で指定する（[ADR-0013](adr/adr-0013-label-bound-epic-planning.md)）。名前からは `list_labels` で ID を調べる。
+- `update_story` の `isIcebox: false` は優先順位を変えない。`tm story update --no-icebox` と同じく先頭に置くには `placement: {"position": "top"}` を併せて指定する。
+- `list_stories` は件数の上限がなく、優先順位順で説明も返す。`tm story list` は既定 100 件（最大 500 件）で、パネルの表示順。

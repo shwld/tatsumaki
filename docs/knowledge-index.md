@@ -20,6 +20,7 @@
 - `docs/config-guard.md` | [link](config-guard.md) | 責務: config-guard の目的と例外手順 | Load when: hook や保護対象ファイルを変更するとき | 更新責任: リポジトリメンテナ
 - `docs/completion-gate.md` | [link](completion-gate.md) | 責務: pre-push 完了ゲート | Load when: push 前チェックを変更するとき | 更新責任: リポジトリメンテナ
 - `docs/agent-custom-linter-strategy.md` | [link](agent-custom-linter-strategy.md) | 責務: project custom lint の運用 | Load when: custom lint ルールを変更するとき | 更新責任: Web ドメイン実装者
+- `docs/mcp-story-label-tools.md` | [link](mcp-story-label-tools.md) | 責務: MCP のストーリー・ラベルツールと `tm` の対応 | Load when: MCP ツールや対応する CLI コマンドを変更するとき | 更新責任: Web ドメイン実装者 | 最終更新日: 2026-12-13
 - `docs/desktop-app.md` | [link](desktop-app.md) | 責務: Desktop アプリの実行/設計方針 | Load when: desktop 実装・運用を変更するとき | 更新責任: Desktop 機能の実装者
 - `docs/local-cloudflare-access-setup.md` | [link](local-cloudflare-access-setup.md) | 責務: ローカル Cloudflare Access 設定 | Load when: Access 連携や tunnel を扱うとき | 更新責任: Web 運用担当
 - `docs/hosted-access-rollout.md` | [link](hosted-access-rollout.md) | 責務: 公式ホスト版の Access 自由登録構成・バイパス確認・ロールバック | Load when: 本番の Access ポリシーや Turnstile 設定を変更するとき | 更新責任: Web 運用担当

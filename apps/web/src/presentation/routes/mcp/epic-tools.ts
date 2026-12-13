@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { Result } from "neverthrow";
 import { z } from "zod";
-import { listProjectLabels } from "../../../application/usecases/manage-project-labels";
 import {
   disableEpicPlanning,
   type EpicDependencies,
@@ -29,16 +28,12 @@ import {
   toEpicResponse,
 } from "../epics/responses";
 import { requireProjectAccess } from "./project-access";
+import { toolFailure, toolJson, type ToolResult } from "./tool-result";
 import {
   readOnlyToolAnnotations,
   writeToolAnnotations,
 } from "./tool-annotations";
 import type { ProjectWriteGuardBindings } from "../../../infrastructure/entitlements/project-write-guard";
-
-type ToolResult = {
-  content: Array<{ type: "text"; text: string }>;
-  isError?: boolean;
-};
 
 const projectIdField = z.string().min(1).describe("The project ID");
 const labelIdField = z
@@ -51,23 +46,15 @@ const revisionField = z
   .positive()
   .describe("The epic revision you last read; a newer one is a conflict");
 
-function text(value: unknown): ToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(value) }] };
-}
-
-function failure(message: string): ToolResult {
-  return { content: [{ type: "text", text: message }], isError: true };
-}
-
 function epicFailure(error: ManageEpicError): ToolResult {
   const { code, message } = toEpicErrorResponse(error);
-  return failure(`${code}: ${message}`);
+  return toolFailure(`${code}: ${message}`);
 }
 
 function epicResult(result: Result<Epic, ManageEpicError>): ToolResult {
   return result.isErr()
     ? epicFailure(result.error)
-    : text({ epic: toEpicResponse(result.value) });
+    : toolJson({ epic: toEpicResponse(result.value) });
 }
 
 /** Strategy planning of labels (ADR-0013). */
@@ -111,29 +98,6 @@ export function registerEpicTools(
   ) => withMember(projectId, run, { write: true });
 
   server.registerTool(
-    "list_labels",
-    {
-      title: "List Labels",
-      annotations: readOnlyToolAnnotations,
-      description:
-        "List the labels of a project with their IDs, names and colors.",
-      inputSchema: z.object({ projectId: projectIdField }),
-    },
-    ({ projectId }) =>
-      withMember(projectId, async () => {
-        const result = await listProjectLabels(deps.labelRepository, projectId);
-        if (result.isErr()) return failure("Failed to load labels");
-        return text({
-          labels: result.value.map(({ id, name, color }) => ({
-            id,
-            name,
-            color,
-          })),
-        });
-      }),
-  );
-
-  server.registerTool(
     "list_epics",
     {
       title: "List Epics",
@@ -146,7 +110,7 @@ export function registerEpicTools(
       withMember(projectId, async () => {
         const result = await listEpics(deps, projectId);
         if (result.isErr()) return epicFailure(result.error);
-        return text({ epics: result.value.map(toEpicResponse) });
+        return toolJson({ epics: result.value.map(toEpicResponse) });
       }),
   );
 
@@ -166,7 +130,7 @@ export function registerEpicTools(
           today: currentCalendarDateUtc(),
         });
         if (result.isErr()) return epicFailure(result.error);
-        return text({
+        return toolJson({
           epics: result.value.epics.map(toEpicProgressResponse),
           total: result.value.total,
         });
@@ -193,7 +157,7 @@ export function registerEpicTools(
           today: currentCalendarDateUtc(),
         });
         if (result.isErr()) return epicFailure(result.error);
-        return text({
+        return toolJson({
           ...toEpicProgressResponse(result.value),
           stories: result.value.stories,
         });
@@ -301,7 +265,7 @@ export function registerEpicTools(
     ({ projectId, labelId, ...body }) =>
       withWriteMember(projectId, async (member) => {
         const parsed = parseEpicPlanBody(body);
-        if (!parsed.ok) return failure(parsed.message);
+        if (!parsed.ok) return toolFailure(parsed.message);
         return epicResult(
           await updateEpicPlan(deps, {
             projectId,
@@ -333,7 +297,7 @@ export function registerEpicTools(
         });
         if (result.isErr()) return epicFailure(result.error);
         const { label, storyCount, epic } = result.value;
-        return text({
+        return toolJson({
           labelId: label.id,
           labelName: label.name,
           storyCount,
