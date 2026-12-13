@@ -15,7 +15,8 @@ export type ArtifactPathError =
 const FORBIDDEN_CHARACTERS = /[\\\u0000-\u001f\u007f]/;
 const textEncoder = new TextEncoder();
 const WINDOWS_FORBIDDEN_CHARACTERS = /[:<>"|?*]/;
-const WINDOWS_RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+const WINDOWS_RESERVED_NAMES = /^(con|prn|aux|nul|(com|lpt)[1-9¹²³])$/i;
+const WINDOWS_MAX_NAME_UTF16_UNITS = 255;
 
 /**
  * Validates a path that is already a plain string (e.g. from a JSON body).
@@ -48,6 +49,9 @@ export function validateArtifactPath(
  */
 export function findWindowsIncompatibility(path: string): string | null {
   for (const segment of path.split("/")) {
+    if (segment.length > WINDOWS_MAX_NAME_UTF16_UNITS) {
+      return "a name is longer than 255 characters";
+    }
     if (segment.endsWith(".") || segment.endsWith(" ")) {
       return "a name ends with a dot or a space";
     }

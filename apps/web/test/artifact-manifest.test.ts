@@ -174,6 +174,10 @@ describe("validateArtifactManifest", () => {
     "NUL/a.txt",
     "docs/com1.txt",
     "Lpt9.min.js",
+    "COM¹.txt",
+    "LPT²/a.txt",
+    "com³.txt",
+    `${"a".repeat(252)}.txt`,
   ])("rejects %j, which cannot be saved on Windows", async (path) => {
     const result = await validateArtifactManifest(
       await manifestFor([indexFile, { path, size: 1, sha256: SHA }]),
@@ -189,6 +193,8 @@ describe("validateArtifactManifest", () => {
     "a.con.txt",
     ".well-known/a.txt",
     "img/a b.txt",
+    `${"a".repeat(251)}.txt`,
+    `${"a".repeat(200)}/${"b".repeat(200)}.txt`,
   ])("accepts %j", async (path) => {
     const result = await validateArtifactManifest(
       await manifestFor([indexFile, { path, size: 1, sha256: SHA }]),
