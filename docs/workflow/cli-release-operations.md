@@ -35,6 +35,7 @@ gh release view cli-vX.Y.Z
 以下の assets が存在すること。
 
 - `tm-aarch64-apple-darwin.tar.gz`
+- `tm-x86_64-unknown-linux-gnu.tar.gz`
 - `sha256sums.txt`
 
 ## Preconditions
@@ -66,4 +67,4 @@ tm update --version cli-v0.0.9   # 特定のバージョンを指定
 - 最新版は GitHub Releases の `cli-v*` タグを semver で比較して決める（`releases/latest` は desktop-v* を指しうるため使わない）
 - `sha256sums.txt` で検証してから実行中のバイナリを置換する
 - 書き込み権限が無い場合（例: root 所有の `/usr/local/bin/tm`）は `sudo tm update` を案内して終了する
-- 配布アセットがある環境のみ対象（現状 `tm-aarch64-apple-darwin.tar.gz` のみ）
+- 配布アセットがある環境のみ対象（現状 `tm-aarch64-apple-darwin.tar.gz` と `tm-x86_64-unknown-linux-gnu.tar.gz`）
