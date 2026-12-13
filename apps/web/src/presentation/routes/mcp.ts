@@ -63,24 +63,12 @@ import { registerLabelTools } from "./mcp/label-tools";
 import { registerStoryRelationTools } from "./mcp/story-relation-tools";
 import { registerEpicTools } from "./mcp/epic-tools";
 import { registerStoryMapTools } from "./mcp/story-map-tools";
+import { mcpStoryPlacementSchema } from "./mcp/story-placement";
 import { requireProjectAccess } from "./mcp/project-access";
 import {
   readOnlyToolAnnotations,
   writeToolAnnotations,
 } from "./mcp/tool-annotations";
-
-const mcpStoryPlacementSchema = z
-  .object({
-    position: z.enum(["top", "end", "after", "before"]),
-    relativeToStoryNumber: z
-      .number()
-      .int()
-      .positive()
-      .optional()
-      .describe("Required for after and before, not allowed otherwise."),
-  })
-  .strict()
-  .describe("Position among the stories outside the Icebox.");
 
 type McpRequestContext = {
   db: D1Database;

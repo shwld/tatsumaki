@@ -23,14 +23,15 @@ import type { CurrentUser } from "../../middleware/access-auth";
 import { toStoryMapErrorResponse } from "../story-maps/error-responses";
 import { forwardStoryMapCommand } from "../story-maps/forward-command";
 import { requireProjectAccess } from "./project-access";
+import { registerStoryMapElementTools } from "./story-map-element-tools";
 import {
   readOnlyToolAnnotations,
   writeToolAnnotations,
 } from "./tool-annotations";
 import { toolFailure, toolJson, type ToolResult } from "./tool-result";
 
-const projectIdField = z.string().min(1).describe("The project ID");
-const mapIdField = z
+export const projectIdField = z.string().min(1).describe("The project ID");
+export const mapIdField = z
   .string()
   .min(1)
   .describe("The story map ID (see list_story_maps)");
@@ -59,6 +60,12 @@ const commandFailureMessages: Record<
   internal: "Failed to change the story map",
 };
 
+export type SendStoryMapCommand = (
+  projectId: string,
+  mapId: string,
+  command: StoryMapCommand,
+) => Promise<ToolResult>;
+
 function storyMapFailure(error: ManageStoryMapError): ToolResult {
   const { body } = toStoryMapErrorResponse(error);
   return toolFailure(
@@ -84,11 +91,11 @@ export function registerStoryMapTools(
     projectRepository,
   };
 
-  async function sendCommand(
-    projectId: string,
-    mapId: string,
-    command: StoryMapCommand,
-  ): Promise<ToolResult> {
+  const sendCommand: SendStoryMapCommand = async (
+    projectId,
+    mapId,
+    command,
+  ) => {
     const access = await requireProjectAccess(
       projectRepository,
       projectId,
@@ -119,9 +126,12 @@ export function registerStoryMapTools(
       };
       return toolFailure(`${code}: ${commandFailureMessages[code]}`);
     }
-    const { seq } = (await response.json()) as { seq: number };
-    return toolJson({ seq });
-  }
+    const { seq, result } = (await response.json()) as {
+      seq: number;
+      result: unknown;
+    };
+    return toolJson({ seq, result });
+  };
 
   server.registerTool(
     "list_story_maps",
@@ -254,4 +264,6 @@ export function registerStoryMapTools(
         sendCommand(projectId, mapId, { type: "updateMap", archived }),
     );
   }
+
+  registerStoryMapElementTools(server, sendCommand);
 }
