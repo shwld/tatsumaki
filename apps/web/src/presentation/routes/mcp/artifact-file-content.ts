@@ -28,7 +28,15 @@ export function decodeArtifactFileContent(
 
   const decoded: { path: string; bytes: Uint8Array<ArrayBuffer> }[] = [];
   let totalBytes = 0;
+  const tooLarge = () =>
+    err(artifactError("TOTAL_TOO_LARGE", "Total size is too large"));
   for (const file of files) {
+    // Refuses before decoding allocates a copy. UTF-8 never has fewer bytes
+    // than the string has code units; base64 is allowed room for line breaks.
+    const remaining = MCP_ARTIFACT_LIMITS.totalBytes - totalBytes;
+    const maxLength =
+      file.encoding === "base64" ? 2 * remaining + 4 : remaining;
+    if (file.content.length > maxLength) return tooLarge();
     let bytes: Uint8Array<ArrayBuffer>;
     if (file.encoding === "base64") {
       try {
@@ -47,9 +55,7 @@ export function decodeArtifactFileContent(
       bytes = new TextEncoder().encode(file.content);
     }
     totalBytes += bytes.byteLength;
-    if (totalBytes > MCP_ARTIFACT_LIMITS.totalBytes) {
-      return err(artifactError("TOTAL_TOO_LARGE", "Total size is too large"));
-    }
+    if (totalBytes > MCP_ARTIFACT_LIMITS.totalBytes) return tooLarge();
     decoded.push({ path: file.path, bytes });
   }
   return ok(decoded);

@@ -207,6 +207,11 @@ describe("MCP artifact file tools", () => {
       [withFile("index.html"), "DUPLICATE_PATH"],
       [withFile("a.png", "%%%", "base64"), "INVALID_REQUEST"],
       [withFile("big.txt", "a".repeat(5 * 1024 * 1024)), "TOTAL_TOO_LARGE"],
+      // Refused by its length, before it is decoded.
+      [
+        withFile("huge.png", "%".repeat(11 * 1024 * 1024), "base64"),
+        "TOTAL_TOO_LARGE",
+      ],
       [
         {
           files: Array.from({ length: 101 }, (_, index) => ({
