@@ -195,4 +195,221 @@ describe("MCP story map tools", () => {
       false,
     );
   });
+
+  const add = async (
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<string> => (await callTool(name, args)).json().result.id;
+
+  const ordered = <T extends { position: number }>(items: T[]) =>
+    [...items].sort((a, b) => a.position - b.position);
+
+  async function createElements() {
+    const mapId = await createMap();
+    const activityId = await add("add_story_map_activity", {
+      mapId,
+      title: "Sign up",
+    });
+    const taskId = await add("add_story_map_task", {
+      mapId,
+      activityId,
+      title: "Enter email",
+    });
+    const sliceId = await add("add_story_map_slice", { mapId, title: "MVP" });
+    const cardId = await add("add_story_map_card", {
+      mapId,
+      taskId,
+      sliceId,
+      ideaTitle: "Magic link",
+      note: "Later",
+    });
+    return { mapId, activityId, taskId, sliceId, cardId };
+  }
+
+  it("adds, renames and moves activities, tasks and slices", async () => {
+    const { mapId, activityId, taskId, sliceId } = await createElements();
+    const activity2 = await add("add_story_map_activity", {
+      mapId,
+      title: "Pay",
+      afterActivityId: activityId,
+    });
+    const slice2 = await add("add_story_map_slice", { mapId, title: "Next" });
+
+    for (const [name, args] of [
+      ["rename_story_map_activity", { activityId, title: "Join" }],
+      ["rename_story_map_task", { taskId, title: "Type email" }],
+      ["rename_story_map_slice", { sliceId, title: "Beta" }],
+      ["move_story_map_activity", { activityId: activity2 }],
+      ["move_story_map_task", { taskId, activityId: activity2 }],
+      ["move_story_map_slice", { sliceId: slice2, afterSliceId: sliceId }],
+    ] as const) {
+      (await callTool(name, { mapId, ...args })).json();
+    }
+
+    const structure = await readMap(mapId);
+    expect(ordered(structure.activities)).toMatchObject([
+      { id: activity2, title: "Pay" },
+      { id: activityId, title: "Join" },
+    ]);
+    expect(structure.tasks).toMatchObject([
+      { id: taskId, title: "Type email", activityId: activity2 },
+    ]);
+    expect(ordered(structure.slices)).toMatchObject([
+      { id: sliceId, title: "Beta" },
+      { id: slice2, title: "Next" },
+    ]);
+  });
+
+  it("updates, moves and links cards, and deletes elements", async () => {
+    const { mapId, activityId, taskId, sliceId, cardId } =
+      await createElements();
+    (
+      await callTool("update_story_map_card", {
+        mapId,
+        cardId,
+        ideaTitle: "Passkey",
+      })
+    ).json();
+    expect((await readMap(mapId)).cards).toMatchObject([
+      { id: cardId, ideaTitle: "Passkey", note: "Later", sliceId },
+    ]);
+
+    (
+      await callTool("move_story_map_card", {
+        mapId,
+        cardId,
+        taskId,
+        sliceId: null,
+      })
+    ).json();
+    expect((await readMap(mapId)).cards[0].sliceId).toBeNull();
+
+    (
+      await callTool("create_story_from_story_map_card", {
+        mapId,
+        cardId,
+        title: "Passkey sign up",
+      })
+    ).json();
+    const storyId = (await readMap(mapId)).cards[0].storyId;
+    expect(storyId).toEqual(expect.any(String));
+
+    const other = await add("add_story_map_card", {
+      mapId,
+      taskId,
+      ideaTitle: "Password",
+    });
+    const taken = await callTool("set_story_map_card_story", {
+      mapId,
+      cardId: other,
+      storyId,
+    });
+    expect(taken.text).toContain("story_unavailable:");
+    (
+      await callTool("set_story_map_card_story", {
+        mapId,
+        cardId,
+        storyId: null,
+      })
+    ).json();
+    (
+      await callTool("set_story_map_card_story", {
+        mapId,
+        cardId: other,
+        storyId,
+      })
+    ).json();
+
+    (await callTool("delete_story_map_card", { mapId, cardId })).json();
+    expect((await readMap(mapId)).cards).toMatchObject([{ id: other }]);
+    (await callTool("delete_story_map_slice", { mapId, sliceId })).json();
+    (await callTool("delete_story_map_task", { mapId, taskId })).json();
+    (await callTool("delete_story_map_activity", { mapId, activityId })).json();
+    expect(await readMap(mapId)).toMatchObject({
+      activities: [],
+      tasks: [],
+      slices: [],
+      cards: [],
+    });
+  });
+
+  it("rejects invalid element edits", async () => {
+    const { mapId, taskId, cardId } = await createElements();
+    const failures = [
+      [
+        "rename_story_map_task",
+        { mapId, taskId: "gone", title: "x" },
+        "target_gone:",
+      ],
+      [
+        "add_story_map_activity",
+        { mapId, title: "x", afterActivityId: "gone" },
+        "target_gone:",
+      ],
+      ["add_story_map_slice", { mapId, title: " " }, "invalid:"],
+      [
+        "add_story_map_slice",
+        { mapId: "missing", title: "x" },
+        "STORY_MAP_NOT_FOUND",
+      ],
+      ["update_story_map_card", { mapId, cardId }, "Pass ideaTitle or note."],
+      [
+        "create_story_from_story_map_card",
+        {
+          mapId,
+          cardId,
+          title: "x",
+          isIcebox: true,
+          placement: { position: "end" },
+        },
+        "Do not pass placement with isIcebox.",
+      ],
+      [
+        "create_story_from_story_map_card",
+        { mapId, cardId, title: "x", placement: { position: "after" } },
+        "invalid:",
+      ],
+    ] as const;
+    for (const [name, args, message] of failures) {
+      const failed = await callTool(name, args);
+      expect(failed.isError, name).toBe(true);
+      expect(failed.text, name).toContain(message);
+    }
+
+    (await callTool("archive_story_map", { mapId })).json();
+    const archived = await callTool("add_story_map_card", {
+      mapId,
+      taskId,
+      ideaTitle: "x",
+    });
+    expect(archived.text).toContain("archived:");
+  });
+
+  it("refuses element edits by viewers and on view-only projects", async () => {
+    const { mapId, taskId } = await createElements();
+    const denied = await callTool(
+      "add_story_map_card",
+      { mapId, taskId, ideaTitle: "x" },
+      { as: VIEWER.sub },
+    );
+    expect(denied.text).toContain("forbidden:");
+
+    const suspended = await callTool(
+      "add_story_map_card",
+      { mapId, taskId, ideaTitle: "x" },
+      {
+        bindings: {
+          ...env,
+          ENTITLEMENT_MODE: "control-plane",
+          PROJECT_WRITE_ENFORCEMENT: "true",
+          CONTROL_PLANE: {
+            getProjectUsage: async () =>
+              projectUsage("read_only", { projectId }),
+          },
+        } as unknown as Bindings,
+      },
+    );
+    expect(suspended.text).toContain("PROJECT_SUSPENDED");
+    expect((await readMap(mapId)).cards).toHaveLength(1);
+  });
 });
