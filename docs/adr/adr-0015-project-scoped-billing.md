@@ -6,7 +6,7 @@
 - **deciders**: shwld
 - **date**: 2026-11-14
 - **supersedes**: ADR-0011 の一部(Plans and limits と Consequences の一部。範囲は ADR-0011 の Amendment(story #414)に記録)
-- **superseded_by**: ADR-0016(本体と権利の提供者の境界に関する部分。範囲は Amendment(story #476)に記録)
+- **superseded_by**: ADR-0018（トライアルと初回課金）、ADR-0016(本体と権利の提供者の境界に関する部分。範囲は Amendment(story #476)に記録)
 - **enforcement**: manual
 
 ## Context
@@ -214,3 +214,7 @@ Stripe Portal の購読一覧で、プロジェクトを区別できるように
 - 「Control Plane 障害時」の利用状態の扱い。
 
 作成、譲渡、削除、改名の記述は、それぞれの経路を移すまで有効とする。
+
+## Amendment 2026-12-13 (story #557)
+
+「トライアルは設けない」「購読と同時に課金が始まる」の適用範囲を変更する。[ADR-0018](adr-0018-hosted-project-trial.md) の対象者には30日間の無料期間を設ける。通常の月額と課金単位は維持する。
