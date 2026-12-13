@@ -6,80 +6,37 @@ import {
   listArtifacts,
   updateArtifactMetadata,
 } from "../../../application/usecases/artifacts/artifact-queries";
-import type { ArtifactError } from "../../../application/usecases/artifacts/errors";
 import type { Artifact } from "../../../domain/entities/artifact";
-import type { ProjectMember } from "../../../domain/entities/project-member";
-import { D1ArtifactRepository } from "../../../infrastructure/db/repositories/d1-artifact-repository";
-import { D1ProjectRepository } from "../../../infrastructure/db/repositories/d1-project-repository";
-import type { ProjectWriteGuardBindings } from "../../../infrastructure/entitlements/project-write-guard";
-import type { CurrentUser } from "../../middleware/access-auth";
 import {
   toArtifactFileResponse,
   toArtifactResponse,
   toArtifactVersionResponse,
 } from "../artifacts/responses";
-import { requireProjectAccess } from "./project-access";
+import {
+  artifactFailure,
+  artifactIdField,
+  createArtifactToolContext,
+  projectIdField,
+  type ArtifactToolDependencies,
+} from "./artifact-tool-context";
 import {
   readOnlyToolAnnotations,
   writeToolAnnotations,
 } from "./tool-annotations";
-import { toolFailure, toolJson, type ToolResult } from "./tool-result";
-
-const projectIdField = z.string().min(1).describe("The project ID");
-const artifactIdField = z
-  .string()
-  .min(1)
-  .describe("The artifact ID (see list_artifacts)");
-
-function artifactFailure(error: ArtifactError): ToolResult {
-  return toolFailure(`${error.code}: ${error.message}`);
-}
+import { toolJson, type ToolResult } from "./tool-result";
 
 export function registerArtifactTools(
   server: McpServer,
-  {
-    db,
-    env,
-    currentUser,
-    origin,
-  }: {
-    db: D1Database;
-    env: ProjectWriteGuardBindings;
-    currentUser: CurrentUser;
-    /** Origin of the web app, for the URLs that open an artifact. */
-    origin: string;
-  },
+  dependencies: ArtifactToolDependencies,
 ) {
-  const projectRepository = new D1ProjectRepository(db);
-  const artifactRepository = new D1ArtifactRepository(db);
+  const { currentUser } = dependencies;
+  const { artifactRepository, latestUrl, versionUrl, withMember } =
+    createArtifactToolContext(dependencies);
 
-  async function withMember(
-    projectId: string,
-    run: (member: ProjectMember) => Promise<ToolResult>,
-    { write = false }: { write?: boolean } = {},
-  ): Promise<ToolResult> {
-    const access = await requireProjectAccess(
-      projectRepository,
-      projectId,
-      currentUser.id,
-      write ? env : undefined,
-    );
-    if (!access.ok) return access.response;
-    if (write && access.member.role === "viewer") {
-      return toolFailure("FORBIDDEN: Viewers cannot modify artifacts");
-    }
-    return run(access.member);
-  }
-
-  const latestUrl = (projectId: string, artifactId: string) =>
-    `${origin}/projects/${encodeURIComponent(projectId)}/artifacts/${encodeURIComponent(artifactId)}`;
   const artifactOutput = (artifact: Artifact) => ({
     ...toArtifactResponse(artifact),
     latestUrl: latestUrl(artifact.projectId, artifact.id),
   });
-  const versionUrl = (projectId: string, artifactId: string, version: number) =>
-    `${latestUrl(projectId, artifactId)}/versions/${version}`;
-
   server.registerTool(
     "list_artifacts",
     {
@@ -117,7 +74,7 @@ export function registerArtifactTools(
       title: "Get Artifact",
       annotations: readOnlyToolAnnotations,
       description:
-        "Get an artifact and its latest version, optionally with that version's file list. File contents are not returned.",
+        "Get an artifact and its latest version, optionally with that version's file list. File contents are not returned (see read_artifact_file).",
       inputSchema: z.object({
         projectId: projectIdField,
         artifactId: artifactIdField,

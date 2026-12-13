@@ -64,6 +64,7 @@ import { registerStoryRelationTools } from "./mcp/story-relation-tools";
 import { registerEpicTools } from "./mcp/epic-tools";
 import { registerStoryMapTools } from "./mcp/story-map-tools";
 import { registerArtifactTools } from "./mcp/artifact-tools";
+import { registerArtifactFileTools } from "./mcp/artifact-file-tools";
 import { mcpStoryPlacementSchema } from "./mcp/story-placement";
 import { requireProjectAccess } from "./mcp/project-access";
 import {
@@ -958,6 +959,7 @@ function createMcpServer({
   registerEpicTools(server, { db, env, currentUser });
   registerStoryMapTools(server, { db, env, currentUser });
   registerArtifactTools(server, { db, env, currentUser, origin });
+  registerArtifactFileTools(server, { db, env, currentUser, origin });
 
   return server;
 }
