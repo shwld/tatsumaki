@@ -10,7 +10,6 @@ import {
   publishArtifactFiles,
   type PublishArtifactFilesInput,
 } from "../../../application/usecases/artifacts/publish-artifact-files";
-import { R2ArtifactObjectStore } from "../../../infrastructure/storage/r2-artifact-object-store";
 import {
   toArtifactFileResponse,
   toArtifactVersionResponse,
@@ -71,8 +70,8 @@ export function registerArtifactFileTools(
   server: McpServer,
   dependencies: ArtifactToolDependencies,
 ) {
-  const { env, currentUser } = dependencies;
-  const { artifactRepository, latestUrl, versionUrl, withMember } =
+  const { currentUser } = dependencies;
+  const { artifactRepository, objectStore, latestUrl, versionUrl, withMember } =
     createArtifactToolContext(dependencies);
 
   async function publish({
@@ -88,13 +87,13 @@ export function registerArtifactFileTools(
     return withMember(
       input.projectId,
       async (member) => {
-        if (!env.ARTIFACTS) return toolFailure(STORAGE_NOT_CONFIGURED);
+        if (!objectStore) return toolFailure(STORAGE_NOT_CONFIGURED);
         const decoded = decodeArtifactFileContent(files);
         if (decoded.isErr()) return artifactFailure(decoded.error);
 
         const result = await publishArtifactFiles(
           artifactRepository,
-          new R2ArtifactObjectStore(env.ARTIFACTS),
+          objectStore,
           {
             ...input,
             userId: currentUser.id,
@@ -197,7 +196,7 @@ export function registerArtifactFileTools(
     },
     ({ projectId, artifactId, path, version }) =>
       withMember(projectId, async () => {
-        if (!env.ARTIFACTS) return toolFailure(STORAGE_NOT_CONFIGURED);
+        if (!objectStore) return toolFailure(STORAGE_NOT_CONFIGURED);
         let target = version;
         if (target === undefined) {
           const found = await getArtifact(artifactRepository, {
@@ -236,7 +235,7 @@ export function registerArtifactFileTools(
 
         const content = await getArtifactFileContent(
           artifactRepository,
-          new R2ArtifactObjectStore(env.ARTIFACTS),
+          objectStore,
           {
             projectId,
             artifactId,

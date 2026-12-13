@@ -4,6 +4,7 @@ import type { ProjectMember } from "../../../domain/entities/project-member";
 import { D1ArtifactRepository } from "../../../infrastructure/db/repositories/d1-artifact-repository";
 import { D1ProjectRepository } from "../../../infrastructure/db/repositories/d1-project-repository";
 import type { ProjectWriteGuardBindings } from "../../../infrastructure/entitlements/project-write-guard";
+import { R2ArtifactObjectStore } from "../../../infrastructure/storage/r2-artifact-object-store";
 import type { CurrentUser } from "../../middleware/access-auth";
 import { requireProjectAccess } from "./project-access";
 import { toolFailure, type ToolResult } from "./tool-result";
@@ -39,6 +40,10 @@ export function createArtifactToolContext({
 
   return {
     artifactRepository: new D1ArtifactRepository(db),
+    /** null when the deployment has no artifact bucket. */
+    objectStore: env.ARTIFACTS
+      ? new R2ArtifactObjectStore(env.ARTIFACTS)
+      : null,
     latestUrl,
     versionUrl: (projectId: string, artifactId: string, version: number) =>
       `${latestUrl(projectId, artifactId)}/versions/${version}`,

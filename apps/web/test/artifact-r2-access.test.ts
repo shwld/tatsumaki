@@ -11,7 +11,7 @@ describe("ARTIFACTS bucket access", () => {
     });
   }
 
-  it("is referenced only by the Env binding type and the artifact routes that build the object store", () => {
+  it("is referenced only by the Env binding type and the artifact entry points that build the object store", () => {
     const srcRoot = path.resolve(__dirname, "../src");
     const referencing = listSourceFiles(srcRoot)
       .filter((file) => /\bARTIFACTS\b/.test(readFileSync(file, "utf8")))
@@ -20,6 +20,7 @@ describe("ARTIFACTS bucket access", () => {
       "index.ts",
       "presentation/routes/artifact-content/routes.ts",
       "presentation/routes/artifacts/routes.ts",
+      "presentation/routes/mcp/artifact-tool-context.ts",
       "presentation/scheduled/cleanup-artifacts.ts",
     ]);
   });

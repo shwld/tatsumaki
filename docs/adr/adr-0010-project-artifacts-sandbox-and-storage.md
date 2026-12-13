@@ -219,3 +219,7 @@ README の R2 bucket 記述、setup script（3 つ目の bucket、`ARTIFACT_CONT
 ### 2026-11-09 (story #385)
 
 - §7 の「Web は作成・編集・download の UI を持たない」は維持したまま、アーカイブ／復元だけを Web の `/api` セッション経路（`POST /projects/{id}/artifacts/{artifactId}/archive|unarchive`）に追加した。使わなくなった Artifact を CLI なしで一覧から外し、戻せるようにするため。認可は CLI/API と同じ owner/member のみ（viewer は 403、非 member は 404）で、内容・版は失わない。PivotalTracker に該当機能はなく、アーカイブ済み一覧はタブで通常一覧と切り替える最小構成にとどめる。
+
+### 2026-12-13 (story #543)
+
+- §7 の経路に MCP（`/programmatic-api/mcp`）を加え、Artifact の公開とファイルの読み取りを提供する。MCP server は利用者の端末のファイルを読めないため、内容はツールの引数と応答に載せ、CLI と同じ upload session と認可を使う。R2 へは既存の port 経由でアクセスする。上限と利用方法は [MCP の Artifact 操作](../mcp-artifact-tools.md)。
