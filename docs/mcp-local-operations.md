@@ -42,7 +42,7 @@ MCP server は利用者の端末の外で動くため、端末のファイル・
 | --- | --- | --- | --- |
 | `artifact create --path` / `update --path` | ディレクトリを公開する | クライアントがファイルを読み、`create_artifact` / `publish_artifact_version` に内容を渡す | [上限](mcp-artifact-tools.md#上限)を超える場合は `tm` を使う |
 | `tatsumaki-artifact.json` の `entrypoint` / `exclude` | 公開するファイルを決める | `entrypoint` は引数で指定し、除外するファイルは渡さない | |
-| 公開前の検査 | 秘密情報や壊れた構成を公開しない | server が秘密情報らしい名前、許可外の形式、大文字小文字だけ違う名前、NFC でないパスを拒否する。パスは NFC にして渡す | シンボリックリンクはクライアントが判断する。Windows で保存できない名前は server が拒否しない(tatsumaki #555) |
+| 公開前の検査 | 秘密情報や壊れた構成を公開しない | server が秘密情報らしい名前、許可外の形式、大文字小文字だけ違う名前、NFC でないパス、Windows で保存できない名前を拒否する。パスは NFC にして渡す | シンボリックリンクはクライアントが判断する |
 | `artifact download --out` | 版をディレクトリに復元する | `get_artifact_version` でファイル一覧を取り、`read_artifact_file` で読んでクライアントが書き込む | 上書きの防止、パスの確認、`sha256` の照合はクライアントが行う。1 ファイル 5 MiB を超えると読めない |
 
 ## CLI との挙動の違い

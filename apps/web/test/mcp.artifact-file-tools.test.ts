@@ -192,6 +192,18 @@ describe("MCP artifact file tools", () => {
     expect(summary).toMatchObject({ expiredSessions: 1, errors: [] });
   });
 
+  it("publishes names that only resemble reserved Windows names", async () => {
+    const result = await create({
+      files: [
+        { path: "index.html", content: HTML },
+        { path: "console.txt", content: "x" },
+        { path: "com10.txt", content: "x" },
+      ],
+    });
+
+    expect(result.isError, result.text).toBeFalsy();
+  });
+
   it("validates paths, contents and sizes before publishing anything", async () => {
     const withFile = (path: string, content = "x", encoding?: string) => ({
       files: [
@@ -203,6 +215,8 @@ describe("MCP artifact file tools", () => {
       [withFile("../up.html"), "INVALID_PATH"],
       [withFile("/abs.html"), "INVALID_PATH"],
       [withFile(".env"), "SENSITIVE_FILE"],
+      [withFile("a?.txt"), "INVALID_PATH"],
+      [withFile("aux.txt"), "INVALID_PATH"],
       [withFile("a.exe"), "UNSUPPORTED_MEDIA_TYPE"],
       [withFile("index.html"), "DUPLICATE_PATH"],
       [withFile("a.png", "%%%", "base64"), "INVALID_REQUEST"],
