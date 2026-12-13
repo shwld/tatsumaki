@@ -4,6 +4,7 @@ import { D1ProjectRepository } from "../../infrastructure/db/repositories/d1-pro
 import { D1StoryMapRepository } from "../../infrastructure/db/repositories/d1-story-map-repository";
 import { STORY_MAP_LIVE_LIMITS } from "../../shared/story-map-live-protocol";
 import { isAllowedWebSocketOrigin } from "./planning-poker";
+import { forwardStoryMapCommand } from "./story-maps/forward-command";
 
 export const storyMapLiveRoute = new Hono<Env>();
 
@@ -91,22 +92,16 @@ storyMapCommandsRoute.post(
     if (body === null) {
       return c.json({ code: "invalid" }, 413);
     }
-    const headers = new Headers({
-      "content-type": "application/json",
-      "x-user-id": currentUser.id,
-      "x-member-role": member.value.role,
-      "x-project-id": projectId,
-      "x-map-id": mapId,
-    });
-    const agentName = c.get("agentName");
-    if (agentName) headers.set("x-agent-name", agentName);
-    const stub = c.env.STORY_MAP_DO.get(c.env.STORY_MAP_DO.idFromName(mapId));
-    return stub.fetch(
-      new Request("https://story-map/command", {
-        method: "POST",
-        headers,
-        body,
-      }),
+    return forwardStoryMapCommand(
+      c.env.STORY_MAP_DO,
+      {
+        projectId,
+        mapId,
+        userId: currentUser.id,
+        role: member.value.role,
+        agentName: c.get("agentName"),
+      },
+      body,
     );
   },
 );

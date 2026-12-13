@@ -185,7 +185,7 @@ codex plugin marketplace add shwld/tatsumaki
 codex plugin add tatsumaki@tatsumaki
 ```
 
-For Cursor and details, see [docs/agent-integrations.md](docs/agent-integrations.md). The MCP server is served at `/programmatic-api/mcp` on your deployment and authenticates with OAuth. For how the story and label tools map to the CLI, see [docs/mcp-story-label-tools.md](docs/mcp-story-label-tools.md) (Japanese).
+For Cursor and details, see [docs/agent-integrations.md](docs/agent-integrations.md). The MCP server is served at `/programmatic-api/mcp` on your deployment and authenticates with OAuth. For how the story and label tools map to the CLI, see [docs/mcp-story-label-tools.md](docs/mcp-story-label-tools.md); for story maps, see [docs/mcp-story-map-tools.md](docs/mcp-story-map-tools.md) (both Japanese).
 
 ## Target Users
 
