@@ -4,6 +4,7 @@ import { D1ProjectRepository } from "../src/infrastructure/db/repositories/d1-pr
 import { handleMcpRequest } from "../src/presentation/routes/mcp";
 import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
 import { resetDatabase } from "./helpers/db";
+import { createMcpToolCaller } from "./helpers/mcp-tool";
 import { projectUsage } from "./helpers/project-usage";
 import { publishTestArtifact } from "./helpers/publish-artifact";
 
@@ -16,54 +17,7 @@ type Bindings = Parameters<typeof handleMcpRequest>[1];
 describe("MCP artifact tools", () => {
   let projectId: string;
   let artifactId: string;
-
-  async function callTool(
-    name: string,
-    args: Record<string, unknown> = {},
-    {
-      as = OWNER.sub,
-      bindings = env as unknown as Bindings,
-    }: { as?: string; bindings?: Bindings } = {},
-  ) {
-    const response = await handleMcpRequest(
-      new Request("https://localhost/programmatic-api/mcp", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          "mcp-protocol-version": "2025-03-26",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: name,
-          method: "tools/call",
-          params: { name, arguments: { projectId, ...args } },
-        }),
-      }),
-      bindings,
-      { id: as } as Parameters<typeof handleMcpRequest>[2],
-    );
-    const raw = await response.text();
-    const data = raw.startsWith("{")
-      ? raw
-      : raw
-          .split("\n")
-          .filter((line) => line.startsWith("data: "))
-          .map((line) => line.slice("data: ".length))
-          .join("\n");
-    const { result } = JSON.parse(data) as {
-      result: { isError?: boolean; content: { text: string }[] };
-    };
-    const text = result.content[0]!.text;
-    return {
-      isError: result.isError === true,
-      text,
-      json: () => {
-        expect(result.isError, text).not.toBe(true);
-        return JSON.parse(text);
-      },
-    };
-  }
+  const callTool = createMcpToolCaller(() => projectId, OWNER.sub);
 
   beforeEach(async () => {
     await resetDatabase(env.DB);

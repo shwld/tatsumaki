@@ -425,6 +425,7 @@ describe("MCP OAuth", () => {
         .sort(),
     ).toEqual([
       "get_artifact",
+      "get_artifact_version",
       "get_label_deletion_impact",
       "get_label_epic",
       "get_label_epic_progress",
@@ -438,6 +439,7 @@ describe("MCP OAuth", () => {
       "list_labels",
       "list_stories",
       "list_story_maps",
+      "read_artifact_file",
     ]);
     expect(
       tools
@@ -453,6 +455,7 @@ describe("MCP OAuth", () => {
       "archive_story",
       "archive_story_map",
       "block_story",
+      "create_artifact",
       "create_label",
       "create_story",
       "create_story_comment",
@@ -468,6 +471,7 @@ describe("MCP OAuth", () => {
       "move_story_map_card",
       "move_story_map_slice",
       "move_story_map_task",
+      "publish_artifact_version",
       "rename_story_map_activity",
       "rename_story_map_slice",
       "rename_story_map_task",
