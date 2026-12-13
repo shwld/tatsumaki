@@ -1,13 +1,9 @@
 import { Hono, type Context } from "hono";
 import {
   createStoryMap,
-  INVALID_STORY_MAP_INPUT_ERROR,
   listStoryMaps,
   type ManageStoryMapError,
   searchStoriesForCard,
-  STORY_MAP_ELEMENT_NOT_FOUND_ERROR,
-  STORY_MAP_FORBIDDEN_ERROR,
-  STORY_MAP_NOT_FOUND_ERROR,
   type StoryMapDependencies,
   getStoryMap,
 } from "../../application/usecases/manage-story-maps";
@@ -15,6 +11,7 @@ import { D1ProjectRepository } from "../../infrastructure/db/repositories/d1-pro
 import { D1StoryMapRepository } from "../../infrastructure/db/repositories/d1-story-map-repository";
 import type { Env } from "../../index";
 import { requireProjectMembership } from "./project-membership";
+import { toStoryMapErrorResponse } from "./story-maps/error-responses";
 
 function dependencies(c: Context<Env>): StoryMapDependencies {
   return {
@@ -24,26 +21,8 @@ function dependencies(c: Context<Env>): StoryMapDependencies {
 }
 
 function errorResponse(c: Context<Env>, error: ManageStoryMapError) {
-  switch (error) {
-    case STORY_MAP_FORBIDDEN_ERROR:
-      return c.json(
-        { error: "You cannot change this story map", code: "FORBIDDEN" },
-        403,
-      );
-    case STORY_MAP_NOT_FOUND_ERROR:
-    case STORY_MAP_ELEMENT_NOT_FOUND_ERROR:
-      return c.json(
-        { error: "Story map not found", code: "STORY_MAP_NOT_FOUND" },
-        404,
-      );
-    case INVALID_STORY_MAP_INPUT_ERROR:
-      return c.json(
-        { error: "Invalid story map input", code: "INVALID_INPUT" },
-        400,
-      );
-    default:
-      return c.json({ error: "Failed to process story map" }, 500);
-  }
+  const { status, body } = toStoryMapErrorResponse(error);
+  return c.json(body, status);
 }
 
 async function readObject(

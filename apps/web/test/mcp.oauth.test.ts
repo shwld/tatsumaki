@@ -429,10 +429,12 @@ describe("MCP OAuth", () => {
       "get_label_epic_progress",
       "get_project",
       "get_story",
+      "get_story_map",
       "list_epic_progress",
       "list_epics",
       "list_labels",
       "list_stories",
+      "list_story_maps",
     ]);
     expect(
       tools
@@ -441,18 +443,22 @@ describe("MCP OAuth", () => {
         .sort(),
     ).toEqual([
       "archive_story",
+      "archive_story_map",
       "block_story",
       "create_label",
       "create_story",
       "create_story_comment",
+      "create_story_map",
       "disable_label_epic",
       "enable_label_epic",
       "reorder_stories",
+      "restore_story_map",
       "unarchive_story",
       "unassign_story_iteration",
       "unblock_story",
       "update_label_epic_plan",
       "update_story",
+      "update_story_map",
       "update_story_status",
     ]);
   });

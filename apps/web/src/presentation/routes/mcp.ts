@@ -62,6 +62,7 @@ import {
 import { registerLabelTools } from "./mcp/label-tools";
 import { registerStoryRelationTools } from "./mcp/story-relation-tools";
 import { registerEpicTools } from "./mcp/epic-tools";
+import { registerStoryMapTools } from "./mcp/story-map-tools";
 import { requireProjectAccess } from "./mcp/project-access";
 import {
   readOnlyToolAnnotations,
@@ -964,6 +965,7 @@ function createMcpServer({
   registerStoryRelationTools(server, { db, env, currentUser });
   registerLabelTools(server, { db, env, currentUser });
   registerEpicTools(server, { db, env, currentUser });
+  registerStoryMapTools(server, { db, env, currentUser });
 
   return server;
 }
