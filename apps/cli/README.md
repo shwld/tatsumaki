@@ -4,7 +4,7 @@
 
 Release assets are published on tags matching `cli-v<semver>` (for example `cli-v0.0.5`).
 
-Releases ship two builds: macOS arm64 and Linux x86_64 (built on Ubuntu 24.04).
+Releases ship two builds: macOS arm64 and Linux x86_64. The Linux build requires glibc 2.34 or later (for example Ubuntu 22.04 or later).
 
 1. Download your platform tarball and `sha256sums.txt` from GitHub Releases.
 2. Verify checksum.
