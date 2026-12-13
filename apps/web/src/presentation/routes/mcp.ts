@@ -59,6 +59,7 @@ import {
   LABEL_NAMES_WRITE_REMOVED_MESSAGE,
   RELEASE_DATE_INVALID_MESSAGE,
 } from "./stories/request-parsers";
+import { registerCurrentUserTool } from "./mcp/current-user-tool";
 import { registerLabelTools } from "./mcp/label-tools";
 import { registerStoryRelationTools } from "./mcp/story-relation-tools";
 import { registerEpicTools } from "./mcp/epic-tools";
@@ -954,6 +955,7 @@ function createMcpServer({
     },
   );
 
+  registerCurrentUserTool(server, { db, currentUser });
   registerStoryRelationTools(server, { db, env, currentUser });
   registerLabelTools(server, { db, env, currentUser });
   registerEpicTools(server, { db, env, currentUser });
