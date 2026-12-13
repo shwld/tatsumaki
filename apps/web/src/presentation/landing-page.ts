@@ -1,17 +1,25 @@
 import type { Bindings } from "../index";
+import {
+  ANALYTICS_CSP_SOURCES,
+  ANALYTICS_REFERRER_POLICY,
+  gtmContainerMeta,
+  resolveGtmContainerId,
+} from "./analytics";
 
 /**
  * サインインしていない訪問者にルート (`/`) で見せる公開ランディングページ。
  *
  * SPA のアセット (`/assets/*`) は Cloudflare Access の背後にあるため、
  * このページは外部リソースを読まない単体の HTML にする。Access で公開に
- * するのはルートだけで足りる。画面のイメージは HTML と CSS で描いた模型で、
+ * するのはルートだけで足りる(アクセス解析を有効にする場合は、
+ * `ANALYTICS_SCRIPT_PATH` も公開する)。画面のイメージは HTML と CSS で描いた模型で、
  * ロゴ (ストーリー #548 の案 A「スタック」) も SVG で埋め込む。
  */
 
 type Language = "ja" | "en";
 
 const SIGN_IN_PATH = "/projects";
+const ANALYTICS_SCRIPT_PATH = "/assets/landing-analytics.js";
 const REPOSITORY_URL = "https://github.com/shwld/tatsumaki";
 
 type BoardCard = {
@@ -468,7 +476,7 @@ footer ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5r
 
 export function renderLandingPage(
   request: Request,
-  env: Pick<Bindings, "TERMS_URL" | "PRIVACY_URL">,
+  env: Pick<Bindings, "TERMS_URL" | "PRIVACY_URL" | "GTM_CONTAINER_ID">,
 ): Response {
   const language = resolveLandingLanguage(
     request.headers.get("accept-language"),
@@ -510,7 +518,16 @@ export function renderLandingPage(
 
   const closingSection = `<section class="closing"><h2>${escapeHtml(closing.heading)}</h2><p>${escapeHtml(closing.body)}</p><div class="actions"><a class="btn btn-light" href="${REPOSITORY_URL}" rel="noopener">${escapeHtml(copy.viewOnGitHub)}</a><a class="btn btn-outline" href="${SIGN_IN_PATH}">${escapeHtml(copy.signIn)}</a></div></section>`;
 
-  const body = `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(copy.title)}</title><meta name="description" content="${escapeHtml(copy.description)}"><link rel="icon" type="image/svg+xml" href="${FAVICON_HREF}"><style>${STYLE}</style></head><body><div class="wrap">${header}<main>${hero}${velocitySection}${agentsSection}${cliSection}${closingSection}</main><footer><span>© tatsumaki</span><ul>${footerLinks}</ul></footer></div></body></html>`;
+  const containerId = resolveGtmContainerId(env);
+  const scriptUrl = `${new URL(request.url).origin}${ANALYTICS_SCRIPT_PATH}`;
+  const analyticsHead = containerId
+    ? `${gtmContainerMeta(containerId)}<script src="${ANALYTICS_SCRIPT_PATH}" defer></script>`
+    : "";
+  const resourcePolicy = containerId
+    ? `script-src ${scriptUrl} ${ANALYTICS_CSP_SOURCES.script}; connect-src ${ANALYTICS_CSP_SOURCES.connect}; img-src data: ${ANALYTICS_CSP_SOURCES.img}`
+    : "img-src data:";
+
+  const body = `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(copy.title)}</title><meta name="description" content="${escapeHtml(copy.description)}"><link rel="icon" type="image/svg+xml" href="${FAVICON_HREF}">${analyticsHead}<style>${STYLE}</style></head><body><div class="wrap">${header}<main>${hero}${velocitySection}${agentsSection}${cliSection}${closingSection}</main><footer><span>© tatsumaki</span><ul>${footerLinks}</ul></footer></div></body></html>`;
 
   return new Response(body, {
     status: 200,
@@ -520,9 +537,10 @@ export function renderLandingPage(
       "cache-control": "no-store",
       vary: "Accept-Language, Cf-Access-Jwt-Assertion",
       "x-frame-options": "DENY",
-      "referrer-policy": "strict-origin-when-cross-origin",
-      "content-security-policy":
-        "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+      "referrer-policy": containerId
+        ? ANALYTICS_REFERRER_POLICY
+        : "strict-origin-when-cross-origin",
+      "content-security-policy": `default-src 'none'; ${resourcePolicy}; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
     },
   });
 }

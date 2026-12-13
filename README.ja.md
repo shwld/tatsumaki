@@ -143,6 +143,29 @@ References:
 - [Cloudflare R2 buckets API](https://developers.cloudflare.com/api/resources/r2/subresources/buckets/methods/create/)
 - [Cloudflare Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)
 
+### Google タグマネージャーによるアクセス解析（任意）
+
+Worker の variable `GTM_CONTAINER_ID`（`GTM-XXXXXXX`）を設定すると、Google タグマネージャー経由の GA4 で利用状況を計測します。Cloudflare の dashboard（または自分の deploy 設定の variable）で設定し、リポジトリには commit しないでください。未設定または形式が不正なときは、script、header、Google へのリクエストのいずれも追加されません。Artifact の content と OAuth の同意画面は計測しません。
+
+有効にする前に、プライバシーポリシーと同意の要否を確認してください。tatsumaki には同意バナーがありません。
+
+アプリを Cloudflare Access で保護し、`/` のランディングページを公開している場合は、未ログインの訪問者に `/assets/landing-analytics.js` も届く必要があります。`<host>/assets/landing-analytics.js` だけを destination に持つ Access の self-hosted application を作り、`everyone` を含む `bypass` policy を付けてください。設定しないとランディングページは計測されません。
+
+アプリは次のイベントを `dataLayer` に送ります。どちらも `page_location`（origin とルートのパターン。例 `/projects/:projectId`。ランディングページは `/` と `utm_*` パラメータ）、`page_title`（ルートのパターン）、`page_referrer`（外部サイトの origin。それ以外は空）を持ちます。
+
+- `tatsumaki_init`: ページの読み込み時に 1 回
+- `tatsumaki_page_view`: 読み込み時と画面遷移ごとに 1 回
+
+コンテナは次のように設定します。
+
+1. `page_location`、`page_title`、`page_referrer` という名前のデータレイヤー変数を 3 つ作る。
+2. `tatsumaki_init` と `tatsumaki_page_view` のカスタムイベントトリガーを作る。
+3. GA4 の測定 ID を持つ Google タグを追加する。トリガーは `tatsumaki_init` だけにする（「All Pages」や「Initialization」は使わない）。設定パラメータは `send_page_view` = `false`、`page_location`・`page_title`・`page_referrer` は上の変数、`allow_google_signals` = `false`、`allow_ad_personalization_signals` = `false`。
+4. イベント名 `page_view` の GA4 イベントタグを追加し、トリガーを `tatsumaki_page_view`、イベントパラメータ `page_location`・`page_title`・`page_referrer` を上の変数にする。
+5. GA4 のデータストリームで拡張計測機能をオフにし、Google シグナルと広告のパーソナライズをオフのままにする。
+
+コンテナ内の他のタグや変数は、ID・検索語・招待トークンを含む実際の URL やページタイトルを読めます。これらを送らないように管理するのは運営者の責任です。Content Security Policy により、カスタム HTML タグとカスタム JavaScript 変数は動きません。
+
 ## Artifacts
 
 Artifact は、build 済みの静的サイト（HTML、CSS、JavaScript、画像、font）を project 単位で保存し、project member が tatsumaki 上で開けるようにするものです。公開は CLI だけで行い、Web は一覧と読み取り専用の preview を提供します。

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 
+import { AnalyticsPageViews } from "./components/analytics-page-views";
 import { Layout } from "./components/layout";
 import { PageTitle } from "./components/page-title";
 import { OnboardingGate } from "./components/onboarding-gate";
@@ -60,6 +61,15 @@ function NotFoundScreen() {
 }
 
 export function App() {
+  return (
+    <>
+      <AnalyticsPageViews />
+      <AppRoutes />
+    </>
+  );
+}
+
+function AppRoutes() {
   return (
     <Routes>
       <Route

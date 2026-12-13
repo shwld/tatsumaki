@@ -50,6 +50,10 @@ import {
 } from "./presentation/routes/artifacts/routes";
 import { redirectLegacyHost } from "./presentation/legacy-host-redirect";
 import { isRateLimited } from "./presentation/rate-limit";
+import {
+  gtmContainerMeta,
+  resolveGtmContainerId,
+} from "./presentation/analytics";
 import { spaIndexHeaders } from "./presentation/spa-headers";
 import { renderLandingPage } from "./presentation/landing-page";
 import { PlanningPokerDO } from "./durable-objects/planning-poker-do";
@@ -98,6 +102,7 @@ export type Bindings = {
   PROJECT_WRITE_ENFORCEMENT?: string;
   TERMS_URL?: string;
   PRIVACY_URL?: string;
+  GTM_CONTAINER_ID?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   ONBOARDING_RATE_LIMITER?: RateLimit;
@@ -124,8 +129,8 @@ const PROGRAMMATIC_API_BASE_PATH = "/programmatic-api";
 app.onError(logUnhandledError);
 
 app.use("/invite", async (c, next) => {
-  c.header("Referrer-Policy", "no-referrer");
   await next();
+  c.header("Referrer-Policy", "no-referrer");
 });
 
 const api = new Hono<Env>();
@@ -191,16 +196,26 @@ async function serveSpaIndex(c: Context<Env>) {
   const response = await c.env.ASSETS.fetch(
     new Request(new URL("/index.html", c.req.url)),
   );
-  return new Response(response.body, {
+  const containerId = resolveGtmContainerId(c.env);
+  const page = new Response(response.body, {
     status: response.status,
     headers: {
       ...Object.fromEntries(response.headers),
       ...spaIndexHeaders(
         new URL(c.req.url).origin,
         resolveSpaContentOrigin(c.env),
+        { analytics: containerId !== null },
       ),
     },
   });
+  if (!containerId) return page;
+  return new HTMLRewriter()
+    .on("head", {
+      element(head) {
+        head.append(gtmContainerMeta(containerId), { html: true });
+      },
+    })
+    .transform(page);
 }
 
 app.get("/login", serveSpaIndex);
