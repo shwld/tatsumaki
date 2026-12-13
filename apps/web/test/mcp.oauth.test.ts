@@ -6,7 +6,7 @@ import { createDb } from "../src/infrastructure/db/client";
 import { iterationsTable } from "../src/infrastructure/db/schema/iterations";
 import { projectMembersTable } from "../src/infrastructure/db/schema/project-members";
 import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
-import { submitConsent } from "./helpers/cli-auth";
+import { issueAccessToken, submitConsent } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
 import { projectUsage } from "./helpers/project-usage";
 import { handleMcpRequest } from "../src/presentation/routes/mcp";
@@ -388,6 +388,43 @@ describe("MCP OAuth", () => {
     );
   });
 
+  it("returns the authorized user with the same fields as whoami", async () => {
+    await createProject("Alpha Project");
+    await createProject("Hidden Project", {
+      sub: "github|other-user",
+      email: "other@example.com",
+    });
+    const accessToken = await issueMcpAccessToken();
+
+    const response = await fetchMcp(accessToken, {
+      jsonrpc: "2.0",
+      id: "current-user",
+      method: "tools/call",
+      params: { name: "get_current_user", arguments: {} },
+    });
+    const whoami = await SELF.fetch(
+      "https://localhost/programmatic-api/v1/whoami",
+      {
+        headers: {
+          authorization: `Bearer ${await issueAccessToken()}`,
+        },
+      },
+    );
+
+    const body = (await parseMcpResult(response)) as {
+      result: { isError?: boolean; content: { text: string }[] };
+    };
+    expect(body.result.isError).not.toBe(true);
+    const currentUser = JSON.parse(body.result.content[0]!.text);
+    expect(currentUser).toEqual({
+      id: "github|test-user",
+      email: "tester@example.com",
+      displayName: expect.any(String),
+    });
+    expect(whoami.status).toBe(200);
+    expect(currentUser).toEqual(await whoami.json());
+  });
+
   it("annotates every MCP tool with a title and a read-only or destructive hint", async () => {
     const accessToken = await issueMcpAccessToken();
 
@@ -426,6 +463,7 @@ describe("MCP OAuth", () => {
     ).toEqual([
       "get_artifact",
       "get_artifact_version",
+      "get_current_user",
       "get_label_deletion_impact",
       "get_label_epic",
       "get_label_epic_progress",
