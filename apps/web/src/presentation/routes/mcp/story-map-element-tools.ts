@@ -195,7 +195,7 @@ export function registerStoryMapElementTools(
   register(
     "delete_story_map_slice",
     "Delete Story Map Slice",
-    "Delete a slice.",
+    "Delete a slice. Its cards move to the unplanned row.",
     { sliceId },
     (args) => ({ type: "deleteSlice", sliceId: args.sliceId }),
   );

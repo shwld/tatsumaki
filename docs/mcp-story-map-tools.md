@@ -21,7 +21,7 @@ MCP server（`/programmatic-api/mcp`）のツールと `tm story-map` コマン�
 | --- | --- | --- |
 | `activity add` / `rename` / `move` / `delete` | `add_story_map_activity` / `rename_story_map_activity` / `move_story_map_activity` / `delete_story_map_activity` | 削除すると配下の task と card も消える |
 | `task add` / `rename` / `move` / `delete` | `add_story_map_task` / `rename_story_map_task` / `move_story_map_task` / `delete_story_map_task` | 削除すると配下の card も消える |
-| `slice add` / `rename` / `move` / `delete` | `add_story_map_slice` / `rename_story_map_slice` / `move_story_map_slice` / `delete_story_map_slice` | |
+| `slice add` / `rename` / `move` / `delete` | `add_story_map_slice` / `rename_story_map_slice` / `move_story_map_slice` / `delete_story_map_slice` | 削除すると配下の card は未計画の行に移る |
 | `card add` | `add_story_map_card` | `ideaTitle` か `storyId` が必要。`sliceId` を省くと未計画の行に置く |
 | `card update` | `update_story_map_card` | `--clear-idea-title` は `ideaTitle: null` |
 | `card move` | `move_story_map_card` | `sliceId` は必須。未計画の行は `null` |
