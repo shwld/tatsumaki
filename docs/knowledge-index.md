@@ -17,6 +17,7 @@
 - `docs/workflow/public-repository-settings-checklist.md` | [link](workflow/public-repository-settings-checklist.md) | 責務: OSS 公開 repository の GitHub 側設定 checklist | Load when: 公開用 repository の設定を確認するとき | 更新責任: リポジトリメンテナ
 - `docs/agent-integrations.md` | [link](agent-integrations.md) | 責務: tatsumaki の Codex / Claude Code / Cursor 向け agent integration 配布手順 | Load when: agent 向け plugin や skill の配布を変更するとき | 更新責任: Agent integration メンテナ
 - `docs/adr-guide.md` | [link](adr-guide.md) | 責務: ADR 運用ガイド | Load when: アーキテクチャ意思決定を記録するとき | 更新責任: Architecture オーナー
+- `docs/adr/adr-0018-hosted-project-trial.md` | [link](adr/adr-0018-hosted-project-trial.md) | 責務: 公式ホスト版の無料試用条件 | Load when: 試用・継続条件を変更するとき | 更新責任: Architecture オーナー | 最終更新日: 2026-12-13
 - `docs/config-guard.md` | [link](config-guard.md) | 責務: config-guard の目的と例外手順 | Load when: hook や保護対象ファイルを変更するとき | 更新責任: リポジトリメンテナ
 - `docs/completion-gate.md` | [link](completion-gate.md) | 責務: pre-push 完了ゲート | Load when: push 前チェックを変更するとき | 更新責任: リポジトリメンテナ
 - `docs/agent-custom-linter-strategy.md` | [link](agent-custom-linter-strategy.md) | 責務: project custom lint の運用 | Load when: custom lint ルールを変更するとき | 更新責任: Web ドメイン実装者
