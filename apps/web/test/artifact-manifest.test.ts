@@ -177,6 +177,9 @@ describe("validateArtifactManifest", () => {
     "COM¹.txt",
     "LPT²/a.txt",
     "com³.txt",
+    "NUL .txt",
+    "CONIN$/index.html",
+    "conout$/a.txt",
     `${"a".repeat(252)}.txt`,
   ])("rejects %j, which cannot be saved on Windows", async (path) => {
     const result = await validateArtifactManifest(

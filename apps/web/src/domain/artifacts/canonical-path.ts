@@ -15,7 +15,8 @@ export type ArtifactPathError =
 const FORBIDDEN_CHARACTERS = /[\\\u0000-\u001f\u007f]/;
 const textEncoder = new TextEncoder();
 const WINDOWS_FORBIDDEN_CHARACTERS = /[:<>"|?*]/;
-const WINDOWS_RESERVED_NAMES = /^(con|prn|aux|nul|(com|lpt)[1-9¹²³])$/i;
+const WINDOWS_RESERVED_NAMES =
+  /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³]) *$/i;
 const WINDOWS_MAX_NAME_UTF16_UNITS = 255;
 
 /**
