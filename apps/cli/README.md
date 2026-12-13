@@ -4,6 +4,8 @@
 
 Release assets are published on tags matching `cli-v<semver>` (for example `cli-v0.0.5`).
 
+Releases ship two builds: macOS arm64 and Linux x86_64. The Linux build requires glibc 2.34 or later (for example Ubuntu 22.04 or later).
+
 1. Download your platform tarball and `sha256sums.txt` from GitHub Releases.
 2. Verify checksum.
 3. Extract and run `tm`.
@@ -23,24 +25,6 @@ curl -LO https://github.com/shwld/tatsumaki/releases/download/cli-v0.0.5/tm-x86_
 curl -LO https://github.com/shwld/tatsumaki/releases/download/cli-v0.0.5/sha256sums.txt
 sha256sum -c sha256sums.txt --ignore-missing
 tar -xzf tm-x86_64-unknown-linux-gnu.tar.gz
-./tm --version
-```
-
-```bash
-# macOS x64 example
-curl -LO https://github.com/shwld/tatsumaki/releases/download/cli-v0.0.5/tm-x86_64-apple-darwin.tar.gz
-curl -LO https://github.com/shwld/tatsumaki/releases/download/cli-v0.0.5/sha256sums.txt
-sha256sum -c sha256sums.txt --ignore-missing
-tar -xzf tm-x86_64-apple-darwin.tar.gz
-./tm --version
-```
-
-```bash
-# Linux arm64 example
-curl -LO https://github.com/shwld/tatsumaki/releases/download/cli-v0.0.5/tm-aarch64-unknown-linux-gnu.tar.gz
-curl -LO https://github.com/shwld/tatsumaki/releases/download/cli-v0.0.5/sha256sums.txt
-sha256sum -c sha256sums.txt --ignore-missing
-tar -xzf tm-aarch64-unknown-linux-gnu.tar.gz
 ./tm --version
 ```
 
@@ -416,7 +400,7 @@ How MCP tools map to `tm` commands (Japanese): [stories and labels](../../docs/m
 3. Push a tag `cli-v<version>`.
 4. Confirm `.github/workflows/cli-release.yml` is green.
 5. Confirm release assets include:
-`tm-aarch64-apple-darwin.tar.gz`, `tm-x86_64-apple-darwin.tar.gz`, `tm-x86_64-unknown-linux-gnu.tar.gz`, `tm-aarch64-unknown-linux-gnu.tar.gz`, `sha256sums.txt`.
+`tm-aarch64-apple-darwin.tar.gz`, `tm-x86_64-unknown-linux-gnu.tar.gz`, `sha256sums.txt`.
 6. If the release contains a compatibility break, update the server-side `minClientVersion` in `apps/web/src/presentation/routes/cli/v1.ts` and deploy web before announcing the CLI release.
 
 ## Compatibility Policy
