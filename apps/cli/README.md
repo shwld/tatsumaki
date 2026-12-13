@@ -55,8 +55,7 @@ cargo build --manifest-path apps/cli/Cargo.toml --release
 Resolution order:
 
 1. `--base-url`
-2. `TATSUMAKI_BASE_URL`
-3. `~/.config/tatsumaki/config.toml`
+2. `config.toml` in the OS config directory: `~/.config/tatsumaki/` on Linux, `~/Library/Application Support/tatsumaki/` on macOS
 
 ```bash
 tm config set base-url https://tatsumaki.example.com
@@ -408,16 +407,7 @@ Refetch behavior:
 
 ## MCP parity
 
-| MCP tool | tm command |
-| --- | --- |
-| `get_project` | `tm project get` |
-| `list_stories` | `tm story list` |
-| `get_story` | `tm story get` |
-| `create_story` | `tm story create` |
-| `update_story` | `tm story update` |
-| `update_story_status` | `tm story status` |
-| `create_story_comment` | `tm story comment` |
-| `reorder_stories` | `tm story reorder` |
+How MCP tools map to `tm` commands (Japanese): [stories and labels](../../docs/mcp-story-label-tools.md), [story maps](../../docs/mcp-story-map-tools.md), [artifacts](../../docs/mcp-artifact-tools.md), and [login, configuration, updates, desktop and local files](../../docs/mcp-local-operations.md).
 
 ## Release Procedure
 
