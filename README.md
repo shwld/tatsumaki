@@ -143,6 +143,29 @@ References:
 - [Cloudflare R2 buckets API](https://developers.cloudflare.com/api/resources/r2/subresources/buckets/methods/create/)
 - [Cloudflare Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)
 
+### Analytics with Google Tag Manager (optional)
+
+Set the Worker variable `GTM_CONTAINER_ID` (`GTM-XXXXXXX`) to measure usage with GA4 through Google Tag Manager. Set it in the Cloudflare dashboard (or as a Worker variable of your own deployment config); do not commit it. When the variable is unset or malformed, no script, header or request to Google is added. Artifact content and the OAuth consent page are never measured.
+
+Before enabling it, check whether your privacy policy and consent requirements cover this. tatsumaki has no consent banner.
+
+If Cloudflare Access protects the app and the landing page at `/` is public, signed-out visitors also need `/assets/landing-analytics.js`: add an Access self-hosted application whose only destination is `<host>/assets/landing-analytics.js`, with a `bypass` policy that includes `everyone`. Without it, the landing page is not measured.
+
+The app pushes these events to `dataLayer`, each with `page_location` (the origin and the route pattern, such as `/projects/:projectId`; on the landing page `/` plus `utm_*` parameters), `page_title` (the route pattern) and `page_referrer` (the origin of an external referrer, otherwise empty):
+
+- `tatsumaki_init`: once, when the page is loaded
+- `tatsumaki_page_view`: once on load and once per screen change
+
+Configure the container as follows:
+
+1. Create three Data Layer Variables named `page_location`, `page_title` and `page_referrer`.
+2. Create a custom event trigger for `tatsumaki_init` and one for `tatsumaki_page_view`.
+3. Add a Google tag with your GA4 measurement ID, fired by `tatsumaki_init` only (not by "All Pages" or "Initialization"), with the configuration parameters `send_page_view` = `false`, `page_location`, `page_title` and `page_referrer` set to the variables, `allow_google_signals` = `false` and `allow_ad_personalization_signals` = `false`.
+4. Add a GA4 event tag named `page_view`, fired by `tatsumaki_page_view`, with the event parameters `page_location`, `page_title` and `page_referrer` set to the variables.
+5. In the GA4 data stream, turn Enhanced measurement off, and keep Google signals and ads personalization off.
+
+Other tags and variables in the container can read the real URL and page title, including IDs, search terms and invitation tokens. You are responsible for keeping them from sending these. The Content Security Policy does not allow Custom HTML tags or Custom JavaScript variables.
+
 ## Artifacts
 
 An artifact is a project-scoped snapshot of a built static site (HTML, CSS, JavaScript, images, fonts) that project members open in tatsumaki. It is published only with the CLI; the Web lists and previews it read-only.

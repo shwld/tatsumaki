@@ -1,3 +1,5 @@
+import { ANALYTICS_CSP_SOURCES, ANALYTICS_REFERRER_POLICY } from "./analytics";
+
 /**
  * The app has no inline script, so scripts are limited to the build assets.
  * `'self'` is avoided because it would also cover /artifact-content/, letting
@@ -8,7 +10,8 @@
  * later navigation of them, e.g. an artifact sending its own iframe elsewhere)
  * are limited to /artifact-content/ too.
  *
- * Turnstile (onboarding) is the only third-party script and frame:
+ * Besides the opt-in analytics, Turnstile (onboarding) is the only third-party
+ * script and frame:
  * https://developers.cloudflare.com/turnstile/reference/content-security-policy/
  */
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
@@ -20,8 +23,12 @@ const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 export function spaIndexHeaders(
   origin: string,
   contentOrigin: string = origin,
+  { analytics = false }: { analytics?: boolean } = {},
 ): Record<string, string> {
+  const scriptSources = [`${origin}/assets/`, TURNSTILE_ORIGIN];
+  if (analytics) scriptSources.push(ANALYTICS_CSP_SOURCES.script);
   return {
-    "Content-Security-Policy": `script-src ${origin}/assets/ ${TURNSTILE_ORIGIN}; frame-src ${contentOrigin}/artifact-content/ ${TURNSTILE_ORIGIN}; object-src 'none'; base-uri 'self'`,
+    "Content-Security-Policy": `script-src ${scriptSources.join(" ")}; frame-src ${contentOrigin}/artifact-content/ ${TURNSTILE_ORIGIN}; object-src 'none'; base-uri 'self'`,
+    ...(analytics ? { "Referrer-Policy": ANALYTICS_REFERRER_POLICY } : {}),
   };
 }
