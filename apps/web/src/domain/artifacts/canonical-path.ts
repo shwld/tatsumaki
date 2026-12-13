@@ -14,6 +14,10 @@ export type ArtifactPathError =
 
 const FORBIDDEN_CHARACTERS = /[\\\u0000-\u001f\u007f]/;
 const textEncoder = new TextEncoder();
+const WINDOWS_FORBIDDEN_CHARACTERS = /[:<>"|?*]/;
+const WINDOWS_RESERVED_NAMES =
+  /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³]) *$/i;
+const WINDOWS_MAX_NAME_UTF16_UNITS = 255;
 
 /**
  * Validates a path that is already a plain string (e.g. from a JSON body).
@@ -37,6 +41,31 @@ export function validateArtifactPath(
   }
 
   return ok(path);
+}
+
+/**
+ * Why a path cannot be created on Windows, or null. Applied to new publishes
+ * only, so published versions stay readable. The CLI's `windows_incompatibility`
+ * must reject the same names.
+ */
+export function findWindowsIncompatibility(path: string): string | null {
+  for (const segment of path.split("/")) {
+    if (segment.length > WINDOWS_MAX_NAME_UTF16_UNITS) {
+      return "a name is longer than 255 characters";
+    }
+    if (segment.endsWith(".") || segment.endsWith(" ")) {
+      return "a name ends with a dot or a space";
+    }
+    const forbidden = segment.match(WINDOWS_FORBIDDEN_CHARACTERS);
+    if (forbidden) {
+      return `a name contains "${forbidden[0]}", which Windows does not allow`;
+    }
+    const [stem = segment] = segment.split(".");
+    if (WINDOWS_RESERVED_NAMES.test(stem)) {
+      return `"${segment}" is a reserved name on Windows`;
+    }
+  }
+  return null;
 }
 
 /** Canonicalizes a path taken from a URL: percent-decode once, then NFC. */

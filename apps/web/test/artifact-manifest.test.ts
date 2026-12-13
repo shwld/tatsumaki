@@ -159,6 +159,53 @@ describe("validateArtifactManifest", () => {
     expect(result._unsafeUnwrapErr().code).toBe(code);
   });
 
+  it.each([
+    "a.txt.",
+    "a.txt ",
+    "dir./a.txt",
+    "a:b.txt",
+    "a<b.txt",
+    "a>b.txt",
+    'a"b.txt',
+    "a|b.txt",
+    "a?b.txt",
+    "a*b.txt",
+    "con.txt",
+    "NUL/a.txt",
+    "docs/com1.txt",
+    "Lpt9.min.js",
+    "COM¹.txt",
+    "LPT²/a.txt",
+    "com³.txt",
+    "NUL .txt",
+    "CONIN$/index.html",
+    "conout$/a.txt",
+    `${"a".repeat(252)}.txt`,
+  ])("rejects %j, which cannot be saved on Windows", async (path) => {
+    const result = await validateArtifactManifest(
+      await manifestFor([indexFile, { path, size: 1, sha256: SHA }]),
+    );
+
+    expect(result._unsafeUnwrapErr().code).toBe("INVALID_PATH");
+  });
+
+  it.each([
+    "console.txt",
+    "com10.txt",
+    "com0.txt",
+    "a.con.txt",
+    ".well-known/a.txt",
+    "img/a b.txt",
+    `${"a".repeat(251)}.txt`,
+    `${"a".repeat(200)}/${"b".repeat(200)}.txt`,
+  ])("accepts %j", async (path) => {
+    const result = await validateArtifactManifest(
+      await manifestFor([indexFile, { path, size: 1, sha256: SHA }]),
+    );
+
+    expect(result.isOk()).toBe(true);
+  });
+
   it("accepts a literal percent sequence in a path without decoding it", async () => {
     const result = await validateArtifactManifest(
       await manifestFor([

@@ -77,15 +77,19 @@ pub fn validate_download_plan(
     Ok(())
 }
 
-const RESERVED_WINDOWS_NAMES: [&str; 22] = [
+const RESERVED_WINDOWS_NAMES: [&str; 30] = [
     "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
-    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9", "com¹", "com²",
+    "com³", "lpt¹", "lpt²", "lpt³", "conin$", "conout$",
 ];
 
 /// Names that cannot be created (or silently become something else) on
 /// Windows. They are refused on every platform so a download is portable.
 pub fn windows_incompatibility(path: &str) -> Option<String> {
     for segment in path.split('/') {
+        if segment.encode_utf16().count() > 255 {
+            return Some("a name is longer than 255 characters".to_string());
+        }
         if segment.ends_with('.') || segment.ends_with(' ') {
             return Some("a name ends with a dot or a space".to_string());
         }
@@ -97,7 +101,8 @@ pub fn windows_incompatibility(path: &str) -> Option<String> {
                 "a name contains \"{bad}\", which Windows does not allow"
             ));
         }
-        let stem = segment.split('.').next().unwrap_or(segment).to_lowercase();
+        let stem = segment.split('.').next().unwrap_or(segment);
+        let stem = stem.trim_end_matches(' ').to_lowercase();
         if RESERVED_WINDOWS_NAMES.contains(&stem.as_str()) {
             return Some(format!("\"{segment}\" is a reserved name on Windows"));
         }
@@ -288,6 +293,12 @@ mod tests {
             (vec![file("trailing.", b"x")], "ends with a dot"),
             (vec![file("trailing ", b"x")], "ends with a dot"),
             (vec![file("what?.txt", b"x")], "Windows does not allow"),
+            (vec![file("COM¹.txt", b"x")], "reserved name"),
+            (vec![file("LPT³/a.txt", b"x")], "reserved name"),
+            (vec![file("NUL .txt", b"x")], "reserved name"),
+            (vec![file("CONIN$", b"x")], "reserved name"),
+            (vec![file("CONOUT$/a.txt", b"x")], "reserved name"),
+            (vec![file(&"a".repeat(256), b"x")], "longer than 255"),
         ];
         for (files, expected) in hostile {
             let error = validate_download_plan(&files, &digest_of(&files)).unwrap_err();

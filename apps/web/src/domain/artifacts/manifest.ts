@@ -4,6 +4,7 @@ import type { ArtifactManifestEntry } from "../entities/artifact";
 import {
   findCaseInsensitiveDuplicates,
   findFileDirectoryConflicts,
+  findWindowsIncompatibility,
   validateArtifactPath,
 } from "./canonical-path";
 import { artifactContentTypeForPath } from "./content-type";
@@ -93,6 +94,13 @@ export async function validateArtifactManifest(input: {
     const path = validateArtifactPath(file.path);
     if (path.isErr()) {
       return fail("INVALID_PATH", `Invalid path "${file.path}": ${path.error}`);
+    }
+    const incompatibility = findWindowsIncompatibility(file.path);
+    if (incompatibility) {
+      return fail(
+        "INVALID_PATH",
+        `Invalid path "${file.path}": ${incompatibility}`,
+      );
     }
     if (isSensitiveArtifactPath(file.path)) {
       return fail(
