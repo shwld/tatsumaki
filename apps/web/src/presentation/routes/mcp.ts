@@ -63,6 +63,7 @@ import { registerLabelTools } from "./mcp/label-tools";
 import { registerStoryRelationTools } from "./mcp/story-relation-tools";
 import { registerEpicTools } from "./mcp/epic-tools";
 import { registerStoryMapTools } from "./mcp/story-map-tools";
+import { registerArtifactTools } from "./mcp/artifact-tools";
 import { mcpStoryPlacementSchema } from "./mcp/story-placement";
 import { requireProjectAccess } from "./mcp/project-access";
 import {
@@ -74,6 +75,7 @@ type McpRequestContext = {
   db: D1Database;
   env: Env["Bindings"];
   currentUser: CurrentUser;
+  origin: string;
 };
 
 /** Declared only so a client still sending label names gets an error instead of a silently dropped field. */
@@ -88,6 +90,7 @@ function createMcpServer({
   db,
   env,
   currentUser,
+  origin,
 }: McpRequestContext): McpServer {
   const server = new McpServer({
     name: "tatsumaki",
@@ -954,6 +957,7 @@ function createMcpServer({
   registerLabelTools(server, { db, env, currentUser });
   registerEpicTools(server, { db, env, currentUser });
   registerStoryMapTools(server, { db, env, currentUser });
+  registerArtifactTools(server, { db, env, currentUser, origin });
 
   return server;
 }
@@ -963,7 +967,12 @@ export async function handleMcpRequest(
   env: Env["Bindings"],
   currentUser: CurrentUser,
 ): Promise<Response> {
-  const server = createMcpServer({ db: env.DB, env, currentUser });
+  const server = createMcpServer({
+    db: env.DB,
+    env,
+    currentUser,
+    origin: new URL(request.url).origin,
+  });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
   });

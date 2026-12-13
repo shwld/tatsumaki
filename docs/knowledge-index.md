@@ -22,6 +22,7 @@
 - `docs/agent-custom-linter-strategy.md` | [link](agent-custom-linter-strategy.md) | 責務: project custom lint の運用 | Load when: custom lint ルールを変更するとき | 更新責任: Web ドメイン実装者
 - `docs/mcp-story-label-tools.md` | [link](mcp-story-label-tools.md) | 責務: MCP のストーリー・ラベルツールと `tm` の対応 | Load when: MCP ツールや対応する CLI コマンドを変更するとき | 更新責任: Web ドメイン実装者 | 最終更新日: 2026-12-13
 - `docs/mcp-story-map-tools.md` | [link](mcp-story-map-tools.md) | 責務: MCP のストーリーマップツールと `tm story-map` の対応 | Load when: ストーリーマップの MCP ツールや対応する CLI コマンドを変更するとき | 更新責任: Web ドメイン実装者 | 最終更新日: 2026-12-13
+- `docs/mcp-artifact-tools.md` | [link](mcp-artifact-tools.md) | 責務: MCP の Artifact ツールと `tm artifact` の対応 | Load when: Artifact の MCP ツールや対応する CLI コマンドを変更するとき | 更新責任: Web ドメイン実装者 | 最終更新日: 2026-12-13
 - `docs/desktop-app.md` | [link](desktop-app.md) | 責務: Desktop アプリの実行/設計方針 | Load when: desktop 実装・運用を変更するとき | 更新責任: Desktop 機能の実装者
 - `docs/local-cloudflare-access-setup.md` | [link](local-cloudflare-access-setup.md) | 責務: ローカル Cloudflare Access 設定 | Load when: Access 連携や tunnel を扱うとき | 更新責任: Web 運用担当
 - `docs/hosted-access-rollout.md` | [link](hosted-access-rollout.md) | 責務: 公式ホスト版の Access 自由登録構成・バイパス確認・ロールバック | Load when: 本番の Access ポリシーや Turnstile 設定を変更するとき | 更新責任: Web 運用担当
