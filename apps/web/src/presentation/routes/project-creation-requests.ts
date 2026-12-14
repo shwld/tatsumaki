@@ -25,8 +25,11 @@ export const projectCreationRequestsRoute = new Hono<Env>();
 projectCreationRequestsRoute.get(
   "/project-creation-requests/offer",
   async (c) => {
-    if (c.env.ENTITLEMENT_MODE !== "control-plane" || !c.env.CONTROL_PLANE) {
+    if (c.env.ENTITLEMENT_MODE !== "control-plane") {
       return c.json({ trialDays: null });
+    }
+    if (!c.env.CONTROL_PLANE) {
+      return c.json({ error: "Creation is temporarily unavailable" }, 503);
     }
     try {
       const offer = await new ControlPlaneCreationAcquisition(

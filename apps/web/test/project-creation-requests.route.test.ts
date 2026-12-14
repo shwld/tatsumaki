@@ -804,6 +804,16 @@ describe("project creation requests", () => {
       expect(response.status).toBe(503);
     });
 
+    it("does not answer no trial while the hosted provider is missing", async () => {
+      const { get } = setup();
+
+      const response = await get("/project-creation-requests/offer", {
+        CONTROL_PLANE: undefined,
+      });
+
+      expect(response.status).toBe(503);
+    });
+
     it("opens the trial and never the charge", async () => {
       const { post, startAcquisition, startTrialAcquisition } = setup();
 

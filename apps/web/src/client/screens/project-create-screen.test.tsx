@@ -403,6 +403,14 @@ describe("ProjectCreateScreen", () => {
       ).toBeEnabled();
       expect(assign).not.toHaveBeenCalled();
       expect(requestFetch).toHaveBeenCalledTimes(2);
+
+      fireEvent.change(screen.getByLabelText("プロジェクト名"), {
+        target: { value: "" },
+      });
+      fireEvent.submit(
+        screen.getByLabelText("プロジェクト名").closest("form")!,
+      );
+      expect(screen.getByText(/申込と同時に課金が始まります/)).toBeVisible();
     });
 
     it("waits for the offer and lets a failed check be retried", async () => {

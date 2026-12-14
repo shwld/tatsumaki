@@ -31,6 +31,8 @@ export function ProjectCreateScreen() {
   const acquisitionCancelled = searchParams.get("acquisition") === "cancel";
   const [offer, setOffer] = useState<Offer>({ status: "loading" });
   const trialDays = offer.status === "ready" ? offer.trialDays : null;
+  // Outlives request errors: the button charges at once for as long as this screen is open.
+  const [trialRefused, setTrialRefused] = useState(false);
 
   // Submitting before the offer is known could start a charge the user was not told about.
   const loadOffer = useCallback(async (): Promise<void> => {
@@ -82,7 +84,7 @@ export function ProjectCreateScreen() {
           .catch(() => null)) as { code?: string } | null;
         if (body?.code === "trial_unavailable") {
           setOffer({ status: "ready", trialDays: null });
-          setRequestError(t("projectCreateScreen.trial.unavailable"));
+          setTrialRefused(true);
           return;
         }
       }
@@ -224,6 +226,14 @@ export function ProjectCreateScreen() {
             {t("projectCreateScreen.trial.description", { days: trialDays })}
           </p>
         )}
+        {trialRefused ? (
+          <p
+            className="mt-4 text-sm text-red-700 dark:text-red-300"
+            role="alert"
+          >
+            {t("projectCreateScreen.trial.unavailable")}
+          </p>
+        ) : null}
         {offer.status === "failed" ? (
           <div className="mt-4 space-y-2">
             <p className="text-sm text-red-700 dark:text-red-300" role="alert">
