@@ -9,13 +9,22 @@ import { isAuthError, isForbiddenError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
 import type { FieldErrors } from "../types/form";
 
+type ProviderNotice = { text: string; url: string };
+
 type Offer =
   | { status: "loading" }
   | { status: "failed" }
-  | { status: "ready"; trialDays: number | null };
+  | {
+      status: "ready";
+      offerId: string | null;
+      notice: ProviderNotice | null;
+      /** The notice replaced one the user had already acted on. */
+      changed: boolean;
+    };
 
 export function ProjectCreateScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage === "en" ? "en" : "ja";
   const navigate = useNavigate();
   const { notifySessionExpired } = useAuthError();
   const [name, setName] = useState("");
@@ -29,14 +38,12 @@ export function ProjectCreateScreen() {
   const [searchParams] = useSearchParams();
   const acquisitionCancelled = searchParams.get("acquisition") === "cancel";
   const [offer, setOffer] = useState<Offer>({ status: "loading" });
-  const trialDays = offer.status === "ready" ? offer.trialDays : null;
-  // Outlives request errors: the button charges at once for as long as this screen is open.
-  const [trialRefused, setTrialRefused] = useState(false);
-
   const loadOffer = useCallback(async (): Promise<void> => {
     setOffer({ status: "loading" });
     try {
-      const response = await fetch("/api/project-creation-requests/offer");
+      const response = await fetch(
+        `/api/project-creation-requests/offer?locale=${locale}`,
+      );
       if (isAuthError(response.status)) {
         notifySessionExpired();
       }
@@ -44,12 +51,19 @@ export function ProjectCreateScreen() {
         setOffer({ status: "failed" });
         return;
       }
-      const data = (await response.json()) as { trialDays: number | null };
-      setOffer({ status: "ready", trialDays: data.trialDays });
+      const data = (await response.json()) as {
+        offer: (ProviderNotice & { id: string }) | null;
+      };
+      setOffer({
+        status: "ready",
+        offerId: data.offer?.id ?? null,
+        notice: data.offer,
+        changed: false,
+      });
     } catch {
       setOffer({ status: "failed" });
     }
-  }, [notifySessionExpired]);
+  }, [notifySessionExpired, locale]);
 
   useEffect(() => {
     void loadOffer();
@@ -67,7 +81,9 @@ export function ProjectCreateScreen() {
       body: JSON.stringify({
         name,
         idempotencyKey: idempotencyKeyRef.current,
-        ...(trialDays === null ? {} : { offer: "trial" }),
+        ...(offer.status === "ready" && offer.offerId !== null
+          ? { offerId: offer.offerId, locale }
+          : {}),
       }),
     });
     if (!response.ok) {
@@ -79,10 +95,17 @@ export function ProjectCreateScreen() {
         const body = (await response
           .clone()
           .json()
-          .catch(() => null)) as { code?: string } | null;
-        if (body?.code === "trial_unavailable") {
-          setOffer({ status: "ready", trialDays: null });
-          setTrialRefused(true);
+          .catch(() => null)) as {
+          code?: string;
+          notice?: ProviderNotice;
+        } | null;
+        if (body?.code === "offer_unavailable" && body.notice) {
+          setOffer({
+            status: "ready",
+            offerId: null,
+            notice: body.notice,
+            changed: true,
+          });
           return;
         }
       }
@@ -153,9 +176,9 @@ export function ProjectCreateScreen() {
             .json()
             .catch(() => null)) as { code?: string } | null;
           if (body?.code === "acquisition_required") {
-            // Without the offer this could open a charge in place of a trial.
+            // Without the offer the user would move on to terms they were not shown.
             if (offer.status !== "ready") {
-              setRequestError(t("projectCreateScreen.trial.checkFailed"));
+              setRequestError(t("projectCreateScreen.offerCheckFailed"));
               if (offer.status === "failed") void loadOffer();
               return;
             }
@@ -225,17 +248,19 @@ export function ProjectCreateScreen() {
             {t("projectCreateScreen.acquisitionCancelled")}
           </p>
         ) : null}
-        {trialDays === null ? null : (
-          <p className="mt-4 text-sm text-gray-700">
-            {t("projectCreateScreen.trial.description", { days: trialDays })}
-          </p>
-        )}
-        {trialRefused ? (
+        {offer.status === "ready" && offer.notice ? (
           <p
-            className="mt-4 text-sm text-red-700 dark:text-red-300"
-            role="alert"
+            className="mt-4 text-sm"
+            role={offer.changed ? "alert" : undefined}
           >
-            {t("projectCreateScreen.trial.unavailable")}
+            <a
+              className="ui-link ui-focus"
+              href={offer.notice.url}
+              rel="noreferrer noopener"
+              target="_blank"
+            >
+              {offer.notice.text}
+            </a>
           </p>
         ) : null}
         <ProjectCreateForm
@@ -243,11 +268,6 @@ export function ProjectCreateScreen() {
           fieldErrors={fieldErrors}
           requestError={requestError}
           isSubmitting={isSubmitting}
-          submitLabel={
-            trialDays === null
-              ? undefined
-              : t("projectCreateScreen.trial.submit", { days: trialDays })
-          }
           onNameChange={handleNameChange}
           onSubmit={handleSubmit}
         />

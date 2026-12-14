@@ -11,6 +11,11 @@ import { projectsRoute } from "../src/presentation/routes/projects";
 import { resetDatabase } from "./helpers/db";
 
 const ORIGIN = "https://tatsumaki.example";
+const NOTICE = {
+  text: "provider text",
+  url: "https://provider.example/terms",
+};
+const OFFER = { id: "offer-1", ...NOTICE };
 
 const buildApp = (userId: string) => {
   const app = new Hono<Env>();
@@ -31,7 +36,7 @@ type Fake = {
   creationDenied: boolean;
   invitationFail: boolean;
   invitationDenied: boolean;
-  trialUnavailable: boolean;
+  offerUnavailable: boolean;
 };
 
 const setup = () => {
@@ -43,7 +48,7 @@ const setup = () => {
     creationDenied: false,
     invitationFail: false,
     invitationDenied: false,
-    trialUnavailable: false,
+    offerUnavailable: false,
   };
   const startInvitationAcquisition = vi.fn(
     async (input: {
@@ -69,12 +74,12 @@ const setup = () => {
   });
   const getCreationOffer = vi.fn(async () => {
     if (fake.fail) throw new Error("down");
-    return { trialDays: 30 };
+    return { offer: OFFER };
   });
-  const startTrialAcquisition = vi.fn(async () =>
-    fake.trialUnavailable
-      ? { status: "unavailable" }
-      : { status: "redirect", url: "https://provider.example/trial" },
+  const startOfferedAcquisition = vi.fn(async () =>
+    fake.offerUnavailable
+      ? { status: "unavailable", notice: NOTICE }
+      : { status: "redirect", url: "https://provider.example/offered" },
   );
   const getProjectEntitlement = vi.fn(
     async ({ projectId }: { projectId: string }) => {
@@ -110,7 +115,7 @@ const setup = () => {
       getCreationEligibility,
       startCreationAcquisition: startAcquisition,
       getCreationOffer,
-      startTrialAcquisition,
+      startOfferedAcquisition,
       startInvitationAcquisition,
       recordProjectCreationOutcome,
     },
@@ -140,7 +145,7 @@ const setup = () => {
     fake,
     get,
     getCreationOffer,
-    startTrialAcquisition,
+    startOfferedAcquisition,
     startAcquisition,
     startInvitationAcquisition,
     recordProjectCreationOutcome,
@@ -767,23 +772,27 @@ describe("project creation requests", () => {
     expect(await countProjects()).toBe(0);
   });
 
-  describe("free trial", () => {
-    const trialBody = {
+  describe("provider offer", () => {
+    const offeredBody = {
       name: "Alpha",
       idempotencyKey: "key-12345678",
-      offer: "trial",
+      offerId: "offer-1",
+      locale: "en",
     };
 
-    it("answers the offer of the current user", async () => {
+    it("passes the current user and language on", async () => {
       const { get, getCreationOffer } = setup();
 
-      const response = await get("/project-creation-requests/offer");
+      const response = await get("/project-creation-requests/offer?locale=en");
 
-      expect(await response.json()).toEqual({ trialDays: 30 });
-      expect(getCreationOffer).toHaveBeenCalledWith({ accountId: "user_1" });
+      expect(await response.json()).toEqual({ offer: OFFER });
+      expect(getCreationOffer).toHaveBeenCalledWith({
+        accountId: "user_1",
+        locale: "en",
+      });
     });
 
-    it("offers no trial without the hosted provider", async () => {
+    it("has nothing to tell without the hosted provider", async () => {
       const { get, getCreationOffer } = setup();
 
       const response = await get("/project-creation-requests/offer", {
@@ -791,11 +800,11 @@ describe("project creation requests", () => {
         CONTROL_PLANE: undefined,
       });
 
-      expect(await response.json()).toEqual({ trialDays: null });
+      expect(await response.json()).toEqual({ offer: null });
       expect(getCreationOffer).not.toHaveBeenCalled();
     });
 
-    it("reports an unreadable offer instead of answering no trial", async () => {
+    it("reports an unreadable offer instead of answering none", async () => {
       const { fake, get } = setup();
       fake.fail = true;
 
@@ -804,7 +813,7 @@ describe("project creation requests", () => {
       expect(response.status).toBe(503);
     });
 
-    it("does not answer no trial while the hosted provider is missing", async () => {
+    it("does not answer none while the hosted provider is missing", async () => {
       const { get } = setup();
 
       const response = await get("/project-creation-requests/offer", {
@@ -814,46 +823,49 @@ describe("project creation requests", () => {
       expect(response.status).toBe(503);
     });
 
-    it("opens the trial and never the charge", async () => {
-      const { post, startAcquisition, startTrialAcquisition } = setup();
+    it("sends the shown offer back and opens nothing else", async () => {
+      const { post, startAcquisition, startOfferedAcquisition } = setup();
 
       const response = await post(
         "user_1",
         "/project-creation-requests",
-        trialBody,
+        offeredBody,
       );
 
       expect(await response.json()).toMatchObject({
         kind: "redirect",
-        url: "https://provider.example/trial",
+        url: "https://provider.example/offered",
       });
-      expect(startTrialAcquisition).toHaveBeenCalledTimes(1);
+      expect(startOfferedAcquisition).toHaveBeenCalledWith(
+        expect.objectContaining({ offerId: "offer-1", locale: "en" }),
+      );
       expect(startAcquisition).not.toHaveBeenCalled();
     });
 
-    it("answers a refused trial without opening a charge", async () => {
+    it("passes on why an offer is gone without opening anything else", async () => {
       const { fake, post, startAcquisition } = setup();
-      fake.trialUnavailable = true;
+      fake.offerUnavailable = true;
 
       const response = await post(
         "user_1",
         "/project-creation-requests",
-        trialBody,
+        offeredBody,
       );
 
       expect(response.status).toBe(409);
       expect(await response.json()).toMatchObject({
-        code: "trial_unavailable",
+        code: "offer_unavailable",
+        notice: NOTICE,
       });
       expect(startAcquisition).not.toHaveBeenCalled();
     });
 
-    it("rejects an unknown offer", async () => {
+    it("rejects a malformed offer id", async () => {
       const { post } = setup();
 
       const response = await post("user_1", "/project-creation-requests", {
-        ...trialBody,
-        offer: "gift",
+        ...offeredBody,
+        offerId: "a b",
       });
 
       expect(response.status).toBe(400);

@@ -3,18 +3,24 @@ import type {
   ProjectCreationAcquisition,
   ProjectCreationAcquisitionInput,
   ProjectCreationOfferGateway,
+  ShownOffer,
 } from "../../application/ports/project-creation-acquisition";
 import type { ControlPlaneRpc } from "./control-plane-entitlement-provider";
 import { httpsUrlSchema } from "./https-url";
 import { parseSessionResponse } from "./session-response";
 
-const offerSchema = z.object({
-  trialDays: z.number().int().positive().nullable(),
+const noticeSchema = z.object({
+  text: z.string().min(1),
+  url: httpsUrlSchema,
 });
 
-const trialSchema = z.discriminatedUnion("status", [
+const offerSchema = z.object({
+  offer: noticeSchema.extend({ id: z.string().min(1).max(64) }).nullable(),
+});
+
+const offeredSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("redirect"), url: httpsUrlSchema }),
-  z.object({ status: z.literal("unavailable") }),
+  z.object({ status: z.literal("unavailable"), notice: noticeSchema }),
 ]);
 
 export class ControlPlaneCreationAcquisition
@@ -23,11 +29,13 @@ export class ControlPlaneCreationAcquisition
   constructor(
     private readonly rpc: Pick<
       ControlPlaneRpc,
-      "getCreationOffer" | "startCreationAcquisition" | "startTrialAcquisition"
+      | "getCreationOffer"
+      | "startCreationAcquisition"
+      | "startOfferedAcquisition"
     >,
   ) {}
 
-  async getOffer(input: { accountId: string }) {
+  async getOffer(input: { accountId: string; locale: "ja" | "en" }) {
     return offerSchema.parse(await this.rpc.getCreationOffer(input));
   }
 
@@ -35,10 +43,7 @@ export class ControlPlaneCreationAcquisition
     return parseSessionResponse(await this.rpc.startCreationAcquisition(input));
   }
 
-  async startTrial(input: ProjectCreationAcquisitionInput) {
-    const response = trialSchema.parse(
-      await this.rpc.startTrialAcquisition(input),
-    );
-    return response.status === "redirect" ? { url: response.url } : null;
+  async startOffered(input: ProjectCreationAcquisitionInput & ShownOffer) {
+    return offeredSchema.parse(await this.rpc.startOfferedAcquisition(input));
   }
 }

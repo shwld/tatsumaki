@@ -8,15 +8,26 @@ export type ProjectCreationAcquisitionInput = {
   cancelUrl: string;
 };
 
+/** Written by the provider and shown as it is. */
+export type ProviderNotice = { text: string; url: string };
+
+/** What the user was shown before creating, identified in a way only the provider reads. */
+export type ShownOffer = { offerId: string; locale: "ja" | "en" };
+
 export interface ProjectCreationAcquisition {
   start(input: ProjectCreationAcquisitionInput): Promise<{ url: string }>;
-  /** Null when the trial cannot be given. Nothing that charges instead was opened. */
-  startTrial(
-    input: ProjectCreationAcquisitionInput,
-  ): Promise<{ url: string } | null>;
+  /** `unavailable`: nothing was opened on terms other than the ones shown. */
+  startOffered(
+    input: ProjectCreationAcquisitionInput & ShownOffer,
+  ): Promise<
+    | { status: "redirect"; url: string }
+    | { status: "unavailable"; notice: ProviderNotice }
+  >;
 }
 
 export interface ProjectCreationOfferGateway {
-  /** `trialDays` is null when a new project of the account starts with a charge. */
-  getOffer(input: { accountId: string }): Promise<{ trialDays: number | null }>;
+  getOffer(input: {
+    accountId: string;
+    locale: "ja" | "en";
+  }): Promise<{ offer: (ProviderNotice & { id: string }) | null }>;
 }

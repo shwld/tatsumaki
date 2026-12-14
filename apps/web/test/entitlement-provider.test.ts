@@ -121,7 +121,7 @@ describe("createEntitlementProvider", () => {
           getCreationEligibility: vi.fn(),
           startCreationAcquisition: vi.fn(),
           getCreationOffer: vi.fn(),
-          startTrialAcquisition: vi.fn(),
+          startOfferedAcquisition: vi.fn(),
           startInvitationAcquisition: vi.fn(),
           getOwnershipEligibility: vi.fn(),
           startOwnershipAcquisition: vi.fn(),

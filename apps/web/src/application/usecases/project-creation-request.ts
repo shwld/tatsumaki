@@ -5,7 +5,11 @@ import { hashInvitationLinkToken } from "./invitation-link-crypto";
 import type { Project } from "../../domain/entities/project";
 import type { ProjectCreationRequestRepository } from "../../domain/repositories/project-creation-request-repository";
 import type { ProjectRepository } from "../../domain/repositories/project-repository";
-import type { ProjectCreationAcquisition } from "../ports/project-creation-acquisition";
+import type {
+  ProjectCreationAcquisition,
+  ProviderNotice,
+  ShownOffer,
+} from "../ports/project-creation-acquisition";
 import type {
   ProjectCreationEligibilityGateway,
   ProjectCreationInvitationGateway,
@@ -18,8 +22,6 @@ export const PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR =
   "PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR" as const;
 export const PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR =
   "PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR" as const;
-export const PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR =
-  "PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR" as const;
 export const PROJECT_CREATION_FAILED_ERROR =
   "PROJECT_CREATION_FAILED_ERROR" as const;
 export const PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR =
@@ -29,12 +31,12 @@ export type StartProjectCreationError =
   | typeof INVALID_PROJECT_NAME_ERROR
   | typeof PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR
   | typeof PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR
-  | typeof PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR
   | typeof PROJECT_CREATION_FAILED_ERROR;
 
 export type StartProjectCreationResult =
   | { kind: "redirect"; projectId: string; url: string }
-  | { kind: "ready"; projectId: string };
+  | { kind: "ready"; projectId: string }
+  | { kind: "offer_unavailable"; notice: ProviderNotice };
 
 type StartDeps = {
   requests: ProjectCreationRequestRepository;
@@ -48,8 +50,7 @@ export async function startProjectCreation(
     userId: string;
     name: string;
     idempotencyKey: string;
-    /** The user asked for the free trial, so a charge must not be opened in its place. */
-    trial: boolean;
+    offer: ShownOffer | null;
     successUrl: (projectId: string) => string;
     cancelUrl: string;
   },
@@ -104,11 +105,15 @@ export async function startProjectCreation(
       successUrl: input.successUrl(request.projectId),
       cancelUrl: input.cancelUrl,
     };
-    const session = input.trial
-      ? await deps.acquisition.startTrial(acquisitionInput)
-      : await deps.acquisition.start(acquisitionInput);
-    if (session === null) {
-      return err(PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR);
+    const session =
+      input.offer === null
+        ? await deps.acquisition.start(acquisitionInput)
+        : await deps.acquisition.startOffered({
+            ...acquisitionInput,
+            ...input.offer,
+          });
+    if ("notice" in session) {
+      return ok({ kind: "offer_unavailable", notice: session.notice });
     }
     return ok({
       kind: "redirect",

@@ -27,9 +27,15 @@ export interface ControlPlaneRpc {
     successUrl: string;
     cancelUrl: string;
   }): Promise<unknown>;
-  getCreationOffer(input: { accountId: string }): Promise<unknown>;
-  startTrialAcquisition(
-    input: Parameters<ControlPlaneRpc["startCreationAcquisition"]>[0],
+  getCreationOffer(input: {
+    accountId: string;
+    locale: "ja" | "en";
+  }): Promise<unknown>;
+  startOfferedAcquisition(
+    input: Parameters<ControlPlaneRpc["startCreationAcquisition"]>[0] & {
+      offerId: string;
+      locale: "ja" | "en";
+    },
   ): Promise<unknown>;
   recordProjectDeleted(input: { projectId: string }): Promise<void>;
   startInvitationAcquisition(input: {

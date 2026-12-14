@@ -116,7 +116,7 @@ export const mockAuthMe = async (page: Page) => {
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ trialDays: null }),
+      body: JSON.stringify({ offer: null }),
     }),
   );
 

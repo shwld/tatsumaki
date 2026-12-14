@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthErrorProvider } from "../contexts/auth-error-context";
 import { ProjectCreateScreen } from "./project-create-screen";
 
-let trialDays: number | null = null;
+let offer: { id: string; text: string; url: string } | null = null;
 const offerResponses: number[] = [];
 const requestFetch = vi.fn<typeof fetch>();
 
@@ -41,15 +41,15 @@ function createDeferredResponse() {
 
 describe("ProjectCreateScreen", () => {
   beforeEach(() => {
-    trialDays = null;
+    offer = null;
     offerResponses.length = 0;
     requestFetch.mockReset();
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
-        String(input) === "/api/project-creation-requests/offer"
+        String(input).startsWith("/api/project-creation-requests/offer")
           ? Promise.resolve(
-              new Response(JSON.stringify({ trialDays }), {
+              new Response(JSON.stringify({ offer }), {
                 status: offerResponses.shift() ?? 200,
               }),
             )
@@ -345,13 +345,14 @@ describe("ProjectCreateScreen", () => {
     });
   });
 
-  describe("free trial", () => {
+  describe("provider offer", () => {
     const assign = vi.fn();
     const json = (body: unknown, status: number) =>
       new Response(JSON.stringify(body), { status });
+    const terms = "https://provider.example/terms";
 
     beforeEach(() => {
-      trialDays = 30;
+      offer = { id: "offer-1", text: "provider offer text", url: terms };
       vi.stubGlobal("location", { ...window.location, assign });
     });
 
@@ -368,43 +369,49 @@ describe("ProjectCreateScreen", () => {
       );
     };
 
-    const sentOffer = () =>
-      JSON.parse(String(requestFetch.mock.calls.at(-1)?.[1]?.body)).offer;
+    const sent = () =>
+      JSON.parse(String(requestFetch.mock.calls.at(-1)?.[1]?.body));
 
-    it("says the project is free for 30 days before it is created", async () => {
+    it("shows the provider text and sends its id back", async () => {
       requestFetch
         .mockResolvedValueOnce(json({ code: "acquisition_required" }, 409))
         .mockResolvedValueOnce(
-          json({ kind: "redirect", url: "https://provider.example/t" }, 201),
+          json({ kind: "redirect", url: "https://provider.example/o" }, 201),
         );
 
       renderScreen();
-      await screen.findByRole("button", { name: "30日間無料で始める" });
-      expect(screen.getByText(/30日間無料で試せます/)).toBeVisible();
+      expect(
+        await screen.findByRole("link", { name: "provider offer text" }),
+      ).toHaveAttribute("href", terms);
       submit();
 
       await waitFor(() =>
-        expect(assign).toHaveBeenCalledWith("https://provider.example/t"),
+        expect(assign).toHaveBeenCalledWith("https://provider.example/o"),
       );
-      expect(sentOffer()).toBe("trial");
+      expect(sent()).toMatchObject({ offerId: "offer-1", locale: "ja" });
     });
 
-    it("does not move to a charge without telling when the trial is refused", async () => {
+    it("stops and shows the new text when the offer is gone", async () => {
       requestFetch
         .mockResolvedValueOnce(json({ code: "acquisition_required" }, 409))
-        .mockResolvedValueOnce(json({ code: "trial_unavailable" }, 409));
+        .mockResolvedValueOnce(
+          json(
+            {
+              code: "offer_unavailable",
+              notice: { text: "provider refusal text", url: terms },
+            },
+            409,
+          ),
+        );
 
       renderScreen();
-      await screen.findByRole("button", { name: "30日間無料で始める" });
+      await screen.findByRole("link", { name: "provider offer text" });
       submit();
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "無料期間は利用できませんでした",
+        "provider refusal text",
       );
-      expect(screen.queryByText(/30日間無料で試せます/)).toBeNull();
-      expect(
-        screen.getByRole("button", { name: "プロジェクトを作成" }),
-      ).toBeEnabled();
+      expect(screen.queryByText("provider offer text")).toBeNull();
       expect(assign).not.toHaveBeenCalled();
       expect(requestFetch).toHaveBeenCalledTimes(2);
 
@@ -414,7 +421,7 @@ describe("ProjectCreateScreen", () => {
       fireEvent.submit(
         screen.getByLabelText("プロジェクト名").closest("form")!,
       );
-      expect(screen.getByText(/申込と同時に課金が始まります/)).toBeVisible();
+      expect(screen.getByText("provider refusal text")).toBeVisible();
     });
 
     it("does not start an acquisition until the offer can be read", async () => {
@@ -430,14 +437,13 @@ describe("ProjectCreateScreen", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "もう一度お試しください",
       );
-      await screen.findByRole("button", { name: "30日間無料で始める" });
+      await screen.findByRole("link", { name: "provider offer text" });
       expect(requestFetch).toHaveBeenCalledTimes(1);
       expect(screen.getByLabelText("プロジェクト名")).toHaveValue("Alpha");
     });
-
     it("does not wait for the offer to create directly", async () => {
       vi.mocked(fetch).mockImplementation((input, init) =>
-        String(input) === "/api/project-creation-requests/offer"
+        String(input).startsWith("/api/project-creation-requests/offer")
           ? new Promise<Response>(() => {})
           : requestFetch(input, init),
       );

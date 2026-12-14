@@ -6,7 +6,6 @@ import {
   PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR,
   PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR,
   PROJECT_CREATION_REQUEST_NOT_FOUND_ERROR,
-  PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR,
   startInvitedProjectCreation,
   startProjectCreation,
 } from "../../application/usecases/project-creation-request";
@@ -17,6 +16,7 @@ import { ControlPlaneCreationEligibility } from "../../infrastructure/entitlemen
 import type { Env } from "../../index";
 
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const OFFER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const INVITATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{1,256}$/;
 const INVITED_PROJECT_NAME_MAX_LENGTH = 200;
 
@@ -26,7 +26,7 @@ projectCreationRequestsRoute.get(
   "/project-creation-requests/offer",
   async (c) => {
     if (c.env.ENTITLEMENT_MODE !== "control-plane") {
-      return c.json({ trialDays: null });
+      return c.json({ offer: null });
     }
     if (!c.env.CONTROL_PLANE) {
       return c.json({ error: "Creation is temporarily unavailable" }, 503);
@@ -34,7 +34,10 @@ projectCreationRequestsRoute.get(
     try {
       const offer = await new ControlPlaneCreationAcquisition(
         c.env.CONTROL_PLANE,
-      ).getOffer({ accountId: c.get("currentUser").id });
+      ).getOffer({
+        accountId: c.get("currentUser").id,
+        locale: c.req.query("locale") === "en" ? "en" : "ja",
+      });
       return c.json(offer);
     } catch {
       console.error("Project creation offer unavailable");
@@ -48,7 +51,12 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
     return c.json({ error: "Creation is not available" }, 409);
   }
 
-  let body: { name?: unknown; idempotencyKey?: unknown; offer?: unknown };
+  let body: {
+    name?: unknown;
+    idempotencyKey?: unknown;
+    offerId?: unknown;
+    locale?: unknown;
+  };
   try {
     body = await c.req.json<typeof body>();
   } catch {
@@ -63,8 +71,11 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
   ) {
     return c.json({ error: "idempotencyKey is invalid" }, 400);
   }
-  if (body.offer !== undefined && body.offer !== "trial") {
-    return c.json({ error: "offer is invalid" }, 400);
+  if (
+    body.offerId !== undefined &&
+    (typeof body.offerId !== "string" || !OFFER_ID_PATTERN.test(body.offerId))
+  ) {
+    return c.json({ error: "offerId is invalid" }, 400);
   }
 
   const origin = new URL(c.req.url).origin;
@@ -78,7 +89,13 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
       userId: c.get("currentUser").id,
       name: body.name,
       idempotencyKey: body.idempotencyKey,
-      trial: body.offer === "trial",
+      offer:
+        body.offerId === undefined
+          ? null
+          : {
+              offerId: body.offerId,
+              locale: body.locale === "en" ? "en" : "ja",
+            },
       successUrl: (projectId) =>
         `${origin}/projects/new/complete?request=${encodeURIComponent(projectId)}`,
       cancelUrl: `${origin}/projects/new?acquisition=cancel`,
@@ -86,6 +103,16 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
   );
 
   if (result.isOk()) {
+    if (result.value.kind === "offer_unavailable") {
+      return c.json(
+        {
+          error: "The offer is no longer available",
+          code: "offer_unavailable",
+          notice: result.value.notice,
+        },
+        409,
+      );
+    }
     return c.json(result.value, 201);
   }
   switch (result.error) {
@@ -97,11 +124,6 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
         reason: result.error,
       });
       return c.json({ error: "Creation is temporarily unavailable" }, 503);
-    case PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR:
-      return c.json(
-        { error: "Free trial is not available", code: "trial_unavailable" },
-        409,
-      );
     default:
       return c.json({ error: "Failed to start project creation" }, 500);
   }
