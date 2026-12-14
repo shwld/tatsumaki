@@ -413,19 +413,37 @@ describe("ProjectCreateScreen", () => {
       expect(screen.getByText(/申込と同時に課金が始まります/)).toBeVisible();
     });
 
-    it("waits for the offer and lets a failed check be retried", async () => {
+    it("does not start an acquisition until the offer can be read", async () => {
       offerResponses.push(503);
+      requestFetch.mockResolvedValueOnce(
+        json({ code: "acquisition_required" }, 409),
+      );
 
       renderScreen();
-      await screen.findByText(/対象かを確認できないため/);
+      await offerLoaded();
       submit();
-      expect(requestFetch).not.toHaveBeenCalled();
 
-      fireEvent.click(
-        screen.getByRole("button", { name: "入力内容を保持して再試行" }),
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "もう一度お試しください",
       );
       await screen.findByRole("button", { name: "30日間無料で始める" });
+      expect(requestFetch).toHaveBeenCalledTimes(1);
       expect(screen.getByLabelText("プロジェクト名")).toHaveValue("Alpha");
+    });
+
+    it("creates directly when the offer cannot be read", async () => {
+      offerResponses.push(503);
+      requestFetch.mockResolvedValueOnce(
+        json({ project: { id: "p1", name: "Alpha" } }, 201),
+      );
+
+      renderScreen();
+      await offerLoaded();
+      submit();
+
+      expect(
+        await screen.findByRole("heading", { name: "プロジェクト" }),
+      ).toBeVisible();
     });
   });
 });

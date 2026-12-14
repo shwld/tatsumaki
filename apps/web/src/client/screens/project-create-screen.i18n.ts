@@ -17,7 +17,8 @@ export const projectCreateScreenJa = {
       submit: "{{days}}日間無料で始める",
       unavailable:
         "無料期間は利用できませんでした。このまま作成すると、申込と同時に課金が始まります。",
-      checkFailed: "無料期間の対象かを確認できないため、まだ作成できません。",
+      checkFailed:
+        "無料期間の対象かを確認できませんでした。もう一度お試しください。",
     },
     title: "プロジェクトを作成",
     projects: "プロジェクト",
@@ -46,7 +47,7 @@ export const projectCreateScreenEn = {
       unavailable:
         "The free trial is not available. If you continue, you will be charged as soon as you subscribe.",
       checkFailed:
-        "We could not check whether the free trial applies, so the project cannot be created yet.",
+        "We could not check whether the free trial applies. Please try again.",
     },
     title: "Create project",
     projects: "Projects",

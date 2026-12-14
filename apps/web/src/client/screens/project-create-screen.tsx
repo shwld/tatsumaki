@@ -4,7 +4,6 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { PermissionDenied } from "../components/permission-denied";
 import { ProjectCreateForm } from "../components/project-create-form";
-import { Button } from "../components/ui/button";
 import { useAuthError } from "../contexts/auth-error-context";
 import { isAuthError, isForbiddenError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
@@ -34,7 +33,6 @@ export function ProjectCreateScreen() {
   // Outlives request errors: the button charges at once for as long as this screen is open.
   const [trialRefused, setTrialRefused] = useState(false);
 
-  // Submitting before the offer is known could start a charge the user was not told about.
   const loadOffer = useCallback(async (): Promise<void> => {
     setOffer({ status: "loading" });
     try {
@@ -116,7 +114,7 @@ export function ProjectCreateScreen() {
 
   const submitProject = async () => {
     retryRequestRef.current = submitProject;
-    if (submitLockRef.current || offer.status !== "ready") {
+    if (submitLockRef.current || offer.status === "loading") {
       return;
     }
     setFieldErrors({});
@@ -155,6 +153,12 @@ export function ProjectCreateScreen() {
             .json()
             .catch(() => null)) as { code?: string } | null;
           if (body?.code === "acquisition_required") {
+            // Without the offer this could open a charge in place of a trial.
+            if (offer.status !== "ready") {
+              setRequestError(t("projectCreateScreen.trial.checkFailed"));
+              void loadOffer();
+              return;
+            }
             await startAcquisition();
             return;
           }
@@ -234,22 +238,12 @@ export function ProjectCreateScreen() {
             {t("projectCreateScreen.trial.unavailable")}
           </p>
         ) : null}
-        {offer.status === "failed" ? (
-          <div className="mt-4 space-y-2">
-            <p className="text-sm text-red-700 dark:text-red-300" role="alert">
-              {t("projectCreateScreen.trial.checkFailed")}
-            </p>
-            <Button variant="secondary" onClick={() => void loadOffer()}>
-              {t("projectCreateScreen.permission.retry")}
-            </Button>
-          </div>
-        ) : null}
         <ProjectCreateForm
           name={name}
           fieldErrors={fieldErrors}
           requestError={requestError}
           isSubmitting={isSubmitting}
-          isUnavailable={offer.status !== "ready"}
+          isUnavailable={offer.status === "loading"}
           submitLabel={
             trialDays === null
               ? undefined
