@@ -112,7 +112,7 @@ export const mockAuthMe = async (page: Page) => {
     });
   });
 
-  await page.route("**/api/project-creation-requests/offer", (route) =>
+  await page.route(/\/api\/project-creation-requests\/offer(\?|$)/, (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",

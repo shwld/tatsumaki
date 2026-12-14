@@ -1,9 +1,10 @@
 import { z } from "zod";
-import type {
-  ProjectCreationAcquisition,
-  ProjectCreationAcquisitionInput,
-  ProjectCreationOfferGateway,
-  ShownOffer,
+import {
+  OFFER_ID_PATTERN,
+  type ProjectCreationAcquisition,
+  type ProjectCreationAcquisitionInput,
+  type ProjectCreationOfferGateway,
+  type ShownOffer,
 } from "../../application/ports/project-creation-acquisition";
 import type { ControlPlaneRpc } from "./control-plane-entitlement-provider";
 import { httpsUrlSchema } from "./https-url";
@@ -15,7 +16,9 @@ const noticeSchema = z.object({
 });
 
 const offerSchema = z.object({
-  offer: noticeSchema.extend({ id: z.string().min(1).max(64) }).nullable(),
+  offer: noticeSchema
+    .extend({ id: z.string().regex(OFFER_ID_PATTERN) })
+    .nullable(),
 });
 
 const offeredSchema = z.discriminatedUnion("status", [

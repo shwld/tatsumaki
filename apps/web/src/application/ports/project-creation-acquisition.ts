@@ -8,6 +8,9 @@ export type ProjectCreationAcquisitionInput = {
   cancelUrl: string;
 };
 
+/** The provider's ids are kept to what a request body may carry back. */
+export const OFFER_ID_PATTERN = /^[A-Za-z0-9_:.-]{1,64}$/;
+
 /** Written by the provider and shown as it is. */
 export type ProviderNotice = { text: string; url: string };
 

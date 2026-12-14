@@ -1,3 +1,4 @@
+import { OFFER_ID_PATTERN } from "../../application/ports/project-creation-acquisition";
 import { Hono } from "hono";
 import { INVALID_PROJECT_NAME_ERROR } from "../../application/usecases/create-project";
 import {
@@ -16,7 +17,6 @@ import { ControlPlaneCreationEligibility } from "../../infrastructure/entitlemen
 import type { Env } from "../../index";
 
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
-const OFFER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const INVITATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{1,256}$/;
 const INVITED_PROJECT_NAME_MAX_LENGTH = 200;
 

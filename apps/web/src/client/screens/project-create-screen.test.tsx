@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthErrorProvider } from "../contexts/auth-error-context";
+import i18n from "i18next";
 import { ProjectCreateScreen } from "./project-create-screen";
 
 let offer: { id: string; text: string; url: string } | null = null;
@@ -422,6 +423,30 @@ describe("ProjectCreateScreen", () => {
         screen.getByLabelText("プロジェクト名").closest("form")!,
       );
       expect(screen.getByText("provider refusal text")).toBeVisible();
+    });
+
+    it("ignores a late answer for the previous language", async () => {
+      let answerJapanese!: (response: Response) => void;
+      vi.mocked(fetch).mockImplementation((input) =>
+        String(input).endsWith("locale=ja")
+          ? new Promise<Response>((resolve) => {
+              answerJapanese = resolve;
+            })
+          : Promise.resolve(
+              json({ offer: { id: "en", text: "english", url: terms } }, 200),
+            ),
+      );
+
+      renderScreen();
+      await act(() => i18n.changeLanguage("en"));
+      await screen.findByRole("link", { name: "english" });
+      answerJapanese(
+        json({ offer: { id: "ja", text: "japanese", url: terms } }, 200),
+      );
+      await offerLoaded();
+
+      expect(screen.queryByText("japanese")).toBeNull();
+      await act(() => i18n.changeLanguage("ja"));
     });
 
     it("does not start an acquisition until the offer can be read", async () => {

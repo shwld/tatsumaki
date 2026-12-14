@@ -17,6 +17,8 @@ type Offer =
   | {
       status: "ready";
       offerId: string | null;
+      /** The language the offer was shown in. */
+      locale: "ja" | "en";
       notice: ProviderNotice | null;
       /** The notice replaced one the user had already acted on. */
       changed: boolean;
@@ -38,7 +40,11 @@ export function ProjectCreateScreen() {
   const [searchParams] = useSearchParams();
   const acquisitionCancelled = searchParams.get("acquisition") === "cancel";
   const [offer, setOffer] = useState<Offer>({ status: "loading" });
+  const offerRequestRef = useRef(0);
+
   const loadOffer = useCallback(async (): Promise<void> => {
+    const request = ++offerRequestRef.current;
+    const isSuperseded = () => request !== offerRequestRef.current;
     setOffer({ status: "loading" });
     try {
       const response = await fetch(
@@ -48,20 +54,22 @@ export function ProjectCreateScreen() {
         notifySessionExpired();
       }
       if (!response.ok) {
-        setOffer({ status: "failed" });
+        if (!isSuperseded()) setOffer({ status: "failed" });
         return;
       }
       const data = (await response.json()) as {
         offer: (ProviderNotice & { id: string }) | null;
       };
+      if (isSuperseded()) return;
       setOffer({
         status: "ready",
+        locale,
         offerId: data.offer?.id ?? null,
         notice: data.offer,
         changed: false,
       });
     } catch {
-      setOffer({ status: "failed" });
+      if (!isSuperseded()) setOffer({ status: "failed" });
     }
   }, [notifySessionExpired, locale]);
 
@@ -82,7 +90,7 @@ export function ProjectCreateScreen() {
         name,
         idempotencyKey: idempotencyKeyRef.current,
         ...(offer.status === "ready" && offer.offerId !== null
-          ? { offerId: offer.offerId, locale }
+          ? { offerId: offer.offerId, locale: offer.locale }
           : {}),
       }),
     });
@@ -102,6 +110,7 @@ export function ProjectCreateScreen() {
         if (body?.code === "offer_unavailable" && body.notice) {
           setOffer({
             status: "ready",
+            locale,
             offerId: null,
             notice: body.notice,
             changed: true,
