@@ -9,7 +9,6 @@ type ProjectCreateFormProps = {
   fieldErrors: FieldErrors;
   requestError: string | null;
   isSubmitting: boolean;
-  isUnavailable?: boolean;
   submitLabel?: string;
   onNameChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -20,7 +19,6 @@ export function ProjectCreateForm({
   fieldErrors,
   requestError,
   isSubmitting,
-  isUnavailable = false,
   submitLabel,
   onNameChange,
   onSubmit,
@@ -82,8 +80,8 @@ export function ProjectCreateForm({
       <Button
         className="w-full gap-2 sm:w-auto"
         type="submit"
-        disabled={isSubmitting || isUnavailable}
-        aria-disabled={isSubmitting || isUnavailable}
+        disabled={isSubmitting}
+        aria-disabled={isSubmitting}
       >
         {isSubmitting ? (
           <>

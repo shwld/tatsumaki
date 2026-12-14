@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -57,9 +63,7 @@ describe("ProjectCreateScreen", () => {
   });
 
   const offerLoaded = () =>
-    waitFor(() =>
-      expect(screen.getByRole("button", { name: /作成|始める/ })).toBeEnabled(),
-    );
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
   it("shows loading state and prevents duplicate submissions while creating", async () => {
     const deferred = createDeferredResponse();
@@ -429,6 +433,24 @@ describe("ProjectCreateScreen", () => {
       await screen.findByRole("button", { name: "30日間無料で始める" });
       expect(requestFetch).toHaveBeenCalledTimes(1);
       expect(screen.getByLabelText("プロジェクト名")).toHaveValue("Alpha");
+    });
+
+    it("does not wait for the offer to create directly", async () => {
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        String(input) === "/api/project-creation-requests/offer"
+          ? new Promise<Response>(() => {})
+          : requestFetch(input, init),
+      );
+      requestFetch.mockResolvedValueOnce(
+        json({ project: { id: "p1", name: "Alpha" } }, 201),
+      );
+
+      renderScreen();
+      submit();
+
+      expect(
+        await screen.findByRole("heading", { name: "プロジェクト" }),
+      ).toBeVisible();
     });
 
     it("creates directly when the offer cannot be read", async () => {

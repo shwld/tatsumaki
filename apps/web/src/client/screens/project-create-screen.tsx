@@ -114,7 +114,7 @@ export function ProjectCreateScreen() {
 
   const submitProject = async () => {
     retryRequestRef.current = submitProject;
-    if (submitLockRef.current || offer.status === "loading") {
+    if (submitLockRef.current) {
       return;
     }
     setFieldErrors({});
@@ -156,7 +156,7 @@ export function ProjectCreateScreen() {
             // Without the offer this could open a charge in place of a trial.
             if (offer.status !== "ready") {
               setRequestError(t("projectCreateScreen.trial.checkFailed"));
-              void loadOffer();
+              if (offer.status === "failed") void loadOffer();
               return;
             }
             await startAcquisition();
@@ -243,7 +243,6 @@ export function ProjectCreateScreen() {
           fieldErrors={fieldErrors}
           requestError={requestError}
           isSubmitting={isSubmitting}
-          isUnavailable={offer.status === "loading"}
           submitLabel={
             trialDays === null
               ? undefined
