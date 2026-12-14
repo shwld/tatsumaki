@@ -18,6 +18,8 @@ export const PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR =
   "PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR" as const;
 export const PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR =
   "PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR" as const;
+export const PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR =
+  "PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR" as const;
 export const PROJECT_CREATION_FAILED_ERROR =
   "PROJECT_CREATION_FAILED_ERROR" as const;
 export const PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR =
@@ -27,6 +29,7 @@ export type StartProjectCreationError =
   | typeof INVALID_PROJECT_NAME_ERROR
   | typeof PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR
   | typeof PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR
+  | typeof PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR
   | typeof PROJECT_CREATION_FAILED_ERROR;
 
 export type StartProjectCreationResult =
@@ -45,6 +48,8 @@ export async function startProjectCreation(
     userId: string;
     name: string;
     idempotencyKey: string;
+    /** The user asked for the free trial, so a charge must not be opened in its place. */
+    trial: boolean;
     successUrl: (projectId: string) => string;
     cancelUrl: string;
   },
@@ -90,7 +95,7 @@ export async function startProjectCreation(
   }
 
   try {
-    const session = await deps.acquisition.start({
+    const acquisitionInput = {
       accountId: input.userId,
       projectId: request.projectId,
       requestedAt: requestedAt(request.createdAt),
@@ -98,7 +103,13 @@ export async function startProjectCreation(
       requestId: request.acquisitionRequestId,
       successUrl: input.successUrl(request.projectId),
       cancelUrl: input.cancelUrl,
-    });
+    };
+    const session = input.trial
+      ? await deps.acquisition.startTrial(acquisitionInput)
+      : await deps.acquisition.start(acquisitionInput);
+    if (session === null) {
+      return err(PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR);
+    }
     return ok({
       kind: "redirect",
       projectId: request.projectId,

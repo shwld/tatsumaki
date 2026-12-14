@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthErrorProvider } from "../contexts/auth-error-context";
 import { ProjectCreateScreen } from "./project-create-screen";
 
+let trialDays: number | null = null;
+const offerResponses: number[] = [];
+const requestFetch = vi.fn<typeof fetch>();
+
 function renderScreen() {
   return render(
     <MemoryRouter initialEntries={["/projects/new"]}>
@@ -31,18 +35,38 @@ function createDeferredResponse() {
 
 describe("ProjectCreateScreen", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn());
+    trialDays = null;
+    offerResponses.length = 0;
+    requestFetch.mockReset();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input) === "/api/project-creation-requests/offer"
+          ? Promise.resolve(
+              new Response(JSON.stringify({ trialDays }), {
+                status: offerResponses.shift() ?? 200,
+              }),
+            )
+          : requestFetch(input, init),
+      ),
+    );
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
+  const offerLoaded = () =>
+    waitFor(() =>
+      expect(screen.getByRole("button", { name: /作成|始める/ })).toBeEnabled(),
+    );
+
   it("shows loading state and prevents duplicate submissions while creating", async () => {
     const deferred = createDeferredResponse();
-    vi.mocked(fetch).mockReturnValue(deferred.promise);
+    requestFetch.mockReturnValue(deferred.promise);
 
     renderScreen();
+    await offerLoaded();
 
     fireEvent.change(screen.getByLabelText("プロジェクト名"), {
       target: { value: "Alpha" },
@@ -54,7 +78,7 @@ describe("ProjectCreateScreen", () => {
     fireEvent.submit(form!);
     fireEvent.submit(form!);
 
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(requestFetch).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "作成中..." })).toBeDisabled();
     expect(screen.getByLabelText("プロジェクト名")).toBeDisabled();
 
@@ -81,7 +105,7 @@ describe("ProjectCreateScreen", () => {
   });
 
   it("restores form controls after a failed request", async () => {
-    vi.mocked(fetch).mockResolvedValue(
+    requestFetch.mockResolvedValue(
       new Response(JSON.stringify({ error: "Server exploded" }), {
         status: 500,
         headers: { "content-type": "application/json" },
@@ -89,6 +113,7 @@ describe("ProjectCreateScreen", () => {
     );
 
     renderScreen();
+    await offerLoaded();
 
     fireEvent.change(screen.getByLabelText("プロジェクト名"), {
       target: { value: "Alpha" },
@@ -105,8 +130,9 @@ describe("ProjectCreateScreen", () => {
     expect(screen.getByLabelText("プロジェクト名")).toBeEnabled();
   });
 
-  it("shows inline field error for empty project name", () => {
+  it("shows inline field error for empty project name", async () => {
     renderScreen();
+    await offerLoaded();
 
     fireEvent.submit(screen.getByLabelText("プロジェクト名").closest("form")!);
 
@@ -124,7 +150,7 @@ describe("ProjectCreateScreen", () => {
   });
 
   it("displays 400 error as field-level error beneath the input", async () => {
-    vi.mocked(fetch).mockResolvedValue(
+    requestFetch.mockResolvedValue(
       new Response(JSON.stringify({ error: "Project name is required" }), {
         status: 400,
         headers: { "content-type": "application/json" },
@@ -132,6 +158,7 @@ describe("ProjectCreateScreen", () => {
     );
 
     renderScreen();
+    await offerLoaded();
 
     fireEvent.change(screen.getByLabelText("プロジェクト名"), {
       target: { value: " " },
@@ -146,7 +173,7 @@ describe("ProjectCreateScreen", () => {
 
   it("displays server 400 field error inline and focuses the field", async () => {
     // Simulate a case where client-side validation passes but server returns 400
-    vi.mocked(fetch).mockResolvedValue(
+    requestFetch.mockResolvedValue(
       new Response(JSON.stringify({ error: "Project name is required" }), {
         status: 400,
         headers: { "content-type": "application/json" },
@@ -154,6 +181,7 @@ describe("ProjectCreateScreen", () => {
     );
 
     renderScreen();
+    await offerLoaded();
 
     fireEvent.change(screen.getByLabelText("プロジェクト名"), {
       target: { value: "A" },
@@ -178,7 +206,7 @@ describe("ProjectCreateScreen", () => {
   });
 
   it("preserves input value after validation error and allows resubmission", async () => {
-    vi.mocked(fetch)
+    requestFetch
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ error: "Project name is required" }), {
           status: 400,
@@ -196,6 +224,7 @@ describe("ProjectCreateScreen", () => {
       );
 
     renderScreen();
+    await offerLoaded();
 
     fireEvent.change(screen.getByLabelText("プロジェクト名"), {
       target: { value: "ValidName" },
@@ -223,6 +252,7 @@ describe("ProjectCreateScreen", () => {
 
   it("shows error border on the input when field error exists", async () => {
     renderScreen();
+    await offerLoaded();
 
     fireEvent.submit(screen.getByLabelText("プロジェクト名").closest("form")!);
 
@@ -256,7 +286,7 @@ describe("ProjectCreateScreen", () => {
     };
 
     it("redirects to the provider when direct creation requires acquisition", async () => {
-      vi.mocked(fetch)
+      requestFetch
         .mockResolvedValueOnce(
           json({ error: "pay first", code: "acquisition_required" }, 409),
         )
@@ -272,13 +302,14 @@ describe("ProjectCreateScreen", () => {
         );
 
       renderScreen();
+      await offerLoaded();
       submitName("Alpha");
 
       await waitFor(() =>
         expect(assign).toHaveBeenCalledWith("https://provider.example/session"),
       );
-      const [, init] = vi.mocked(fetch).mock.calls[1];
-      expect(vi.mocked(fetch).mock.calls[1][0]).toBe(
+      const [, init] = requestFetch.mock.calls[1];
+      expect(requestFetch.mock.calls[1][0]).toBe(
         "/api/project-creation-requests",
       );
       expect(JSON.parse(String(init?.body))).toEqual({
@@ -288,24 +319,105 @@ describe("ProjectCreateScreen", () => {
     });
 
     it("reuses the idempotency key for a retry with the same name", async () => {
-      vi.mocked(fetch)
+      requestFetch
         .mockResolvedValueOnce(json({ code: "acquisition_required" }, 409))
         .mockResolvedValueOnce(json({ error: "down" }, 503))
         .mockResolvedValueOnce(json({ code: "acquisition_required" }, 409))
         .mockResolvedValueOnce(json({ error: "down" }, 503));
 
       renderScreen();
+      await offerLoaded();
       submitName("Alpha");
       await screen.findByText("down");
       fireEvent.submit(
         screen.getByLabelText("プロジェクト名").closest("form")!,
       );
-      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+      await waitFor(() => expect(requestFetch).toHaveBeenCalledTimes(4));
 
       const keyOf = (index: number) =>
-        JSON.parse(String(vi.mocked(fetch).mock.calls[index][1]?.body))
+        JSON.parse(String(requestFetch.mock.calls[index][1]?.body))
           .idempotencyKey;
       expect(keyOf(3)).toBe(keyOf(1));
+    });
+  });
+
+  describe("free trial", () => {
+    const assign = vi.fn();
+    const json = (body: unknown, status: number) =>
+      new Response(JSON.stringify(body), { status });
+
+    beforeEach(() => {
+      trialDays = 30;
+      vi.stubGlobal("location", { ...window.location, assign });
+    });
+
+    afterEach(() => {
+      assign.mockReset();
+    });
+
+    const submit = () => {
+      fireEvent.change(screen.getByLabelText("プロジェクト名"), {
+        target: { value: "Alpha" },
+      });
+      fireEvent.submit(
+        screen.getByLabelText("プロジェクト名").closest("form")!,
+      );
+    };
+
+    const sentOffer = () =>
+      JSON.parse(String(requestFetch.mock.calls.at(-1)?.[1]?.body)).offer;
+
+    it("says the project is free for 30 days before it is created", async () => {
+      requestFetch
+        .mockResolvedValueOnce(json({ code: "acquisition_required" }, 409))
+        .mockResolvedValueOnce(
+          json({ kind: "redirect", url: "https://provider.example/t" }, 201),
+        );
+
+      renderScreen();
+      await screen.findByRole("button", { name: "30日間無料で始める" });
+      expect(screen.getByText(/30日間無料で試せます/)).toBeVisible();
+      submit();
+
+      await waitFor(() =>
+        expect(assign).toHaveBeenCalledWith("https://provider.example/t"),
+      );
+      expect(sentOffer()).toBe("trial");
+    });
+
+    it("does not move to a charge without telling when the trial is refused", async () => {
+      requestFetch
+        .mockResolvedValueOnce(json({ code: "acquisition_required" }, 409))
+        .mockResolvedValueOnce(json({ code: "trial_unavailable" }, 409));
+
+      renderScreen();
+      await screen.findByRole("button", { name: "30日間無料で始める" });
+      submit();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "無料期間は利用できませんでした",
+      );
+      expect(screen.queryByText(/30日間無料で試せます/)).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "プロジェクトを作成" }),
+      ).toBeEnabled();
+      expect(assign).not.toHaveBeenCalled();
+      expect(requestFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("waits for the offer and lets a failed check be retried", async () => {
+      offerResponses.push(503);
+
+      renderScreen();
+      await screen.findByText(/対象かを確認できないため/);
+      submit();
+      expect(requestFetch).not.toHaveBeenCalled();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "入力内容を保持して再試行" }),
+      );
+      await screen.findByRole("button", { name: "30日間無料で始める" });
+      expect(screen.getByLabelText("プロジェクト名")).toHaveValue("Alpha");
     });
   });
 });

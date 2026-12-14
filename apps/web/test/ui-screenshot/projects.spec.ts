@@ -17,6 +17,9 @@ for (const theme of themeVariants) {
     await expect(
       page.getByRole("button", { name: "ユーザーメニュー" }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "プロジェクトを作成" }),
+    ).toBeEnabled();
     await expect(page).toHaveScreenshot(
       resolveSnapshotName("projects-new.png", theme),
     );

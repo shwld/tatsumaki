@@ -31,6 +31,7 @@ type Fake = {
   creationDenied: boolean;
   invitationFail: boolean;
   invitationDenied: boolean;
+  trialUnavailable: boolean;
 };
 
 const setup = () => {
@@ -42,6 +43,7 @@ const setup = () => {
     creationDenied: false,
     invitationFail: false,
     invitationDenied: false,
+    trialUnavailable: false,
   };
   const startInvitationAcquisition = vi.fn(
     async (input: {
@@ -65,6 +67,15 @@ const setup = () => {
     if (fake.acquisitionFail) throw new Error("down");
     return { url: "https://provider.example/session" };
   });
+  const getCreationOffer = vi.fn(async () => {
+    if (fake.fail) throw new Error("down");
+    return { trialDays: 30 };
+  });
+  const startTrialAcquisition = vi.fn(async () =>
+    fake.trialUnavailable
+      ? { status: "unavailable" }
+      : { status: "redirect", url: "https://provider.example/trial" },
+  );
   const getProjectEntitlement = vi.fn(
     async ({ projectId }: { projectId: string }) => {
       if (fake.fail) throw new Error("down");
@@ -98,6 +109,8 @@ const setup = () => {
       getProjectEntitlement,
       getCreationEligibility,
       startCreationAcquisition: startAcquisition,
+      getCreationOffer,
+      startTrialAcquisition,
       startInvitationAcquisition,
       recordProjectCreationOutcome,
     },
@@ -117,8 +130,17 @@ const setup = () => {
       },
       { ...bindings, ...overrides },
     );
+  const get = (path: string, overrides: Partial<Bindings> = {}) =>
+    buildApp("user_1").request(
+      `${ORIGIN}${path}`,
+      {},
+      { ...bindings, ...overrides },
+    );
   return {
     fake,
+    get,
+    getCreationOffer,
+    startTrialAcquisition,
     startAcquisition,
     startInvitationAcquisition,
     recordProjectCreationOutcome,
@@ -743,5 +765,88 @@ describe("project creation requests", () => {
       code: "acquisition_required",
     });
     expect(await countProjects()).toBe(0);
+  });
+
+  describe("free trial", () => {
+    const trialBody = {
+      name: "Alpha",
+      idempotencyKey: "key-12345678",
+      offer: "trial",
+    };
+
+    it("answers the offer of the current user", async () => {
+      const { get, getCreationOffer } = setup();
+
+      const response = await get("/project-creation-requests/offer");
+
+      expect(await response.json()).toEqual({ trialDays: 30 });
+      expect(getCreationOffer).toHaveBeenCalledWith({ accountId: "user_1" });
+    });
+
+    it("offers no trial without the hosted provider", async () => {
+      const { get, getCreationOffer } = setup();
+
+      const response = await get("/project-creation-requests/offer", {
+        ENTITLEMENT_MODE: "self-hosted",
+        CONTROL_PLANE: undefined,
+      });
+
+      expect(await response.json()).toEqual({ trialDays: null });
+      expect(getCreationOffer).not.toHaveBeenCalled();
+    });
+
+    it("reports an unreadable offer instead of answering no trial", async () => {
+      const { fake, get } = setup();
+      fake.fail = true;
+
+      const response = await get("/project-creation-requests/offer");
+
+      expect(response.status).toBe(503);
+    });
+
+    it("opens the trial and never the charge", async () => {
+      const { post, startAcquisition, startTrialAcquisition } = setup();
+
+      const response = await post(
+        "user_1",
+        "/project-creation-requests",
+        trialBody,
+      );
+
+      expect(await response.json()).toMatchObject({
+        kind: "redirect",
+        url: "https://provider.example/trial",
+      });
+      expect(startTrialAcquisition).toHaveBeenCalledTimes(1);
+      expect(startAcquisition).not.toHaveBeenCalled();
+    });
+
+    it("answers a refused trial without opening a charge", async () => {
+      const { fake, post, startAcquisition } = setup();
+      fake.trialUnavailable = true;
+
+      const response = await post(
+        "user_1",
+        "/project-creation-requests",
+        trialBody,
+      );
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        code: "trial_unavailable",
+      });
+      expect(startAcquisition).not.toHaveBeenCalled();
+    });
+
+    it("rejects an unknown offer", async () => {
+      const { post } = setup();
+
+      const response = await post("user_1", "/project-creation-requests", {
+        ...trialBody,
+        offer: "gift",
+      });
+
+      expect(response.status).toBe(400);
+    });
   });
 });

@@ -6,6 +6,7 @@ import {
   PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR,
   PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR,
   PROJECT_CREATION_REQUEST_NOT_FOUND_ERROR,
+  PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR,
   startInvitedProjectCreation,
   startProjectCreation,
 } from "../../application/usecases/project-creation-request";
@@ -21,14 +22,32 @@ const INVITED_PROJECT_NAME_MAX_LENGTH = 200;
 
 export const projectCreationRequestsRoute = new Hono<Env>();
 
+projectCreationRequestsRoute.get(
+  "/project-creation-requests/offer",
+  async (c) => {
+    if (c.env.ENTITLEMENT_MODE !== "control-plane" || !c.env.CONTROL_PLANE) {
+      return c.json({ trialDays: null });
+    }
+    try {
+      const offer = await new ControlPlaneCreationAcquisition(
+        c.env.CONTROL_PLANE,
+      ).getOffer({ accountId: c.get("currentUser").id });
+      return c.json(offer);
+    } catch {
+      console.error("Project creation offer unavailable");
+      return c.json({ error: "Creation is temporarily unavailable" }, 503);
+    }
+  },
+);
+
 projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
   if (c.env.ENTITLEMENT_MODE !== "control-plane" || !c.env.CONTROL_PLANE) {
     return c.json({ error: "Creation is not available" }, 409);
   }
 
-  let body: { name?: unknown; idempotencyKey?: unknown };
+  let body: { name?: unknown; idempotencyKey?: unknown; offer?: unknown };
   try {
-    body = await c.req.json<{ name?: unknown; idempotencyKey?: unknown }>();
+    body = await c.req.json<typeof body>();
   } catch {
     return c.json({ error: "Invalid JSON body" }, 400);
   }
@@ -40,6 +59,9 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
     !IDEMPOTENCY_KEY_PATTERN.test(body.idempotencyKey)
   ) {
     return c.json({ error: "idempotencyKey is invalid" }, 400);
+  }
+  if (body.offer !== undefined && body.offer !== "trial") {
+    return c.json({ error: "offer is invalid" }, 400);
   }
 
   const origin = new URL(c.req.url).origin;
@@ -53,6 +75,7 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
       userId: c.get("currentUser").id,
       name: body.name,
       idempotencyKey: body.idempotencyKey,
+      trial: body.offer === "trial",
       successUrl: (projectId) =>
         `${origin}/projects/new/complete?request=${encodeURIComponent(projectId)}`,
       cancelUrl: `${origin}/projects/new?acquisition=cancel`,
@@ -71,6 +94,11 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
         reason: result.error,
       });
       return c.json({ error: "Creation is temporarily unavailable" }, 503);
+    case PROJECT_CREATION_TRIAL_UNAVAILABLE_ERROR:
+      return c.json(
+        { error: "Free trial is not available", code: "trial_unavailable" },
+        409,
+      );
     default:
       return c.json({ error: "Failed to start project creation" }, 500);
   }

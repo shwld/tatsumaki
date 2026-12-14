@@ -1,13 +1,19 @@
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { PermissionDenied } from "../components/permission-denied";
 import { ProjectCreateForm } from "../components/project-create-form";
+import { Button } from "../components/ui/button";
 import { useAuthError } from "../contexts/auth-error-context";
 import { isAuthError, isForbiddenError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
 import type { FieldErrors } from "../types/form";
+
+type Offer =
+  | { status: "loading" }
+  | { status: "failed" }
+  | { status: "ready"; trialDays: number | null };
 
 export function ProjectCreateScreen() {
   const { t } = useTranslation();
@@ -23,6 +29,31 @@ export function ProjectCreateScreen() {
   const idempotencyKeyRef = useRef(crypto.randomUUID());
   const [searchParams] = useSearchParams();
   const acquisitionCancelled = searchParams.get("acquisition") === "cancel";
+  const [offer, setOffer] = useState<Offer>({ status: "loading" });
+  const trialDays = offer.status === "ready" ? offer.trialDays : null;
+
+  // Submitting before the offer is known could start a charge the user was not told about.
+  const loadOffer = useCallback(async (): Promise<void> => {
+    setOffer({ status: "loading" });
+    try {
+      const response = await fetch("/api/project-creation-requests/offer");
+      if (isAuthError(response.status)) {
+        notifySessionExpired();
+      }
+      if (!response.ok) {
+        setOffer({ status: "failed" });
+        return;
+      }
+      const data = (await response.json()) as { trialDays: number | null };
+      setOffer({ status: "ready", trialDays: data.trialDays });
+    } catch {
+      setOffer({ status: "failed" });
+    }
+  }, [notifySessionExpired]);
+
+  useEffect(() => {
+    void loadOffer();
+  }, [loadOffer]);
 
   const handleNameChange = (value: string) => {
     idempotencyKeyRef.current = crypto.randomUUID();
@@ -36,12 +67,24 @@ export function ProjectCreateScreen() {
       body: JSON.stringify({
         name,
         idempotencyKey: idempotencyKeyRef.current,
+        ...(trialDays === null ? {} : { offer: "trial" }),
       }),
     });
     if (!response.ok) {
       if (isAuthError(response.status)) {
         notifySessionExpired();
         return;
+      }
+      if (response.status === 409) {
+        const body = (await response
+          .clone()
+          .json()
+          .catch(() => null)) as { code?: string } | null;
+        if (body?.code === "trial_unavailable") {
+          setOffer({ status: "ready", trialDays: null });
+          setRequestError(t("projectCreateScreen.trial.unavailable"));
+          return;
+        }
       }
       const errorMessage = await parseErrorMessage(response);
       if (response.status === 400) {
@@ -71,7 +114,7 @@ export function ProjectCreateScreen() {
 
   const submitProject = async () => {
     retryRequestRef.current = submitProject;
-    if (submitLockRef.current) {
+    if (submitLockRef.current || offer.status !== "ready") {
       return;
     }
     setFieldErrors({});
@@ -176,11 +219,32 @@ export function ProjectCreateScreen() {
             {t("projectCreateScreen.acquisitionCancelled")}
           </p>
         ) : null}
+        {trialDays === null ? null : (
+          <p className="mt-4 text-sm text-gray-700">
+            {t("projectCreateScreen.trial.description", { days: trialDays })}
+          </p>
+        )}
+        {offer.status === "failed" ? (
+          <div className="mt-4 space-y-2">
+            <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+              {t("projectCreateScreen.trial.checkFailed")}
+            </p>
+            <Button variant="secondary" onClick={() => void loadOffer()}>
+              {t("projectCreateScreen.permission.retry")}
+            </Button>
+          </div>
+        ) : null}
         <ProjectCreateForm
           name={name}
           fieldErrors={fieldErrors}
           requestError={requestError}
           isSubmitting={isSubmitting}
+          isUnavailable={offer.status !== "ready"}
+          submitLabel={
+            trialDays === null
+              ? undefined
+              : t("projectCreateScreen.trial.submit", { days: trialDays })
+          }
           onNameChange={handleNameChange}
           onSubmit={handleSubmit}
         />
