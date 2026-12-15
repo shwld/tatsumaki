@@ -105,6 +105,7 @@ export type Bindings = {
   GTM_CONTAINER_ID?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  ONBOARDING_CHALLENGE_BYPASS?: string;
   ONBOARDING_RATE_LIMITER?: RateLimit;
   API_KEY_RATE_LIMITER?: RateLimit;
   OAUTH_REGISTER_RATE_LIMITER?: RateLimit;
