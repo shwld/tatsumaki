@@ -58,6 +58,10 @@ bun run wrangler secret put TURNSTILE_SECRET_KEY --name <worker-name>
 
 3. サーバーは Siteverify の結果の `hostname` と `action` を照合する。ページのホスト名がウィジェットのホスト名配下にあること
 
+### staging で Turnstile を使わずに登録する
+
+staging の Worker だけ、変数 `ONBOARDING_CHALLENGE_BYPASS=true` を設定すると、Turnstile の site key と secret が無くても登録できる。本番の Worker には設定しない。本番に引き継ぐと、secret の設定漏れが無検証の公開登録になるため。site key と secret の両方がある場合はこの変数があっても検証する。
+
 secret の追加は即時に反映され、再 deploy は不要。deploy は `--keep-vars` で行うため、設定値は消えない。
 
 ## バイパス経路の確認

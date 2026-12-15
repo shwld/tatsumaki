@@ -14,6 +14,7 @@ type MutableEnv = {
   ENTITLEMENT_MODE?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  ONBOARDING_CHALLENGE_BYPASS?: string;
 };
 const mutableEnv = env as unknown as MutableEnv;
 
@@ -40,6 +41,7 @@ describe("onboarding route", () => {
     delete mutableEnv.ENTITLEMENT_MODE;
     delete mutableEnv.TURNSTILE_SITE_KEY;
     delete mutableEnv.TURNSTILE_SECRET_KEY;
+    delete mutableEnv.ONBOARDING_CHALLENGE_BYPASS;
   });
 
   afterEach(() => {
@@ -163,6 +165,26 @@ describe("onboarding route", () => {
       code: "ONBOARDING_UNAVAILABLE",
     });
     expect(await userRows("github|new-4")).toHaveLength(0);
+  });
+
+  it("registers without a challenge on a hosted deployment that opts out (staging)", async () => {
+    mutableEnv.ENTITLEMENT_MODE = "control-plane";
+    mutableEnv.ONBOARDING_CHALLENGE_BYPASS = "true";
+
+    const response = await post("github|new-bypass", { acceptedTerms: true });
+    expect(response.status).toBe(200);
+    expect(await userRows("github|new-bypass")).toHaveLength(1);
+  });
+
+  it("still enforces Turnstile on a hosted deployment when keys are configured, even with the bypass set", async () => {
+    mutableEnv.ENTITLEMENT_MODE = "control-plane";
+    mutableEnv.ONBOARDING_CHALLENGE_BYPASS = "true";
+    mutableEnv.TURNSTILE_SITE_KEY = "site-key";
+    mutableEnv.TURNSTILE_SECRET_KEY = "secret-key";
+
+    const response = await post("github|new-bypass-2", { acceptedTerms: true });
+    expect(response.status).toBe(403);
+    expect(await userRows("github|new-bypass-2")).toHaveLength(0);
   });
 
   describe("with Turnstile configured", () => {
