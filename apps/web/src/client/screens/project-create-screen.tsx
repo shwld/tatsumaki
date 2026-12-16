@@ -1,4 +1,4 @@
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
@@ -9,8 +9,24 @@ import { isAuthError, isForbiddenError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
 import type { FieldErrors } from "../types/form";
 
+type ProviderNotice = { text: string; url: string };
+
+type Offer =
+  | { status: "loading" }
+  | { status: "failed" }
+  | {
+      status: "ready";
+      offerId: string | null;
+      /** The language the offer was shown in. */
+      locale: "ja" | "en";
+      notice: ProviderNotice | null;
+      /** The notice replaced one the user had already acted on. */
+      changed: boolean;
+    };
+
 export function ProjectCreateScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage === "en" ? "en" : "ja";
   const navigate = useNavigate();
   const { notifySessionExpired } = useAuthError();
   const [name, setName] = useState("");
@@ -23,6 +39,43 @@ export function ProjectCreateScreen() {
   const idempotencyKeyRef = useRef(crypto.randomUUID());
   const [searchParams] = useSearchParams();
   const acquisitionCancelled = searchParams.get("acquisition") === "cancel";
+  const [offer, setOffer] = useState<Offer>({ status: "loading" });
+  const offerRequestRef = useRef(0);
+
+  const loadOffer = useCallback(async (): Promise<void> => {
+    const request = ++offerRequestRef.current;
+    const isSuperseded = () => request !== offerRequestRef.current;
+    setOffer({ status: "loading" });
+    try {
+      const response = await fetch(
+        `/api/project-creation-requests/offer?locale=${locale}`,
+      );
+      if (isAuthError(response.status)) {
+        notifySessionExpired();
+      }
+      if (!response.ok) {
+        if (!isSuperseded()) setOffer({ status: "failed" });
+        return;
+      }
+      const data = (await response.json()) as {
+        offer: (ProviderNotice & { id: string }) | null;
+      };
+      if (isSuperseded()) return;
+      setOffer({
+        status: "ready",
+        locale,
+        offerId: data.offer?.id ?? null,
+        notice: data.offer,
+        changed: false,
+      });
+    } catch {
+      if (!isSuperseded()) setOffer({ status: "failed" });
+    }
+  }, [notifySessionExpired, locale]);
+
+  useEffect(() => {
+    void loadOffer();
+  }, [loadOffer]);
 
   const handleNameChange = (value: string) => {
     idempotencyKeyRef.current = crypto.randomUUID();
@@ -36,12 +89,34 @@ export function ProjectCreateScreen() {
       body: JSON.stringify({
         name,
         idempotencyKey: idempotencyKeyRef.current,
+        ...(offer.status === "ready" && offer.offerId !== null
+          ? { offerId: offer.offerId, locale: offer.locale }
+          : {}),
       }),
     });
     if (!response.ok) {
       if (isAuthError(response.status)) {
         notifySessionExpired();
         return;
+      }
+      if (response.status === 409) {
+        const body = (await response
+          .clone()
+          .json()
+          .catch(() => null)) as {
+          code?: string;
+          notice?: ProviderNotice;
+        } | null;
+        if (body?.code === "offer_unavailable" && body.notice) {
+          setOffer({
+            status: "ready",
+            locale,
+            offerId: null,
+            notice: body.notice,
+            changed: true,
+          });
+          return;
+        }
       }
       const errorMessage = await parseErrorMessage(response);
       if (response.status === 400) {
@@ -110,6 +185,12 @@ export function ProjectCreateScreen() {
             .json()
             .catch(() => null)) as { code?: string } | null;
           if (body?.code === "acquisition_required") {
+            // Without the offer the user would move on to terms they were not shown.
+            if (offer.status !== "ready") {
+              setRequestError(t("projectCreateScreen.offerCheckFailed"));
+              if (offer.status === "failed") void loadOffer();
+              return;
+            }
             await startAcquisition();
             return;
           }
@@ -174,6 +255,21 @@ export function ProjectCreateScreen() {
         {acquisitionCancelled ? (
           <p className="mt-4 text-sm text-gray-700" role="status">
             {t("projectCreateScreen.acquisitionCancelled")}
+          </p>
+        ) : null}
+        {offer.status === "ready" && offer.notice ? (
+          <p
+            className="mt-4 text-sm"
+            role={offer.changed ? "alert" : undefined}
+          >
+            <a
+              className="ui-link ui-focus"
+              href={offer.notice.url}
+              rel="noreferrer noopener"
+              target="_blank"
+            >
+              {offer.notice.text}
+            </a>
           </p>
         ) : null}
         <ProjectCreateForm

@@ -11,6 +11,11 @@ import { projectsRoute } from "../src/presentation/routes/projects";
 import { resetDatabase } from "./helpers/db";
 
 const ORIGIN = "https://tatsumaki.example";
+const NOTICE = {
+  text: "provider text",
+  url: "https://provider.example/terms",
+};
+const OFFER = { id: "offer-1", ...NOTICE };
 
 const buildApp = (userId: string) => {
   const app = new Hono<Env>();
@@ -31,6 +36,7 @@ type Fake = {
   creationDenied: boolean;
   invitationFail: boolean;
   invitationDenied: boolean;
+  offerUnavailable: boolean;
 };
 
 const setup = () => {
@@ -42,6 +48,7 @@ const setup = () => {
     creationDenied: false,
     invitationFail: false,
     invitationDenied: false,
+    offerUnavailable: false,
   };
   const startInvitationAcquisition = vi.fn(
     async (input: {
@@ -65,6 +72,15 @@ const setup = () => {
     if (fake.acquisitionFail) throw new Error("down");
     return { url: "https://provider.example/session" };
   });
+  const getCreationOffer = vi.fn(async () => {
+    if (fake.fail) throw new Error("down");
+    return { offer: OFFER };
+  });
+  const startOfferedAcquisition = vi.fn(async () =>
+    fake.offerUnavailable
+      ? { status: "unavailable", notice: NOTICE }
+      : { status: "redirect", url: "https://provider.example/offered" },
+  );
   const getProjectEntitlement = vi.fn(
     async ({ projectId }: { projectId: string }) => {
       if (fake.fail) throw new Error("down");
@@ -98,6 +114,8 @@ const setup = () => {
       getProjectEntitlement,
       getCreationEligibility,
       startCreationAcquisition: startAcquisition,
+      getCreationOffer,
+      startOfferedAcquisition,
       startInvitationAcquisition,
       recordProjectCreationOutcome,
     },
@@ -117,8 +135,17 @@ const setup = () => {
       },
       { ...bindings, ...overrides },
     );
+  const get = (path: string, overrides: Partial<Bindings> = {}) =>
+    buildApp("user_1").request(
+      `${ORIGIN}${path}`,
+      {},
+      { ...bindings, ...overrides },
+    );
   return {
     fake,
+    get,
+    getCreationOffer,
+    startOfferedAcquisition,
     startAcquisition,
     startInvitationAcquisition,
     recordProjectCreationOutcome,
@@ -743,5 +770,105 @@ describe("project creation requests", () => {
       code: "acquisition_required",
     });
     expect(await countProjects()).toBe(0);
+  });
+
+  describe("provider offer", () => {
+    const offeredBody = {
+      name: "Alpha",
+      idempotencyKey: "key-12345678",
+      offerId: "offer-1",
+      locale: "en",
+    };
+
+    it("passes the current user and language on", async () => {
+      const { get, getCreationOffer } = setup();
+
+      const response = await get("/project-creation-requests/offer?locale=en");
+
+      expect(await response.json()).toEqual({ offer: OFFER });
+      expect(getCreationOffer).toHaveBeenCalledWith({
+        accountId: "user_1",
+        locale: "en",
+      });
+    });
+
+    it("has nothing to tell without the hosted provider", async () => {
+      const { get, getCreationOffer } = setup();
+
+      const response = await get("/project-creation-requests/offer", {
+        ENTITLEMENT_MODE: "self-hosted",
+        CONTROL_PLANE: undefined,
+      });
+
+      expect(await response.json()).toEqual({ offer: null });
+      expect(getCreationOffer).not.toHaveBeenCalled();
+    });
+
+    it("reports an unreadable offer instead of answering none", async () => {
+      const { fake, get } = setup();
+      fake.fail = true;
+
+      const response = await get("/project-creation-requests/offer");
+
+      expect(response.status).toBe(503);
+    });
+
+    it("does not answer none while the hosted provider is missing", async () => {
+      const { get } = setup();
+
+      const response = await get("/project-creation-requests/offer", {
+        CONTROL_PLANE: undefined,
+      });
+
+      expect(response.status).toBe(503);
+    });
+
+    it("sends the shown offer back and opens nothing else", async () => {
+      const { post, startAcquisition, startOfferedAcquisition } = setup();
+
+      const response = await post(
+        "user_1",
+        "/project-creation-requests",
+        offeredBody,
+      );
+
+      expect(await response.json()).toMatchObject({
+        kind: "redirect",
+        url: "https://provider.example/offered",
+      });
+      expect(startOfferedAcquisition).toHaveBeenCalledWith(
+        expect.objectContaining({ offerId: "offer-1", locale: "en" }),
+      );
+      expect(startAcquisition).not.toHaveBeenCalled();
+    });
+
+    it("passes on why an offer is gone without opening anything else", async () => {
+      const { fake, post, startAcquisition } = setup();
+      fake.offerUnavailable = true;
+
+      const response = await post(
+        "user_1",
+        "/project-creation-requests",
+        offeredBody,
+      );
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        code: "offer_unavailable",
+        notice: NOTICE,
+      });
+      expect(startAcquisition).not.toHaveBeenCalled();
+    });
+
+    it("rejects a malformed offer id", async () => {
+      const { post } = setup();
+
+      const response = await post("user_1", "/project-creation-requests", {
+        ...offeredBody,
+        offerId: "a b",
+      });
+
+      expect(response.status).toBe(400);
+    });
   });
 });

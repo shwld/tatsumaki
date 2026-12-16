@@ -5,7 +5,11 @@ import { hashInvitationLinkToken } from "./invitation-link-crypto";
 import type { Project } from "../../domain/entities/project";
 import type { ProjectCreationRequestRepository } from "../../domain/repositories/project-creation-request-repository";
 import type { ProjectRepository } from "../../domain/repositories/project-repository";
-import type { ProjectCreationAcquisition } from "../ports/project-creation-acquisition";
+import type {
+  ProjectCreationAcquisition,
+  ProviderNotice,
+  ShownOffer,
+} from "../ports/project-creation-acquisition";
 import type {
   ProjectCreationEligibilityGateway,
   ProjectCreationInvitationGateway,
@@ -31,7 +35,8 @@ export type StartProjectCreationError =
 
 export type StartProjectCreationResult =
   | { kind: "redirect"; projectId: string; url: string }
-  | { kind: "ready"; projectId: string };
+  | { kind: "ready"; projectId: string }
+  | { kind: "offer_unavailable"; notice: ProviderNotice };
 
 type StartDeps = {
   requests: ProjectCreationRequestRepository;
@@ -45,6 +50,7 @@ export async function startProjectCreation(
     userId: string;
     name: string;
     idempotencyKey: string;
+    offer: ShownOffer | null;
     successUrl: (projectId: string) => string;
     cancelUrl: string;
   },
@@ -90,7 +96,7 @@ export async function startProjectCreation(
   }
 
   try {
-    const session = await deps.acquisition.start({
+    const acquisitionInput = {
       accountId: input.userId,
       projectId: request.projectId,
       requestedAt: requestedAt(request.createdAt),
@@ -98,7 +104,17 @@ export async function startProjectCreation(
       requestId: request.acquisitionRequestId,
       successUrl: input.successUrl(request.projectId),
       cancelUrl: input.cancelUrl,
-    });
+    };
+    const session =
+      input.offer === null
+        ? await deps.acquisition.start(acquisitionInput)
+        : await deps.acquisition.startOffered({
+            ...acquisitionInput,
+            ...input.offer,
+          });
+    if ("notice" in session) {
+      return ok({ kind: "offer_unavailable", notice: session.notice });
+    }
     return ok({
       kind: "redirect",
       projectId: request.projectId,

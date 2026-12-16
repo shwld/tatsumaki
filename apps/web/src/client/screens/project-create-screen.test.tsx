@@ -1,9 +1,20 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthErrorProvider } from "../contexts/auth-error-context";
+import i18n from "i18next";
 import { ProjectCreateScreen } from "./project-create-screen";
+
+let offer: { id: string; text: string; url: string } | null = null;
+const offerResponses: number[] = [];
+const requestFetch = vi.fn<typeof fetch>();
 
 function renderScreen() {
   return render(
@@ -31,18 +42,36 @@ function createDeferredResponse() {
 
 describe("ProjectCreateScreen", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn());
+    offer = null;
+    offerResponses.length = 0;
+    requestFetch.mockReset();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).startsWith("/api/project-creation-requests/offer")
+          ? Promise.resolve(
+              new Response(JSON.stringify({ offer }), {
+                status: offerResponses.shift() ?? 200,
+              }),
+            )
+          : requestFetch(input, init),
+      ),
+    );
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
+  const offerLoaded = () =>
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
   it("shows loading state and prevents duplicate submissions while creating", async () => {
     const deferred = createDeferredResponse();
-    vi.mocked(fetch).mockReturnValue(deferred.promise);
+    requestFetch.mockReturnValue(deferred.promise);
 
     renderScreen();
+    await offerLoaded();
 
     fireEvent.change(screen.getByLabelText("プロジェクト名"), {
       target: { value: "Alpha" },
@@ -54,7 +83,7 @@ describe("ProjectCreateScreen", () => {
     fireEvent.submit(form!);
     fireEvent.submit(form!);
 
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(requestFetch).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "作成中..." })).toBeDisabled();
     expect(screen.getByLabelText("プロジェクト名")).toBeDisabled();
 
@@ -81,7 +110,7 @@ describe("ProjectCreateScreen", () => {
   });
 
   it("restores form controls after a failed request", async () => {
-    vi.mocked(fetch).mockResolvedValue(
+    requestFetch.mockResolvedValue(
       new Response(JSON.stringify({ error: "Server exploded" }), {
         status: 500,
         headers: { "content-type": "application/json" },
@@ -89,6 +118,7 @@ describe("ProjectCreateScreen", () => {
     );
 
     renderScreen();
+    await offerLoaded();
 
     fireEvent.change(screen.getByLabelText("プロジェクト名"), {
       target: { value: "Alpha" },
@@ -105,8 +135,9 @@ describe("ProjectCreateScreen", () => {
     expect(screen.getByLabelText("プロジェクト名")).toBeEnabled();
   });
 
-  it("shows inline field error for empty project name", () => {
+  it("shows inline field error for empty project name", async () => {
     renderScreen();
+    await offerLoaded();
 
     fireEvent.submit(screen.getByLabelText("プロジェクト名").closest("form")!);
 
@@ -124,7 +155,7 @@ describe("ProjectCreateScreen", () => {
   });
 
   it("displays 400 error as field-level error beneath the input", async () => {
-    vi.mocked(fetch).mockResolvedValue(
+    requestFetch.mockResolvedValue(
       new Response(JSON.stringify({ error: "Project name is required" }), {
         status: 400,
         headers: { "content-type": "application/json" },
@@ -132,6 +163,7 @@ describe("ProjectCreateScreen", () => {
     );
 
     renderScreen();
+    await offerLoaded();
 
     fireEvent.change(screen.getByLabelText("プロジェクト名"), {
       target: { value: " " },
@@ -146,7 +178,7 @@ describe("ProjectCreateScreen", () => {
 
   it("displays server 400 field error inline and focuses the field", async () => {
     // Simulate a case where client-side validation passes but server returns 400
-    vi.mocked(fetch).mockResolvedValue(
+    requestFetch.mockResolvedValue(
       new Response(JSON.stringify({ error: "Project name is required" }), {
         status: 400,
         headers: { "content-type": "application/json" },
@@ -154,6 +186,7 @@ describe("ProjectCreateScreen", () => {
     );
 
     renderScreen();
+    await offerLoaded();
 
     fireEvent.change(screen.getByLabelText("プロジェクト名"), {
       target: { value: "A" },
@@ -178,7 +211,7 @@ describe("ProjectCreateScreen", () => {
   });
 
   it("preserves input value after validation error and allows resubmission", async () => {
-    vi.mocked(fetch)
+    requestFetch
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ error: "Project name is required" }), {
           status: 400,
@@ -196,6 +229,7 @@ describe("ProjectCreateScreen", () => {
       );
 
     renderScreen();
+    await offerLoaded();
 
     fireEvent.change(screen.getByLabelText("プロジェクト名"), {
       target: { value: "ValidName" },
@@ -223,6 +257,7 @@ describe("ProjectCreateScreen", () => {
 
   it("shows error border on the input when field error exists", async () => {
     renderScreen();
+    await offerLoaded();
 
     fireEvent.submit(screen.getByLabelText("プロジェクト名").closest("form")!);
 
@@ -256,7 +291,7 @@ describe("ProjectCreateScreen", () => {
     };
 
     it("redirects to the provider when direct creation requires acquisition", async () => {
-      vi.mocked(fetch)
+      requestFetch
         .mockResolvedValueOnce(
           json({ error: "pay first", code: "acquisition_required" }, 409),
         )
@@ -272,13 +307,14 @@ describe("ProjectCreateScreen", () => {
         );
 
       renderScreen();
+      await offerLoaded();
       submitName("Alpha");
 
       await waitFor(() =>
         expect(assign).toHaveBeenCalledWith("https://provider.example/session"),
       );
-      const [, init] = vi.mocked(fetch).mock.calls[1];
-      expect(vi.mocked(fetch).mock.calls[1][0]).toBe(
+      const [, init] = requestFetch.mock.calls[1];
+      expect(requestFetch.mock.calls[1][0]).toBe(
         "/api/project-creation-requests",
       );
       expect(JSON.parse(String(init?.body))).toEqual({
@@ -288,24 +324,179 @@ describe("ProjectCreateScreen", () => {
     });
 
     it("reuses the idempotency key for a retry with the same name", async () => {
-      vi.mocked(fetch)
+      requestFetch
         .mockResolvedValueOnce(json({ code: "acquisition_required" }, 409))
         .mockResolvedValueOnce(json({ error: "down" }, 503))
         .mockResolvedValueOnce(json({ code: "acquisition_required" }, 409))
         .mockResolvedValueOnce(json({ error: "down" }, 503));
 
       renderScreen();
+      await offerLoaded();
       submitName("Alpha");
       await screen.findByText("down");
       fireEvent.submit(
         screen.getByLabelText("プロジェクト名").closest("form")!,
       );
-      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+      await waitFor(() => expect(requestFetch).toHaveBeenCalledTimes(4));
 
       const keyOf = (index: number) =>
-        JSON.parse(String(vi.mocked(fetch).mock.calls[index][1]?.body))
+        JSON.parse(String(requestFetch.mock.calls[index][1]?.body))
           .idempotencyKey;
       expect(keyOf(3)).toBe(keyOf(1));
+    });
+  });
+
+  describe("provider offer", () => {
+    const assign = vi.fn();
+    const json = (body: unknown, status: number) =>
+      new Response(JSON.stringify(body), { status });
+    const terms = "https://provider.example/terms";
+
+    beforeEach(() => {
+      offer = { id: "offer-1", text: "provider offer text", url: terms };
+      vi.stubGlobal("location", { ...window.location, assign });
+    });
+
+    afterEach(() => {
+      assign.mockReset();
+    });
+
+    const submit = () => {
+      fireEvent.change(screen.getByLabelText("プロジェクト名"), {
+        target: { value: "Alpha" },
+      });
+      fireEvent.submit(
+        screen.getByLabelText("プロジェクト名").closest("form")!,
+      );
+    };
+
+    const sent = () =>
+      JSON.parse(String(requestFetch.mock.calls.at(-1)?.[1]?.body));
+
+    it("shows the provider text and sends its id back", async () => {
+      requestFetch
+        .mockResolvedValueOnce(json({ code: "acquisition_required" }, 409))
+        .mockResolvedValueOnce(
+          json({ kind: "redirect", url: "https://provider.example/o" }, 201),
+        );
+
+      renderScreen();
+      expect(
+        await screen.findByRole("link", { name: "provider offer text" }),
+      ).toHaveAttribute("href", terms);
+      submit();
+
+      await waitFor(() =>
+        expect(assign).toHaveBeenCalledWith("https://provider.example/o"),
+      );
+      expect(sent()).toMatchObject({ offerId: "offer-1", locale: "ja" });
+    });
+
+    it("stops and shows the new text when the offer is gone", async () => {
+      requestFetch
+        .mockResolvedValueOnce(json({ code: "acquisition_required" }, 409))
+        .mockResolvedValueOnce(
+          json(
+            {
+              code: "offer_unavailable",
+              notice: { text: "provider refusal text", url: terms },
+            },
+            409,
+          ),
+        );
+
+      renderScreen();
+      await screen.findByRole("link", { name: "provider offer text" });
+      submit();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "provider refusal text",
+      );
+      expect(screen.queryByText("provider offer text")).toBeNull();
+      expect(assign).not.toHaveBeenCalled();
+      expect(requestFetch).toHaveBeenCalledTimes(2);
+
+      fireEvent.change(screen.getByLabelText("プロジェクト名"), {
+        target: { value: "" },
+      });
+      fireEvent.submit(
+        screen.getByLabelText("プロジェクト名").closest("form")!,
+      );
+      expect(screen.getByText("provider refusal text")).toBeVisible();
+    });
+
+    it("ignores a late answer for the previous language", async () => {
+      let answerJapanese!: (response: Response) => void;
+      vi.mocked(fetch).mockImplementation((input) =>
+        String(input).endsWith("locale=ja")
+          ? new Promise<Response>((resolve) => {
+              answerJapanese = resolve;
+            })
+          : Promise.resolve(
+              json({ offer: { id: "en", text: "english", url: terms } }, 200),
+            ),
+      );
+
+      renderScreen();
+      await act(() => i18n.changeLanguage("en"));
+      await screen.findByRole("link", { name: "english" });
+      answerJapanese(
+        json({ offer: { id: "ja", text: "japanese", url: terms } }, 200),
+      );
+      await offerLoaded();
+
+      expect(screen.queryByText("japanese")).toBeNull();
+      await act(() => i18n.changeLanguage("ja"));
+    });
+
+    it("does not start an acquisition until the offer can be read", async () => {
+      offerResponses.push(503);
+      requestFetch.mockResolvedValueOnce(
+        json({ code: "acquisition_required" }, 409),
+      );
+
+      renderScreen();
+      await offerLoaded();
+      submit();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "もう一度お試しください",
+      );
+      await screen.findByRole("link", { name: "provider offer text" });
+      expect(requestFetch).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText("プロジェクト名")).toHaveValue("Alpha");
+    });
+    it("does not wait for the offer to create directly", async () => {
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        String(input).startsWith("/api/project-creation-requests/offer")
+          ? new Promise<Response>(() => {})
+          : requestFetch(input, init),
+      );
+      requestFetch.mockResolvedValueOnce(
+        json({ project: { id: "p1", name: "Alpha" } }, 201),
+      );
+
+      renderScreen();
+      submit();
+
+      expect(
+        await screen.findByRole("heading", { name: "プロジェクト" }),
+      ).toBeVisible();
+    });
+
+    it("creates directly when the offer cannot be read", async () => {
+      offerResponses.push(503);
+      requestFetch.mockResolvedValueOnce(
+        json({ project: { id: "p1", name: "Alpha" } }, 201),
+      );
+
+      renderScreen();
+      await offerLoaded();
+      submit();
+
+      expect(
+        await screen.findByRole("heading", { name: "プロジェクト" }),
+      ).toBeVisible();
     });
   });
 });
