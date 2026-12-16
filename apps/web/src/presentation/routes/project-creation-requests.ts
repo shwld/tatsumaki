@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { INVALID_PROJECT_NAME_ERROR } from "../../application/usecases/create-project";
 import {
   completeProjectCreation,
+  logProviderFailure,
   PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR,
   PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR,
   PROJECT_CREATION_INVITATION_UNAVAILABLE_ERROR,
@@ -39,8 +40,8 @@ projectCreationRequestsRoute.get(
         locale: c.req.query("locale") === "en" ? "en" : "ja",
       });
       return c.json(offer);
-    } catch {
-      console.error("Project creation offer unavailable");
+    } catch (error) {
+      logProviderFailure("offer", error);
       return c.json({ error: "Creation is temporarily unavailable" }, 503);
     }
   },

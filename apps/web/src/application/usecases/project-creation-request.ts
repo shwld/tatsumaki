@@ -38,6 +38,14 @@ export type StartProjectCreationResult =
   | { kind: "ready"; projectId: string }
   | { kind: "offer_unavailable"; notice: ProviderNotice };
 
+/** The error's message is left out because a provider may name a customer in it. */
+export function logProviderFailure(step: string, error: unknown): void {
+  console.error("Project creation provider call failed", {
+    step,
+    errorType: error instanceof Error ? error.name : "unknown",
+  });
+}
+
 type StartDeps = {
   requests: ProjectCreationRequestRepository;
   eligibility: ProjectCreationEligibilityGateway;
@@ -85,7 +93,8 @@ export async function startProjectCreation(
       accountId: request.requesterUserId,
       requestedAt: requestedAt(request.createdAt),
     });
-  } catch {
+  } catch (error) {
+    logProviderFailure("eligibility", error);
     return err(PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR);
   }
   if (eligibility.status === "allowed")
@@ -120,7 +129,8 @@ export async function startProjectCreation(
       projectId: request.projectId,
       url: session.url,
     });
-  } catch {
+  } catch (error) {
+    logProviderFailure("acquisition", error);
     return err(PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR);
   }
 }
@@ -171,7 +181,8 @@ export async function startInvitedProjectCreation(
       projectName: request.name,
       requestedAt: requestedAt(request.createdAt),
     });
-  } catch {
+  } catch (error) {
+    logProviderFailure("invitation", error);
     return err(PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR);
   }
   if (eligibility.status !== "denied") return ready;
@@ -249,7 +260,8 @@ export async function completeProjectCreation(
         `${request.createdAt.replace(" ", "T")}Z`,
       ).toISOString(),
     });
-  } catch {
+  } catch (error) {
+    logProviderFailure("completion eligibility", error);
     return err(PROJECT_CREATION_ENTITLEMENT_UNAVAILABLE_ERROR);
   }
   if (eligibility.status === "denied") {
