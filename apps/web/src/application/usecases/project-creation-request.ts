@@ -130,7 +130,10 @@ export async function startProjectCreation(
       url: session.url,
     });
   } catch (error) {
-    logProviderFailure("acquisition", error);
+    logProviderFailure(
+      input.offer === null ? "acquisition" : "offered acquisition",
+      error,
+    );
     return err(PROJECT_CREATION_ACQUISITION_UNAVAILABLE_ERROR);
   }
 }

@@ -246,7 +246,7 @@ describe("project creation requests", () => {
   });
 
   it("logs which provider call failed without the error message", async () => {
-    const { post, startAcquisition } = setup();
+    const { post, startAcquisition, startOfferedAcquisition } = setup();
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     startAcquisition.mockRejectedValueOnce(new TypeError("cus_123"));
 
@@ -260,6 +260,17 @@ describe("project creation requests", () => {
       errorType: "TypeError",
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain("cus_123");
+
+    startOfferedAcquisition.mockRejectedValueOnce(new TypeError("cus_123"));
+    await post("user-1", "/project-creation-requests", {
+      name: "A",
+      idempotencyKey: "key-23456789",
+      offerId: "trial-30d",
+    });
+    expect(log).toHaveBeenCalledWith("Project creation provider call failed", {
+      step: "offered acquisition",
+      errorType: "TypeError",
+    });
     log.mockRestore();
   });
 
