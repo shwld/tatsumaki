@@ -99,6 +99,7 @@ import {
   type StoryMovePlacement,
 } from "../lib/story-reorder";
 import { persistStoryReorder } from "../lib/story-reorder-request";
+import { createSerialSaveQueue } from "../lib/serial-save-queue";
 import {
   projectPlanningPokerCloseApiPath,
   projectPlanningPokerSessionsApiPath,
@@ -243,12 +244,7 @@ export function StoryMultiPanelScreen() {
   const processingStoryIdsRef = useRef<Set<string>>(new Set());
   const needsStatusResyncRef = useRef(false);
   const optimisticStoryRef = useRef<Map<string, Story>>(new Map());
-  const reorderRequestVersionRef = useRef<Record<PanelType, number>>({
-    Done: 0,
-    Current: 0,
-    Backlog: 0,
-    Icebox: 0,
-  });
+  const enqueueDropSaveRef = useRef(createSerialSaveQueue());
 
   // Delete
   const [pendingDeleteStory, setPendingDeleteStory] = useState<Story | null>(
@@ -513,6 +509,7 @@ export function StoryMultiPanelScreen() {
   }, [bootstrapQuery, panelQueries, projectId]);
   const {
     statusMutation,
+    showPanelMove,
     movePanelMutation,
     deleteStoryMutation,
     bulkStatusMutation,
@@ -1069,42 +1066,6 @@ export function StoryMultiPanelScreen() {
     }
   };
 
-  const moveStoryToPanel = async (
-    storyId: string,
-    targetPanel: PanelType,
-  ): Promise<Story | null> => {
-    if (!projectId) return null;
-
-    const originalStory = allStories.find((s) => s.id === storyId);
-    if (!originalStory) return null;
-
-    const plan = planStoryMoveToPanel({
-      story: originalStory,
-      targetPanel,
-      currentIterationId: currentIteration?.id ?? null,
-    });
-    if (!plan.ok) {
-      showToast(
-        "error",
-        t(`storyMultiPanelScreen.moveError.${plan.errorKey}`, plan.errorParams),
-      );
-      return null;
-    }
-
-    setError(null);
-
-    try {
-      return await movePanelMutation.mutateAsync({
-        story: originalStory,
-        targetPanel,
-        plan,
-      });
-    } catch {
-      // Rollback and toast are handled in the mutation hook.
-      return null;
-    }
-  };
-
   // --- Drag-and-drop: cross-panel transfer + within-panel reorder ---
 
   const findPanelByStoryId = useCallback(
@@ -1136,27 +1097,20 @@ export function StoryMultiPanelScreen() {
 
   const persistPanelOrder = async (
     panel: PanelType,
-    reordered: Story[],
+    optimisticReordered: Story[],
     rollbackStories: Story[],
+    isSuperseded: () => boolean,
     move?: { storyId: string; placement: StoryMovePlacement },
-  ) => {
-    if (!projectId) return;
+  ): Promise<boolean> => {
+    if (!projectId) return false;
 
-    const optimisticReordered = reindexStoriesPosition(reordered);
-    const nextRequestVersion =
-      (reorderRequestVersionRef.current[panel] ?? 0) + 1;
-    reorderRequestVersionRef.current[panel] = nextRequestVersion;
-    const isLatestRequest = () =>
-      reorderRequestVersionRef.current[panel] === nextRequestVersion;
-
-    panelQueries.replacePanelStories(panel, optimisticReordered);
-    await persistStoryReorder({
+    return persistStoryReorder({
       projectId,
       sourcePanel: panel,
       optimisticReordered,
       move,
       rollbackStories,
-      isLatestRequest,
+      isLatestRequest: () => !isSuperseded(),
       replacePanelStories: panelQueries.replacePanelStories,
       applyExistingStoriesInPanel: panelQueries.applyExistingStoriesInPanel,
       applyStoryPositions: panelQueries.applyStoryPositions,
@@ -1165,7 +1119,8 @@ export function StoryMultiPanelScreen() {
           panels: [targetPanel],
           refetchType: "none",
         }),
-      setError,
+      // A screen error would replace the board and hide the restored order.
+      setError: (message) => showToast("error", message),
       notifySessionExpired,
       showSuccessToast: () =>
         showToast("success", t("storyMultiPanelScreen.toast.reorderSaved")),
@@ -1173,6 +1128,10 @@ export function StoryMultiPanelScreen() {
         showToast("error", t("storyMultiPanelScreen.toast.reorderFailed")),
     });
   };
+
+  const enqueueDropSave = (
+    save: (isSuperseded: () => boolean) => Promise<boolean>,
+  ) => enqueueDropSaveRef.current(save, () => void panelQueries.refetchAll());
 
   const resolveCombinedGroupLastStoryId = (
     overIdStr: string,
@@ -1254,22 +1213,45 @@ export function StoryMultiPanelScreen() {
         targetPanel === "Current" ||
         targetPanel === "Icebox"
       ) {
-        const movedStory = await moveStoryToPanel(activeId, targetPanel);
-        if (!movedStory) return;
+        const originalStory = allStories.find((s) => s.id === activeId);
+        if (!originalStory) return;
+        const plan = planStoryMoveToPanel({
+          story: originalStory,
+          targetPanel,
+          currentIterationId: currentIteration?.id ?? null,
+        });
+        if (!plan.ok) {
+          showToast(
+            "error",
+            t(
+              `storyMultiPanelScreen.moveError.${plan.errorKey}`,
+              plan.errorParams,
+            ),
+          );
+          return;
+        }
+        setError(null);
 
-        const targetStories =
-          targetPanel === "Backlog"
+        const targetStories = [
+          ...(targetPanel === "Backlog"
             ? groupedStories.Backlog
             : targetPanel === "Current"
               ? currentUnacceptedStories
-              : groupedStories.Icebox;
+              : groupedStories.Icebox),
+        ].sort((a, b) => a.position - b.position);
         const groupLastStoryId = resolveCombinedGroupLastStoryId(
           overIdStr,
           activeId,
           targetPanel,
         );
+        const movedStory: Story = {
+          ...originalStory,
+          status: plan.targetStatus,
+          iterationId: plan.targetIterationId,
+          isIcebox: plan.targetIsIcebox,
+        };
         const { reordered, placement } = insertStoryAtDropTarget(
-          [...targetStories].sort((a, b) => a.position - b.position),
+          targetStories,
           movedStory,
           {
             overId: overIdStr,
@@ -1277,13 +1259,43 @@ export function StoryMultiPanelScreen() {
             groupEndStoryId: groupLastStoryId,
           },
         );
-        if (!placement) return;
-        const rollbackStories = [...targetStories, movedStory].sort(
-          (a, b) => a.position - b.position,
-        );
-        await persistPanelOrder(targetPanel, reordered, rollbackStories, {
-          storyId: movedStory.id,
-          placement,
+        const optimisticReordered = reindexStoriesPosition(reordered);
+        const dropPosition =
+          optimisticReordered.find((s) => s.id === activeId)?.position ??
+          movedStory.position;
+
+        const snapshot = await showPanelMove({
+          movedStory,
+          targetPanel,
+          dropOrder: optimisticReordered,
+        });
+
+        await enqueueDropSave(async (isSuperseded) => {
+          let savedStory: Story;
+          try {
+            savedStory = await movePanelMutation.mutateAsync({
+              story: originalStory,
+              targetPanel,
+              plan,
+              snapshot,
+              dropPosition,
+              isSuperseded,
+            });
+          } catch {
+            // Rollback and toast are handled in the mutation hook.
+            return false;
+          }
+          if (!placement) return true;
+          const rollbackStories = [...targetStories, savedStory].sort(
+            (a, b) => a.position - b.position,
+          );
+          return persistPanelOrder(
+            targetPanel,
+            optimisticReordered,
+            rollbackStories,
+            isSuperseded,
+            { storyId: savedStory.id, placement },
+          );
         });
       }
       // Done panel is read-only.
@@ -1332,7 +1344,17 @@ export function StoryMultiPanelScreen() {
     if (!reordered) return;
 
     const rollbackStories = panelQueries.panels[sourcePanel].stories;
-    await persistPanelOrder(sourcePanel, reordered, rollbackStories);
+    const optimisticReordered = reindexStoriesPosition(reordered);
+    await panelQueries.cancelPanels({ panels: [sourcePanel] });
+    panelQueries.replacePanelStories(sourcePanel, optimisticReordered);
+    await enqueueDropSave((isSuperseded) =>
+      persistPanelOrder(
+        sourcePanel,
+        optimisticReordered,
+        rollbackStories,
+        isSuperseded,
+      ),
+    );
   };
 
   const [dragState, setDragState] = useState<StoryDragState>(

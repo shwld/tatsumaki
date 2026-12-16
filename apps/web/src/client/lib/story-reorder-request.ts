@@ -15,6 +15,7 @@ type PersistStoryReorderInput = {
    */
   move?: { storyId: string; placement: StoryMovePlacement };
   rollbackStories: Story[];
+  /** A response older than a later drop is not applied; a failure still is. */
   isLatestRequest: () => boolean;
   replacePanelStories: (panel: PanelType, stories: Story[]) => void;
   applyExistingStoriesInPanel: (panel: PanelType, stories: Story[]) => void;
@@ -45,7 +46,7 @@ export async function persistStoryReorder({
   showSuccessToast,
   showErrorToast,
   fetchImpl = fetch,
-}: PersistStoryReorderInput): Promise<void> {
+}: PersistStoryReorderInput): Promise<boolean> {
   try {
     const response = await fetchImpl(
       `${projectStoriesApiPath(projectId)}/reorder`,
@@ -60,25 +61,24 @@ export async function persistStoryReorder({
       },
     );
 
-    if (!isLatestRequest()) {
-      return;
-    }
-
     if (!response.ok) {
       if (isAuthError(response.status)) {
         notifySessionExpired();
-        return;
+        return false;
       }
       replacePanelStories(sourcePanel, rollbackStories);
       setError(await parseErrorMessage(response));
-      return;
+      return false;
+    }
+    if (!isLatestRequest()) {
+      return true;
     }
 
     const data = (await response.json()) as Partial<StoriesResponse> & {
       positions?: Array<{ id: string; position: number }>;
     };
     if (!isLatestRequest()) {
-      return;
+      return true;
     }
     if (Array.isArray(data.stories)) {
       // Reorder response can include off-screen stories; only sync already visible rows.
@@ -91,11 +91,10 @@ export async function persistStoryReorder({
     }
     showSuccessToast();
     await invalidatePanel(sourcePanel);
+    return true;
   } catch {
-    if (!isLatestRequest()) {
-      return;
-    }
     replacePanelStories(sourcePanel, rollbackStories);
     showErrorToast();
+    return false;
   }
 }

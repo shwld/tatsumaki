@@ -115,3 +115,165 @@ describe("StoryMultiPanelScreen cross-panel drop", () => {
     });
   });
 });
+
+describe("StoryMultiPanelScreen drop before the server responds", () => {
+  // The dragged story's stored position would put it at the top of Backlog.
+  const stories = [
+    story("iced", 1, true),
+    story("backlog-1", 2, false),
+    story("backlog-2", 3, false),
+  ];
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(
+      "tatsumaki:panel-visibility",
+      JSON.stringify({
+        Done: false,
+        Current: false,
+        Backlog: true,
+        Icebox: true,
+      }),
+    );
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  const renderHeldSaves = async () => {
+    const base = createStoryMultiPanelFetchMock({ stories });
+    const saves: {
+      method: string;
+      body: unknown;
+      respond: (body: unknown, status?: number) => Promise<void>;
+    }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string | URL | Request, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        if (method === "GET") return base(input, init);
+        return new Promise<Response>((resolve) => {
+          saves.push({
+            method,
+            body: JSON.parse(String(init?.body)),
+            respond: async (body, status = 200) => {
+              await act(async () => {
+                resolve(Response.json(body, { status }));
+              });
+            },
+          });
+        });
+      }),
+    );
+    renderStoryMultiPanel();
+    await screen.findByText("backlog-2");
+    await screen.findByText("iced");
+    return saves;
+  };
+
+  const drop = async (activeId: string, overId: string) => {
+    await act(async () => {
+      dnd.onDragEnd?.({
+        active: { id: activeId },
+        over: { id: overId, data: { current: {} } },
+      } as unknown as DragEndEvent);
+    });
+  };
+
+  const expectRowOrder = (...ids: string[]) =>
+    waitFor(() =>
+      expect(
+        screen
+          .getAllByText(/^(iced|backlog-1|backlog-2)$/)
+          .map((element) => element.textContent),
+      ).toEqual(ids),
+    );
+
+  const movedStory = { ...stories[0], isIcebox: false };
+  const savedPositions = {
+    positions: [
+      { id: "backlog-1", position: 2 },
+      { id: "iced", position: 3 },
+      { id: "backlog-2", position: 5 },
+    ],
+  };
+
+  it("keeps the dropped position until and after the responses", async () => {
+    const saves = await renderHeldSaves();
+
+    await drop("iced", "backlog-2");
+    await expectRowOrder("backlog-1", "iced", "backlog-2");
+
+    await waitFor(() => expect(saves).toHaveLength(1));
+    await saves[0].respond({ story: movedStory });
+    await waitFor(() => expect(saves).toHaveLength(2));
+    await expectRowOrder("backlog-1", "iced", "backlog-2");
+
+    await saves[1].respond(savedPositions);
+    await expectRowOrder("backlog-1", "iced", "backlog-2");
+  });
+
+  it("restores the order when the move fails", async () => {
+    const saves = await renderHeldSaves();
+
+    await drop("iced", "backlog-2");
+    await waitFor(() => expect(saves).toHaveLength(1));
+    await saves[0].respond({ error: "move failed" }, 500);
+
+    await screen.findByText("move failed");
+    await expectRowOrder("backlog-1", "backlog-2", "iced");
+    expect(saves).toHaveLength(1);
+  });
+
+  it("restores the order when saving the order fails", async () => {
+    const saves = await renderHeldSaves();
+
+    await drop("backlog-2", "backlog-1");
+    await expectRowOrder("backlog-2", "backlog-1", "iced");
+    await waitFor(() => expect(saves).toHaveLength(1));
+    await saves[0].respond({ error: "reorder failed" }, 500);
+
+    await screen.findByText("reorder failed");
+    await expectRowOrder("backlog-1", "backlog-2", "iced");
+  });
+
+  it("saves a second drop after the first and shows it at once", async () => {
+    const saves = await renderHeldSaves();
+
+    await drop("iced", "backlog-2");
+    await expectRowOrder("backlog-1", "iced", "backlog-2");
+    await drop("backlog-2", "backlog-1");
+    await expectRowOrder("backlog-2", "backlog-1", "iced");
+    expect(saves).toHaveLength(1);
+
+    await saves[0].respond({ story: movedStory });
+    await waitFor(() => expect(saves).toHaveLength(2));
+    await expectRowOrder("backlog-2", "backlog-1", "iced");
+    await saves[1].respond(savedPositions);
+    await waitFor(() => expect(saves).toHaveLength(3));
+    await expectRowOrder("backlog-2", "backlog-1", "iced");
+
+    expect(saves.map((save) => save.body)).toEqual([
+      { isIcebox: false },
+      {
+        storyId: "iced",
+        placement: { position: "before", anchorStoryId: "backlog-2" },
+      },
+      { orderedIds: ["backlog-2", "backlog-1", "iced"] },
+    ]);
+  });
+
+  it("drops the queued save when the one before it fails", async () => {
+    const saves = await renderHeldSaves();
+
+    await drop("iced", "backlog-2");
+    await drop("backlog-2", "backlog-1");
+    await waitFor(() => expect(saves).toHaveLength(1));
+    await saves[0].respond({ error: "move failed" }, 500);
+
+    await expectRowOrder("backlog-1", "backlog-2", "iced");
+    expect(saves).toHaveLength(1);
+  });
+});

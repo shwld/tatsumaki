@@ -120,26 +120,28 @@ describe("persistStoryReorder", () => {
     expect(h.showErrorToast).not.toHaveBeenCalled();
   });
 
-  it("ignores stale failure response", async () => {
+  it("reports a failure even when a later drop is waiting", async () => {
     const h = createHarness();
     const fetchImpl = vi.fn(async () => {
-      return new Response(JSON.stringify({ error: "failed" }), {
+      return new Response(JSON.stringify({ error: "reorder failed" }), {
         status: 500,
         headers: { "content-type": "application/json" },
       });
     });
 
-    await persistStoryReorder({
+    const saved = await persistStoryReorder({
       projectId: "project-1",
       ...h,
       isLatestRequest: () => false,
       fetchImpl,
     });
 
-    expect(h.replacePanelStories).not.toHaveBeenCalled();
-    expect(h.setError).not.toHaveBeenCalled();
-    expect(h.showErrorToast).not.toHaveBeenCalled();
-    expect(h.showSuccessToast).not.toHaveBeenCalled();
+    expect(saved).toBe(false);
+    expect(h.replacePanelStories).toHaveBeenCalledWith(
+      "Backlog",
+      h.rollbackStories,
+    );
+    expect(h.setError).toHaveBeenCalledWith("reorder failed");
   });
 
   it("rolls back and sets error for latest non-auth failure", async () => {
