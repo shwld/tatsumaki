@@ -35,7 +35,7 @@ function htmlResponse(body: string, status = 200, formAction = "'self'") {
       // no-referrer makes browsers send `Origin: null` on the consent form POST,
       // which handleConsentDecision rejects.
       "referrer-policy": "same-origin",
-      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
+      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src https://static.cloudflareinsights.com; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
     },
   });
 }
@@ -55,6 +55,8 @@ function page(
 
 // Browsers apply form-action to the redirect that follows the submission, so
 // the approval's redirect to the client's callback must be allowed here.
+// The own origin is also listed explicitly: 'self' alone was observed to
+// block the same-origin consent POST in Chrome (2026-12-17).
 function redirectSource(redirectUri: string) {
   const { origin, protocol } = new URL(redirectUri);
   return origin === "null" ? protocol : origin;
@@ -156,7 +158,7 @@ export async function renderConsentPage(
 </div>
 </form>`,
     200,
-    `'self' ${redirectSource(authRequest.redirectUri)}`,
+    `'self' ${url.origin} ${redirectSource(authRequest.redirectUri)}`,
   );
 }
 
