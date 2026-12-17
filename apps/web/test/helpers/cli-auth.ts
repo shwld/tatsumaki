@@ -2,6 +2,17 @@ import { SELF } from "cloudflare:test";
 import { expect } from "vitest";
 import { createAuthHeaders } from "./access-jwt";
 
+/**
+ * The client callback URL a consent decision navigates to. The decision is
+ * answered with a 200 page, not a 302, so the browser never treats the
+ * client's redirect chain as part of the form submission.
+ */
+export async function decisionRedirect(response: Response) {
+  if (response.status !== 200) return null;
+  const href = /<a href="([^"]+)"/.exec(await response.text())?.[1];
+  return href ? new URL(href.replaceAll("&amp;", "&")) : null;
+}
+
 /** Loads the consent page for an authorize URL and submits the decision. */
 export async function submitConsent(
   authorizeUrl: URL,
@@ -86,9 +97,8 @@ export async function issueTokens(
     identity,
     origin,
   );
-  expect(authorizeResponse.status).toBe(302);
-  const redirectUrl = new URL(authorizeResponse.headers.get("location") ?? "");
-  const code = redirectUrl.searchParams.get("code");
+  const redirectUrl = await decisionRedirect(authorizeResponse);
+  const code = redirectUrl?.searchParams.get("code");
   expect(code).toBeTruthy();
 
   const tokenResponse = await SELF.fetch(`${origin}/oauth/token`, {
