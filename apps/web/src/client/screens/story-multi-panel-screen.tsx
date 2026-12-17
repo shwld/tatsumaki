@@ -91,6 +91,8 @@ import {
 } from "../lib/story-panel-grouping";
 import { describeStoryMultiPanelDrop } from "../lib/story-multi-panel-drop-allowed";
 import {
+  insertStoryAtPlacement,
+  reorderWithinSlots,
   insertStoryAtDropTarget,
   moveStoryBeforeAnchor,
   moveStoryAfterAnchor,
@@ -211,6 +213,12 @@ function toCreatePayloadPanel(
 }
 
 export function StoryMultiPanelScreen() {
+  const { projectId } = useParams();
+  // Saves still queued for the project being left must not reach the next one.
+  return <ProjectStoryPanels key={projectId} />;
+}
+
+function ProjectStoryPanels() {
   const { t } = useTranslation();
   const { projectId } = useParams();
   const readOnly = useProjectReadOnly();
@@ -1097,7 +1105,7 @@ export function StoryMultiPanelScreen() {
 
   const persistPanelOrder = async (
     panel: PanelType,
-    optimisticReordered: Story[],
+    reordered: Story[],
     rollbackStories: Story[],
     isSuperseded: () => boolean,
     move?: { storyId: string; placement: StoryMovePlacement },
@@ -1107,7 +1115,7 @@ export function StoryMultiPanelScreen() {
     return persistStoryReorder({
       projectId,
       sourcePanel: panel,
-      optimisticReordered,
+      optimisticReordered: reordered,
       move,
       rollbackStories,
       isLatestRequest: () => !isSuperseded(),
@@ -1132,6 +1140,12 @@ export function StoryMultiPanelScreen() {
   const enqueueDropSave = (
     save: (isSuperseded: () => boolean) => Promise<boolean>,
   ) => enqueueDropSaveRef.current(save, () => void panelQueries.refetchAll());
+
+  // Every loaded row of a panel that can be dropped into, filtered ones included.
+  const loadedDropRows = (panel: PanelType) =>
+    panelQueries.panels[panel].stories
+      .filter((story) => panel !== "Current" || story.status !== "Accepted")
+      .sort((a, b) => a.position - b.position);
 
   const resolveCombinedGroupLastStoryId = (
     overIdStr: string,
@@ -1259,15 +1273,20 @@ export function StoryMultiPanelScreen() {
             groupEndStoryId: groupLastStoryId,
           },
         );
-        const optimisticReordered = reindexStoriesPosition(reordered);
+        const loadedRows = loadedDropRows(targetPanel);
+        const dropOrder = placement
+          ? reindexStoriesPosition(
+              insertStoryAtPlacement(loadedRows, movedStory, placement),
+            )
+          : undefined;
         const dropPosition =
-          optimisticReordered.find((s) => s.id === activeId)?.position ??
+          dropOrder?.find((s) => s.id === activeId)?.position ??
           movedStory.position;
 
         const snapshot = await showPanelMove({
           movedStory,
           targetPanel,
-          dropOrder: optimisticReordered,
+          dropOrder,
         });
 
         await enqueueDropSave(async (isSuperseded) => {
@@ -1286,12 +1305,12 @@ export function StoryMultiPanelScreen() {
             return false;
           }
           if (!placement) return true;
-          const rollbackStories = [...targetStories, savedStory].sort(
+          const rollbackStories = [...loadedRows, savedStory].sort(
             (a, b) => a.position - b.position,
           );
           return persistPanelOrder(
             targetPanel,
-            optimisticReordered,
+            reordered,
             rollbackStories,
             isSuperseded,
             { storyId: savedStory.id, placement },
@@ -1344,16 +1363,13 @@ export function StoryMultiPanelScreen() {
     if (!reordered) return;
 
     const rollbackStories = panelQueries.panels[sourcePanel].stories;
-    const optimisticReordered = reindexStoriesPosition(reordered);
+    const displayOrder = reindexStoriesPosition(
+      reorderWithinSlots(loadedDropRows(sourcePanel), reordered),
+    );
     await panelQueries.cancelPanels({ panels: [sourcePanel] });
-    panelQueries.replacePanelStories(sourcePanel, optimisticReordered);
+    panelQueries.replacePanelStories(sourcePanel, displayOrder);
     await enqueueDropSave((isSuperseded) =>
-      persistPanelOrder(
-        sourcePanel,
-        optimisticReordered,
-        rollbackStories,
-        isSuperseded,
-      ),
+      persistPanelOrder(sourcePanel, reordered, rollbackStories, isSuperseded),
     );
   };
 

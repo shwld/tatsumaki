@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  insertStoryAtPlacement,
+  reorderWithinSlots,
   insertStoryAtDropTarget,
   moveStoryAfterAnchor,
   moveStoryBeforeAnchor,
@@ -174,5 +176,35 @@ describe("reindexStoriesPosition", () => {
     expect(result[0]).toBe(stories[0]);
     expect(result[1]).toBe(stories[1]);
     expect(result[2]).toBe(stories[2]);
+  });
+});
+
+describe("insertStoryAtPlacement", () => {
+  const rows = [{ id: "a" }, { id: "hidden" }, { id: "b" }];
+
+  it.each([
+    ["before", "b", ["a", "hidden", "moved", "b"]],
+    ["after", "a", ["a", "moved", "hidden", "b"]],
+  ] as const)("inserts %s the anchor", (position, anchorStoryId, expected) => {
+    expect(
+      insertStoryAtPlacement(
+        rows,
+        { id: "moved" },
+        {
+          position,
+          anchorStoryId,
+        },
+      ).map((row) => row.id),
+    ).toEqual(expected);
+  });
+});
+
+describe("reorderWithinSlots", () => {
+  it("leaves unlisted rows in place", () => {
+    const rows = [{ id: "a" }, { id: "hidden" }, { id: "b" }];
+
+    expect(
+      reorderWithinSlots(rows, [rows[2], rows[0]]).map((row) => row.id),
+    ).toEqual(["b", "hidden", "a"]);
   });
 });

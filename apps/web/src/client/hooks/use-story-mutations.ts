@@ -300,12 +300,15 @@ export function useStoryMutations({
   }: {
     movedStory: Story;
     targetPanel: PanelType;
-    dropOrder: Story[];
+    /** Absent when the drop saves no order. */
+    dropOrder?: Story[];
   }): Promise<PanelRollbackSnapshot> => {
     await panelQueries.cancelPanels({ panels: ALL_PANELS });
     const snapshot = panelQueries.snapshotPanels({ panels: ALL_PANELS });
     panelQueries.applyStoryUpdate(movedStory);
-    panelQueries.replacePanelStories(targetPanel, dropOrder);
+    if (dropOrder) {
+      panelQueries.replacePanelStories(targetPanel, dropOrder);
+    }
     return snapshot;
   };
 
