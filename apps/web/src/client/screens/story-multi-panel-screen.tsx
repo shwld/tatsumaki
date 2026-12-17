@@ -1139,7 +1139,7 @@ function ProjectStoryPanels() {
 
   const enqueueDropSave = (
     save: (isSuperseded: () => boolean) => Promise<boolean>,
-  ) => enqueueDropSaveRef.current(save, () => void panelQueries.refetchAll());
+  ) => enqueueDropSaveRef.current(save, () => panelQueries.refetchAll());
 
   // Every loaded row of a panel that can be dropped into, filtered ones included.
   const loadedDropRows = (panel: PanelType) =>

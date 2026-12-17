@@ -78,4 +78,16 @@ describe("createSerialSaveQueue", () => {
     expect(seen).toEqual([true, false]);
     expect(resync).toHaveBeenCalledTimes(1);
   });
+
+  it("resyncs again when a drop arrives while a resync is running", async () => {
+    const enqueue = createSerialSaveQueue();
+    const refetch = deferred();
+    const resync = vi.fn(() => refetch.promise);
+
+    await enqueue(async () => false, resync);
+    await enqueue(async () => true, resync);
+    refetch.resolve(true);
+
+    expect(resync).toHaveBeenCalledTimes(2);
+  });
 });
