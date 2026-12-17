@@ -35,7 +35,7 @@ function htmlResponse(body: string, status = 200, formAction = "'self'") {
       // no-referrer makes browsers send `Origin: null` on the consent form POST,
       // which handleConsentDecision rejects.
       "referrer-policy": "same-origin",
-      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src https://static.cloudflareinsights.com; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
+      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
     },
   });
 }
@@ -53,13 +53,19 @@ function page(
   );
 }
 
-// Browsers apply form-action to the redirect that follows the submission, so
-// the approval's redirect to the client's callback must be allowed here.
-// The own origin is also listed explicitly: 'self' alone was observed to
-// block the same-origin consent POST in Chrome (2026-12-17).
-function redirectSource(redirectUri: string) {
-  const { origin, protocol } = new URL(redirectUri);
-  return origin === "null" ? protocol : origin;
+// Browsers apply form-action to every hop of a redirect chain that follows a
+// form submission, and the client's callback may itself redirect elsewhere
+// (agent.meta.ai -> muse.ai), so a 302 back to the client cannot be allowed by
+// an origin list. The decision is answered with a page that navigates instead;
+// that navigation is not a form submission.
+function clientRedirectPage(location: string) {
+  const target = escapeHtml(location);
+  return page(
+    "リダイレクト中",
+    `<meta http-equiv="refresh" content="0;url=${target}"><h1>アプリケーションに戻ります</h1><p>自動で移動しない場合は <a href="${target}">こちら</a> を開いてください。</p>`,
+    200,
+    "'none'",
+  );
 }
 
 function errorPage(message: string, status = 400) {
@@ -157,8 +163,6 @@ export async function renderConsentPage(
 <button type="submit" name="decision" value="approve" class="approve">承認</button>
 </div>
 </form>`,
-    200,
-    `'self' ${url.origin} ${redirectSource(authRequest.redirectUri)}`,
   );
 }
 
@@ -221,7 +225,7 @@ export async function handleConsentDecision(
   }
 
   if (decision === "deny") {
-    return Response.redirect(deniedRedirect(authRequest), 302);
+    return clientRedirectPage(deniedRedirect(authRequest));
   }
 
   const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
@@ -234,5 +238,5 @@ export async function handleConsentDecision(
       ...(user.email ? { email: user.email } : {}),
     },
   });
-  return Response.redirect(redirectTo, 302);
+  return clientRedirectPage(redirectTo);
 }

@@ -6,7 +6,11 @@ import { createDb } from "../src/infrastructure/db/client";
 import { iterationsTable } from "../src/infrastructure/db/schema/iterations";
 import { projectMembersTable } from "../src/infrastructure/db/schema/project-members";
 import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
-import { issueAccessToken, submitConsent } from "./helpers/cli-auth";
+import {
+  decisionRedirect,
+  issueAccessToken,
+  submitConsent,
+} from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
 import { projectUsage } from "./helpers/project-usage";
 import { handleMcpRequest } from "../src/presentation/routes/mcp";
@@ -166,19 +170,23 @@ describe("MCP OAuth", () => {
       expect(response.headers.get("x-frame-options")).toBe("DENY");
       expect(response.headers.get("referrer-policy")).toBe("same-origin");
       expect(response.headers.get("content-security-policy")).toContain(
-        "form-action 'self' https://claude.example;",
+        "form-action 'self';",
       );
       expect(response.headers.get("location")).toBeNull();
     });
 
     it("redirects with access_denied and no code when denied", async () => {
       const response = await submitConsent(await buildAuthorizeUrl(), "deny");
-      expect(response.status).toBe(302);
-      const redirect = new URL(response.headers.get("location") ?? "");
-      expect(redirect.origin).toBe("https://claude.example");
-      expect(redirect.searchParams.get("error")).toBe("access_denied");
-      expect(redirect.searchParams.get("state")).toBe("state-consent");
-      expect(redirect.searchParams.get("code")).toBeNull();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("content-security-policy")).toContain(
+        "form-action 'none';",
+      );
+      const redirect = await decisionRedirect(response);
+      expect(redirect?.origin).toBe("https://claude.example");
+      expect(redirect?.searchParams.get("error")).toBe("access_denied");
+      expect(redirect?.searchParams.get("state")).toBe("state-consent");
+      expect(redirect?.searchParams.get("code")).toBeNull();
     });
 
     it("rejects unsupported scopes before showing the consent page", async () => {
@@ -245,11 +253,8 @@ describe("MCP OAuth", () => {
 
       const nonce = await loadNonce(url);
       const approved = await postDecision({ nonce, decision: "approve" });
-      expect(approved.status).toBe(302);
       expect(
-        new URL(approved.headers.get("location") ?? "").searchParams.get(
-          "code",
-        ),
+        (await decisionRedirect(approved))?.searchParams.get("code"),
       ).toBeTruthy();
       expect((await postDecision({ nonce, decision: "approve" })).status).toBe(
         400,
@@ -293,12 +298,10 @@ describe("MCP OAuth", () => {
           }),
         ),
       );
-      const issued = responses.filter(
-        (r) =>
-          r.status === 302 &&
-          new URL(r.headers.get("location") ?? "").searchParams.has("code"),
+      const redirects = await Promise.all(responses.map(decisionRedirect));
+      expect(redirects.filter((r) => r?.searchParams.has("code"))).toHaveLength(
+        1,
       );
-      expect(issued).toHaveLength(1);
       expect(responses.filter((r) => r.status === 400)).toHaveLength(4);
     });
   });
@@ -1811,11 +1814,10 @@ async function issueAccessTokenForResource(resource: string) {
 
   const authorizeResponse = await submitConsent(authorizeUrl, "approve");
 
-  expect(authorizeResponse.status).toBe(302);
-  const redirectUrl = new URL(authorizeResponse.headers.get("location") ?? "");
-  expect(redirectUrl.origin).toBe("https://claude.example");
-  expect(redirectUrl.searchParams.get("state")).toBe("state-123");
-  const code = redirectUrl.searchParams.get("code");
+  const redirectUrl = await decisionRedirect(authorizeResponse);
+  expect(redirectUrl?.origin).toBe("https://claude.example");
+  expect(redirectUrl?.searchParams.get("state")).toBe("state-123");
+  const code = redirectUrl?.searchParams.get("code");
   expect(code).toBeTruthy();
 
   const tokenResponse = await SELF.fetch("https://localhost/oauth/token", {
