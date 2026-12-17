@@ -60,6 +60,10 @@ export type MovePanelMutationVariables = {
   story: Story;
   targetPanel: PanelType;
   plan: Extract<PanelMovePlan, { ok: true }>;
+  /** Returned by `showPanelMove`. */
+  snapshot: PanelRollbackSnapshot;
+  dropPosition: number;
+  isSuperseded: () => boolean;
 };
 
 export type DeleteStoryMutationVariables = {
@@ -285,6 +289,29 @@ export function useStoryMutations({
     },
   });
 
+  /**
+   * Shows a drop before anything is saved: saves run in order, so this one may
+   * still be waiting for an earlier one.
+   */
+  const showPanelMove = async ({
+    movedStory,
+    targetPanel,
+    dropOrder,
+  }: {
+    movedStory: Story;
+    targetPanel: PanelType;
+    /** Absent when the drop saves no order. */
+    dropOrder?: Story[];
+  }): Promise<PanelRollbackSnapshot> => {
+    await panelQueries.cancelPanels({ panels: ALL_PANELS });
+    const snapshot = panelQueries.snapshotPanels({ panels: ALL_PANELS });
+    panelQueries.applyStoryUpdate(movedStory);
+    if (dropOrder) {
+      panelQueries.replacePanelStories(targetPanel, dropOrder);
+    }
+    return snapshot;
+  };
+
   const movePanelMutation = useMutation<
     Story,
     Error,
@@ -348,26 +375,33 @@ export function useStoryMutations({
 
       return latestStory;
     },
-    onMutate: async ({ story, plan }) => {
+    onMutate: async ({ snapshot }) => {
       await panelQueries.cancelPanels({ panels: ALL_PANELS });
-      const snapshot = panelQueries.snapshotPanels({ panels: ALL_PANELS });
-      panelQueries.applyStoryUpdate({
-        ...story,
-        status: plan.targetStatus,
-        iterationId: plan.targetIterationId,
-        isIcebox: plan.targetIsIcebox,
-      });
       return { snapshot };
     },
     onError: (error, _variables, context) => {
-      rollbackOnError(
-        error,
-        context,
-        t("storyMultiPanelScreen.mutation.moveFailed"),
-      );
+      // Not `rollbackOnError`: its screen error replaces the board, which has to
+      // stay to show the restored order, and its retry cannot repeat a drop.
+      if (context?.snapshot) {
+        panelQueries.restorePanelsSnapshot(context.snapshot);
+      }
+      if (!(error instanceof StoryMutationError)) {
+        showToast("error", t("storyMultiPanelScreen.mutation.moveFailed"));
+        return;
+      }
+      // Session expiry and missing permission have their own screens.
+      if (error.code === "REQUEST" || error.code === "CONFLICT") {
+        showToast("error", error.message);
+      }
     },
     onSuccess: (story, variables) => {
-      panelQueries.applyStoryUpdate(story);
+      // The stored position is the old one until the drop order is saved.
+      if (!variables.isSuperseded()) {
+        panelQueries.applyStoryUpdate({
+          ...story,
+          position: variables.dropPosition,
+        });
+      }
       setError(null);
       const message = t("storyMultiPanelScreen.mutation.moved", {
         panel: variables.targetPanel,
@@ -564,6 +598,7 @@ export function useStoryMutations({
 
   return {
     statusMutation,
+    showPanelMove,
     movePanelMutation,
     deleteStoryMutation,
     bulkStatusMutation,

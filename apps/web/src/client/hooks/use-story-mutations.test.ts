@@ -71,11 +71,18 @@ function createPanelQueriesMock() {
     restorePanelsSnapshot: vi.fn(),
     applyStoryUpdate: vi.fn(),
     applyStoriesUpdate: vi.fn(),
+    replacePanelStories: vi.fn(),
     removeStory: vi.fn(),
     invalidatePanels: vi.fn(async () => {}),
   };
   return mock as unknown as ReturnType<typeof usePanelStoriesQuery>;
 }
+
+const moveSave = () => ({
+  snapshot: {},
+  dropPosition: 1,
+  isSuperseded: () => false,
+});
 
 describe("useStoryMutations", () => {
   afterEach(() => {
@@ -537,7 +544,7 @@ describe("useStoryMutations", () => {
     );
   });
 
-  it("applies optimistic panel move immediately", async () => {
+  it("shows a panel drop before saving it", async () => {
     const story = buildStory();
     const plan = planStoryMoveToPanel({
       story,
@@ -589,26 +596,33 @@ describe("useStoryMutations", () => {
       { wrapper: createWrapper() },
     );
 
+    const movedStory = { ...story, iterationId: CURRENT_ITERATION_ID };
+    await act(async () => {
+      await result.current.showPanelMove({
+        movedStory,
+        targetPanel: "Current",
+        dropOrder: [movedStory],
+      });
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(panelQueries.applyStoryUpdate).toHaveBeenCalledWith(movedStory);
+    expect(panelQueries.replacePanelStories).toHaveBeenCalledWith("Current", [
+      movedStory,
+    ]);
+
     let promise: Promise<Story> | null = null;
     await act(async () => {
       promise = result.current.movePanelMutation.mutateAsync({
         story,
         targetPanel: "Current" as PanelType,
         plan,
+        ...moveSave(),
       });
     });
     if (!promise) {
       throw new Error("mutation promise was not created");
     }
-
-    expect(panelQueries.applyStoryUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: story.id,
-        status: "Unstarted",
-        iterationId: CURRENT_ITERATION_ID,
-        isIcebox: false,
-      }),
-    );
 
     await expect(promise).resolves.toEqual(
       expect.objectContaining({
@@ -679,6 +693,7 @@ describe("useStoryMutations", () => {
         story,
         targetPanel: "Current",
         plan,
+        ...moveSave(),
       });
     });
     if (!mutationPromise) {
@@ -695,11 +710,8 @@ describe("useStoryMutations", () => {
     await waitFor(() => {
       expect(panelQueries.restorePanelsSnapshot).toHaveBeenCalledTimes(1);
     });
-    expect(setError).toHaveBeenCalledWith("move failed");
-    expect(showToast).toHaveBeenCalledWith(
-      "error",
-      "パネル移動に失敗しました。再度お試しください。",
-    );
+    expect(setError).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith("error", "move failed");
   });
 
   it("shows only toast for panel move conflict errors", async () => {
@@ -760,6 +772,7 @@ describe("useStoryMutations", () => {
         story,
         targetPanel: "Backlog",
         plan,
+        ...moveSave(),
       });
     });
     if (!mutationPromise) {
@@ -783,7 +796,7 @@ describe("useStoryMutations", () => {
     await waitFor(() => {
       expect(panelQueries.restorePanelsSnapshot).toHaveBeenCalledTimes(1);
     });
-    expect(setError).toHaveBeenCalledWith(null);
+    expect(setError).not.toHaveBeenCalled();
     expect(showToast).toHaveBeenCalledWith(
       "error",
       "Cannot change status to Started without an estimate. Please set a story point first.",

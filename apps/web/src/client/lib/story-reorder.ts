@@ -101,6 +101,41 @@ export function moveStoryAfterAnchor<T extends { id: string }>(
     : reordered;
 }
 
+/** Puts a story where the server saves it, among rows a filter hides too. */
+export function insertStoryAtPlacement<T extends { id: string }>(
+  stories: T[],
+  story: T,
+  placement: StoryMovePlacement,
+): T[] {
+  const rest = stories.filter((item) => item.id !== story.id);
+  const anchorIndex = rest.findIndex(
+    (item) => item.id === placement.anchorStoryId,
+  );
+  rest.splice(
+    anchorIndex < 0
+      ? rest.length
+      : anchorIndex + (placement.position === "after" ? 1 : 0),
+    0,
+    story,
+  );
+  return rest;
+}
+
+/**
+ * Reorders the listed stories within the places they already occupy, as the
+ * server does with `orderedIds`. Unlisted rows stay where they are.
+ */
+export function reorderWithinSlots<T extends { id: string }>(
+  stories: T[],
+  reordered: T[],
+): T[] {
+  const listed = new Set(reordered.map((story) => story.id));
+  let next = 0;
+  return stories.map((story) =>
+    listed.has(story.id) ? reordered[next++] : story,
+  );
+}
+
 export function reindexStoriesPosition<T extends { position: number }>(
   stories: T[],
 ): T[] {
