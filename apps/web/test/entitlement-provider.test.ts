@@ -134,6 +134,7 @@ describe("createEntitlementProvider", () => {
           recordProjectDeleted: vi.fn(),
           recordProjectRenamed: vi.fn(),
           getAcquisitionChoices: vi.fn(),
+          getPlanOffering: vi.fn(),
         },
       }),
     ).toBeInstanceOf(ControlPlaneEntitlementProvider);

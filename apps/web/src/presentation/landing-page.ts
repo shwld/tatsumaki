@@ -1,3 +1,4 @@
+import type { PlanOffering } from "../application/ports/plan-offering";
 import type { Bindings } from "../index";
 import {
   ANALYTICS_CSP_SOURCES,
@@ -464,6 +465,11 @@ h2{font-size:1.8rem;line-height:1.35;margin:.4rem 0 0}
 .tool{font-size:.75rem;color:var(--muted);border:1px dashed var(--border);border-radius:8px;padding:.4rem .7rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .term{background:var(--term);color:var(--term-t);border-radius:12px;padding:1rem 1.2rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8rem;line-height:1.75;overflow:auto;white-space:pre}
 .term .p{color:#7dd3c0}.term .d{color:#8b9bb0}
+.pricing{padding:5rem 0 0;text-align:center}
+.plans{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem;margin:1.5rem 0 0;padding:0;list-style:none}
+.plans li{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.25rem 1.75rem;min-width:16rem}
+.plans b{display:block;font-size:1.25rem;margin-top:.4rem}
+.pricing p{color:var(--muted);font-size:.9rem;max-width:40rem;margin:.9rem auto 0}
 .closing{margin:6rem 0 0;padding:3.5rem 2rem;border-radius:20px;text-align:center;background:linear-gradient(135deg,#37686a,#1f4446);color:#f1f7f6}
 .closing h2{color:#fff}.closing p{opacity:.85;margin:.6rem auto 1.6rem;max-width:36rem}
 .closing .btn-light{background:#fff;color:#1f4446}
@@ -474,9 +480,23 @@ footer ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5r
 @media (max-width:56rem){h1{font-size:min(2.1rem,6.8vw)}h2{font-size:1.5rem}.section,.section.rev{grid-template-columns:1fr;gap:1.75rem;padding-top:3.5rem}.section.rev .text{order:0}.board{grid-template-columns:1fr}.board>div+div{display:none}nav a:not(.btn){display:none}}
 `;
 
+function renderPricing(offering: PlanOffering) {
+  const plans = offering.plans
+    .map(
+      (plan) =>
+        `<li><span>${escapeHtml(plan.label)}</span><b>${escapeHtml(plan.price)}</b></li>`,
+    )
+    .join("");
+  const notes = offering.notes
+    .map((note) => `<p>${escapeHtml(note)}</p>`)
+    .join("");
+  return `<section class="pricing" id="pricing"><h2>${escapeHtml(offering.heading)}</h2><ul class="plans">${plans}</ul>${notes}<p><a href="${escapeHtml(offering.link.url)}" rel="noopener">${escapeHtml(offering.link.text)}</a></p></section>`;
+}
+
 export function renderLandingPage(
   request: Request,
   env: Pick<Bindings, "TERMS_URL" | "PRIVACY_URL" | "GTM_CONTAINER_ID">,
+  offering: PlanOffering | null = null,
 ): Response {
   const language = resolveLandingLanguage(
     request.headers.get("accept-language"),
@@ -527,7 +547,7 @@ export function renderLandingPage(
     ? `script-src ${scriptUrl} ${ANALYTICS_CSP_SOURCES.script}; connect-src ${ANALYTICS_CSP_SOURCES.connect}; img-src data: ${ANALYTICS_CSP_SOURCES.img}`
     : "img-src data:";
 
-  const body = `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(copy.title)}</title><meta name="description" content="${escapeHtml(copy.description)}"><link rel="icon" type="image/svg+xml" href="${FAVICON_HREF}">${analyticsHead}<style>${STYLE}</style></head><body><div class="wrap">${header}<main>${hero}${velocitySection}${agentsSection}${cliSection}${closingSection}</main><footer><span>© tatsumaki</span><ul>${footerLinks}</ul></footer></div></body></html>`;
+  const body = `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(copy.title)}</title><meta name="description" content="${escapeHtml(copy.description)}"><link rel="icon" type="image/svg+xml" href="${FAVICON_HREF}">${analyticsHead}<style>${STYLE}</style></head><body><div class="wrap">${header}<main>${hero}${velocitySection}${agentsSection}${cliSection}${offering ? renderPricing(offering) : ""}${closingSection}</main><footer><span>© tatsumaki</span><ul>${footerLinks}</ul></footer></div></body></html>`;
 
   return new Response(body, {
     status: 200,

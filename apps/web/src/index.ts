@@ -55,7 +55,7 @@ import {
   resolveGtmContainerId,
 } from "./presentation/analytics";
 import { spaIndexHeaders } from "./presentation/spa-headers";
-import { renderLandingPage } from "./presentation/landing-page";
+import { serveLandingPage } from "./presentation/serve-landing-page";
 import { PlanningPokerDO } from "./durable-objects/planning-poker-do";
 import { StoryMapDO } from "./durable-objects/story-map-do";
 import { requireAccessAuth } from "./presentation/middleware/access-auth";
@@ -231,7 +231,7 @@ app.get(
       c.req.raw,
       c.env,
     ).catch(() => null);
-    if (!currentUser) return renderLandingPage(c.req.raw, c.env);
+    if (!currentUser) return serveLandingPage(c.req.raw, c.env);
     await next();
   },
   requireAccessAuth({ redirectOnFailure: true }),
