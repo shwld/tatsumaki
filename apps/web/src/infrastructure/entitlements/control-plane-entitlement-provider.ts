@@ -31,6 +31,7 @@ export interface ControlPlaneRpc {
     choiceId?: string;
     locale?: "ja" | "en";
   }): Promise<unknown>;
+  getPlanOffering(input: { locale: "ja" | "en" }): Promise<unknown>;
   getAcquisitionChoices(input: {
     locale: "ja" | "en";
     countryCode?: string;
