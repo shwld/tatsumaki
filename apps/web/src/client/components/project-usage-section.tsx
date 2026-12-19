@@ -55,6 +55,7 @@ export function ProjectUsageSection({
               project={project}
               from="settings"
               onFailed={reload}
+              choices={state.status === "ready" ? state.list.choices : null}
             />
           </>
         ) : null}

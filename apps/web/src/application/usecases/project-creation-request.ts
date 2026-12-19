@@ -1,3 +1,4 @@
+import type { ChosenTerms } from "../ports/acquisition-choices";
 import { err, ok, type Result } from "neverthrow";
 import { ulid } from "ulid";
 import { INVALID_PROJECT_NAME_ERROR } from "./create-project";
@@ -36,7 +37,7 @@ export type StartProjectCreationError =
 export type StartProjectCreationResult =
   | { kind: "redirect"; projectId: string; url: string }
   | { kind: "ready"; projectId: string }
-  | { kind: "offer_unavailable"; notice: ProviderNotice };
+  | { kind: "offer_unavailable" | "refused"; notice: ProviderNotice };
 
 /** The error's message is left out because a provider may name a customer in it. */
 export function logProviderFailure(step: string, error: unknown): void {
@@ -61,6 +62,7 @@ export async function startProjectCreation(
     offer: ShownOffer | null;
     successUrl: (projectId: string) => string;
     cancelUrl: string;
+    terms?: ChosenTerms;
   },
 ): Promise<Result<StartProjectCreationResult, StartProjectCreationError>> {
   const name = input.name.trim();
@@ -113,6 +115,7 @@ export async function startProjectCreation(
       requestId: request.acquisitionRequestId,
       successUrl: input.successUrl(request.projectId),
       cancelUrl: input.cancelUrl,
+      ...input.terms,
     };
     const session =
       input.offer === null
@@ -122,7 +125,10 @@ export async function startProjectCreation(
             ...input.offer,
           });
     if ("notice" in session) {
-      return ok({ kind: "offer_unavailable", notice: session.notice });
+      return ok({
+        kind: session.status === "refused" ? "refused" : "offer_unavailable",
+        notice: session.notice,
+      });
     }
     return ok({
       kind: "redirect",

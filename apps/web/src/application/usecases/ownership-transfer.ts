@@ -8,6 +8,10 @@ import {
   type ProjectOwnershipTransferRepository,
 } from "../../domain/repositories/project-ownership-transfer-repository";
 import type { OwnershipTransferProvider } from "../ports/ownership-transfer-provider";
+import type {
+  AcquisitionResult,
+  ChosenTerms,
+} from "../ports/acquisition-choices";
 import { deterministicRequestId } from "./deterministic-request-id";
 import { advanceOwnershipTransfer } from "./advance-ownership-transfer";
 
@@ -283,8 +287,9 @@ export async function startTransferAcquisition(
     now: Date;
     successUrl: string;
     cancelUrl: string;
+    terms?: ChosenTerms;
   },
-): Promise<Result<{ url: string }, OwnershipTransferError>> {
+): Promise<Result<AcquisitionResult, OwnershipTransferError>> {
   const member = await deps.projects.findMember(input.projectId, input.userId);
   if (member.isErr()) return err(TRANSFER_UNAVAILABLE_ERROR);
   if (!member.value) return err(TRANSFER_NOT_FOUND_ERROR);
@@ -314,6 +319,7 @@ export async function startTransferAcquisition(
       requestId: await deterministicRequestId(`transfer:${transfer.id}`),
       successUrl: input.successUrl,
       cancelUrl: input.cancelUrl,
+      ...input.terms,
     });
     const after = await deps.transfers.findPending(
       input.projectId,

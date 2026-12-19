@@ -122,6 +122,7 @@ function OwnerOperations({ projectId }: { projectId: string }) {
       project={project}
       from="settings"
       onFailed={reload}
+      choices={state.list.choices}
     />
   ) : null;
 }

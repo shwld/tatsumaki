@@ -6,7 +6,7 @@
 - **deciders**: shwld
 - **date**: 2026-12-13
 - **supersedes**: ADR-0015 のトライアルと初回課金に関する部分
-- **superseded_by**:
+- **superseded_by**: ADR-0019（日本以外の継続料金）
 - **enforcement**: manual
 
 ## Context

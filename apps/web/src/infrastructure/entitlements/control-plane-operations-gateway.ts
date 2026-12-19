@@ -9,7 +9,10 @@ import {
 } from "../../domain/entities/project-operation";
 import type { ControlPlaneRpc } from "./control-plane-entitlement-provider";
 import { httpsUrlSchema } from "./https-url";
-import { parseSessionResponse } from "./session-response";
+import {
+  parseAcquisitionResponse,
+  parseSessionResponse,
+} from "./session-response";
 
 const listSchema = z.object({
   accountOperations: z.array(z.enum(ACCOUNT_OPERATIONS)),
@@ -51,8 +54,8 @@ export class ControlPlaneOperationsGateway implements ProjectOperationsGateway {
 
   async startProjectOperation(
     input: Parameters<ProjectOperationsGateway["startProjectOperation"]>[0],
-  ): Promise<{ url: string }> {
-    return parseSessionResponse(
+  ) {
+    return parseAcquisitionResponse(
       await this.controlPlane.startProjectOperation(input),
     );
   }

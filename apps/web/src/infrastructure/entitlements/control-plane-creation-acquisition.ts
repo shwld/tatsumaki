@@ -8,7 +8,7 @@ import {
 } from "../../application/ports/project-creation-acquisition";
 import type { ControlPlaneRpc } from "./control-plane-entitlement-provider";
 import { httpsUrlSchema } from "./https-url";
-import { parseSessionResponse } from "./session-response";
+import { parseAcquisitionResponse } from "./session-response";
 
 const noticeSchema = z.object({
   text: z.string().min(1),
@@ -24,6 +24,7 @@ const offerSchema = z.object({
 const offeredSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("redirect"), url: httpsUrlSchema }),
   z.object({ status: z.literal("unavailable"), notice: noticeSchema }),
+  z.object({ status: z.literal("refused"), notice: noticeSchema }),
 ]);
 
 export class ControlPlaneCreationAcquisition
@@ -43,7 +44,9 @@ export class ControlPlaneCreationAcquisition
   }
 
   async start(input: ProjectCreationAcquisitionInput) {
-    return parseSessionResponse(await this.rpc.startCreationAcquisition(input));
+    return parseAcquisitionResponse(
+      await this.rpc.startCreationAcquisition(input),
+    );
   }
 
   async startOffered(input: ProjectCreationAcquisitionInput & ShownOffer) {

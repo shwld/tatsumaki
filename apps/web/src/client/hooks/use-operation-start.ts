@@ -7,6 +7,7 @@ export function useOperationStart(onFailed?: () => void) {
   const { notifySessionExpired } = useAuthError();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
 
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
@@ -20,6 +21,7 @@ export function useOperationStart(onFailed?: () => void) {
     if (pending) return;
     setPending(true);
     setFailed(false);
+    setRefusal(null);
     let navigating = false;
     try {
       const response = await fetch(path, { method: "POST" });
@@ -29,12 +31,14 @@ export function useOperationStart(onFailed?: () => void) {
       }
       const data = (await response.json().catch(() => ({}))) as {
         url?: string;
+        notice?: { text: string };
       };
       if (response.ok && data.url) {
         navigating = true;
         window.location.assign(data.url);
         return;
       }
+      setRefusal(data.notice?.text ?? null);
       setFailed(true);
       onFailed?.();
     } catch {
@@ -45,5 +49,5 @@ export function useOperationStart(onFailed?: () => void) {
     }
   };
 
-  return { pending, failed, start };
+  return { pending, failed, refusal, start };
 }

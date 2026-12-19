@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { AcquisitionChoices } from "../../application/ports/acquisition-choices";
+import { ProviderChoiceFieldset } from "./provider-choice-fieldset";
 import { useOperationStart } from "../hooks/use-operation-start";
 import { Button } from "./ui/button";
 import type { OwnedProjectUsage } from "../../application/usecases/list-owned-project-usage";
@@ -8,13 +11,17 @@ export function ProjectOperationControls({
   project,
   from,
   onFailed,
+  choices,
 }: {
+  choices?: AcquisitionChoices | null;
   project: OwnedProjectUsage;
   from: "account" | "settings";
   onFailed: () => void;
 }) {
-  const { t } = useTranslation();
-  const { pending, failed, start } = useOperationStart(onFailed);
+  const { t, i18n } = useTranslation();
+  const { pending, failed, refusal, start } = useOperationStart(onFailed);
+  const [choiceId, setChoiceId] = useState<string | null>(null);
+  const chosenId = choices ? (choiceId ?? choices.defaultId) : null;
 
   return (
     <>
@@ -28,6 +35,14 @@ export function ProjectOperationControls({
             {project.notice.text}
           </a>
         </p>
+      ) : null}
+      {choices && chosenId && project.operations.includes("resume") ? (
+        <ProviderChoiceFieldset
+          choices={choices}
+          value={chosenId}
+          onChange={setChoiceId}
+          disabled={pending}
+        />
       ) : null}
       {project.operations.length > 0 ? (
         <div className="flex flex-wrap gap-2 pt-1">
@@ -43,7 +58,11 @@ export function ProjectOperationControls({
               })}
               onClick={() =>
                 void start(
-                  `/api/usage/projects/${encodeURIComponent(project.projectId)}/operations/${operation}?from=${from}`,
+                  `/api/usage/projects/${encodeURIComponent(project.projectId)}/operations/${operation}?from=${from}${
+                    operation === "resume" && chosenId
+                      ? `&choice=${encodeURIComponent(chosenId)}&locale=${i18n.language === "en" ? "en" : "ja"}`
+                      : ""
+                  }`,
                 )
               }
             >
@@ -54,7 +73,7 @@ export function ProjectOperationControls({
       ) : null}
       {failed ? (
         <p className="text-red-700 dark:text-red-300" role="alert">
-          {t("projectUsage.operationFailed")}
+          {refusal ?? t("projectUsage.operationFailed")}
         </p>
       ) : null}
     </>

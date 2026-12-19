@@ -1,3 +1,4 @@
+import type { AcquisitionResult } from "./acquisition-choices";
 import type {
   AccountOperation,
   ProjectOperation,
@@ -27,6 +28,8 @@ export type StartProjectOperationInput = {
       requestId: string;
       successUrl: string;
       cancelUrl: string;
+      choiceId?: string;
+      locale?: "ja" | "en";
     }
   | { operation: Exclude<ProjectOperation, "resume">; returnUrl: string }
 );
@@ -39,7 +42,7 @@ export interface ProjectOperationsGateway {
   }): Promise<ProjectOperationsList>;
   startProjectOperation(
     input: StartProjectOperationInput,
-  ): Promise<{ url: string }>;
+  ): Promise<AcquisitionResult>;
   startAccountOperation(input: {
     accountId: string;
     operation: AccountOperation;

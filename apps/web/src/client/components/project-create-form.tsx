@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { FieldErrors } from "../types/form";
@@ -10,6 +10,8 @@ type ProjectCreateFormProps = {
   requestError: string | null;
   isSubmitting: boolean;
   submitLabel?: string;
+  /** Asked just before submitting. */
+  terms?: ReactNode;
   onNameChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 };
@@ -20,6 +22,7 @@ export function ProjectCreateForm({
   requestError,
   isSubmitting,
   submitLabel,
+  terms,
   onNameChange,
   onSubmit,
 }: ProjectCreateFormProps) {
@@ -70,6 +73,8 @@ export function ProjectCreateForm({
           </p>
         ) : null}
       </div>
+
+      {terms}
 
       {requestError ? (
         <p className="text-sm text-red-700 dark:text-red-300" role="alert">

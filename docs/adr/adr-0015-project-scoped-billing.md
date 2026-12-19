@@ -6,7 +6,7 @@
 - **deciders**: shwld
 - **date**: 2026-11-14
 - **supersedes**: ADR-0011 の一部(Plans and limits と Consequences の一部。範囲は ADR-0011 の Amendment(story #414)に記録)
-- **superseded_by**: ADR-0018（トライアルと初回課金）、ADR-0016(本体と権利の提供者の境界に関する部分。範囲は Amendment(story #476)に記録)
+- **superseded_by**: ADR-0018（トライアルと初回課金）、ADR-0016(本体と権利の提供者の境界に関する部分。範囲は Amendment(story #476)に記録)、ADR-0019（日本以外の料金・税）
 - **enforcement**: manual
 
 ## Context
