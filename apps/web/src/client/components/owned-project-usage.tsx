@@ -84,6 +84,7 @@ export function OwnedProjectUsage() {
                     project={project}
                     from="account"
                     onFailed={reload}
+                    choices={state.list.choices}
                   />
                 </li>
               ))}

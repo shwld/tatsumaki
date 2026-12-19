@@ -1,5 +1,7 @@
 import { OFFER_ID_PATTERN } from "../../application/ports/project-creation-acquisition";
 import { Hono } from "hono";
+import { ControlPlaneAcquisitionChoices } from "../../infrastructure/entitlements/control-plane-acquisition-choices";
+import { chosenTerms, isChoiceId } from "../chosen-terms";
 import { INVALID_PROJECT_NAME_ERROR } from "../../application/usecases/create-project";
 import {
   completeProjectCreation,
@@ -33,13 +35,19 @@ projectCreationRequestsRoute.get(
       return c.json({ error: "Creation is temporarily unavailable" }, 503);
     }
     try {
-      const offer = await new ControlPlaneCreationAcquisition(
-        c.env.CONTROL_PLANE,
-      ).getOffer({
-        accountId: c.get("currentUser").id,
-        locale: c.req.query("locale") === "en" ? "en" : "ja",
-      });
-      return c.json(offer);
+      const locale = c.req.query("locale") === "en" ? "en" : "ja";
+      const countryCode = c.req.header("cf-ipcountry");
+      const [offer, choices] = await Promise.all([
+        new ControlPlaneCreationAcquisition(c.env.CONTROL_PLANE).getOffer({
+          accountId: c.get("currentUser").id,
+          locale,
+        }),
+        new ControlPlaneAcquisitionChoices(c.env.CONTROL_PLANE).getChoices({
+          locale,
+          ...(countryCode && { countryCode }),
+        }),
+      ]);
+      return c.json({ ...offer, ...choices });
     } catch (error) {
       logProviderFailure("offer", error);
       return c.json({ error: "Creation is temporarily unavailable" }, 503);
@@ -57,6 +65,7 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
     idempotencyKey?: unknown;
     offerId?: unknown;
     locale?: unknown;
+    choiceId?: unknown;
   };
   try {
     body = await c.req.json<typeof body>();
@@ -77,6 +86,10 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
     (typeof body.offerId !== "string" || !OFFER_ID_PATTERN.test(body.offerId))
   ) {
     return c.json({ error: "offerId is invalid" }, 400);
+  }
+
+  if (body.choiceId !== undefined && !isChoiceId(body.choiceId)) {
+    return c.json({ error: "choiceId is invalid" }, 400);
   }
 
   const origin = new URL(c.req.url).origin;
@@ -100,6 +113,7 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
       successUrl: (projectId) =>
         `${origin}/projects/new/complete?request=${encodeURIComponent(projectId)}`,
       cancelUrl: `${origin}/projects/new?acquisition=cancel`,
+      terms: chosenTerms(body.choiceId, body.locale),
     },
   );
 
@@ -109,6 +123,16 @@ projectCreationRequestsRoute.post("/project-creation-requests", async (c) => {
         {
           error: "The offer is no longer available",
           code: "offer_unavailable",
+          notice: result.value.notice,
+        },
+        409,
+      );
+    }
+    if (result.value.kind === "refused") {
+      return c.json(
+        {
+          error: result.value.notice.text,
+          code: "refused",
           notice: result.value.notice,
         },
         409,

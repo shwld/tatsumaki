@@ -115,6 +115,7 @@ const setup = () => {
       getCreationEligibility,
       startCreationAcquisition: startAcquisition,
       getCreationOffer,
+      getAcquisitionChoices: async () => ({ choices: null }),
       startOfferedAcquisition,
       startInvitationAcquisition,
       recordProjectCreationOutcome,
@@ -192,6 +193,41 @@ describe("project creation requests", () => {
       cancelUrl: `${ORIGIN}/projects/new?acquisition=cancel`,
     });
     expect(await countProjects()).toBe(0);
+  });
+
+  it("hands the chosen option back to the provider", async () => {
+    const { post, startAcquisition } = setup();
+
+    await post("user-1", "/project-creation-requests", {
+      name: "Alpha",
+      idempotencyKey: "key-12345678",
+      choiceId: "option-b",
+      locale: "en",
+    });
+
+    expect(startAcquisition).toHaveBeenCalledWith(
+      expect.objectContaining({ choiceId: "option-b", locale: "en" }),
+    );
+  });
+
+  it("shows the provider's reason when it refuses", async () => {
+    const { post, startAcquisition } = setup();
+    startAcquisition.mockResolvedValueOnce({
+      status: "refused",
+      notice: NOTICE,
+    } as never);
+
+    const response = await post("user-1", "/project-creation-requests", {
+      name: "Alpha",
+      idempotencyKey: "key-12345678",
+      choiceId: "option-b",
+    });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: "refused",
+      notice: NOTICE,
+    });
   });
 
   it("reuses the same request for a repeated submit", async () => {
@@ -814,7 +850,10 @@ describe("project creation requests", () => {
 
       const response = await get("/project-creation-requests/offer?locale=en");
 
-      expect(await response.json()).toEqual({ offer: OFFER });
+      expect(await response.json()).toEqual({
+        offer: OFFER,
+        choices: null,
+      });
       expect(getCreationOffer).toHaveBeenCalledWith({
         accountId: "user_1",
         locale: "en",

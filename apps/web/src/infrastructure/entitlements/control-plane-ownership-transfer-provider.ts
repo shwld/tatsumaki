@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { OwnershipTransferProvider } from "../../application/ports/ownership-transfer-provider";
 import type { ControlPlaneRpc } from "./control-plane-entitlement-provider";
-import { parseSessionResponse } from "./session-response";
+import { parseAcquisitionResponse } from "./session-response";
 
 const eligibilitySchema = z.object({
   status: z.enum(["allowed", "pending", "denied"]),
@@ -39,8 +39,8 @@ export class ControlPlaneOwnershipTransferProvider
   }
   async startAcquisition(
     input: Parameters<OwnershipTransferProvider["startAcquisition"]>[0],
-  ): Promise<{ url: string }> {
-    return parseSessionResponse(
+  ) {
+    return parseAcquisitionResponse(
       await this.rpc.startOwnershipAcquisition(input),
     );
   }

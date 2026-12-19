@@ -12,6 +12,8 @@ export interface ControlPlaneRpc {
     requestId: string;
     successUrl: string;
     cancelUrl: string;
+    choiceId?: string;
+    locale?: "ja" | "en";
   }): Promise<unknown>;
   recordProjectRenamed(input: {
     projectId: string;
@@ -26,6 +28,12 @@ export interface ControlPlaneRpc {
     requestId: string;
     successUrl: string;
     cancelUrl: string;
+    choiceId?: string;
+    locale?: "ja" | "en";
+  }): Promise<unknown>;
+  getAcquisitionChoices(input: {
+    locale: "ja" | "en";
+    countryCode?: string;
   }): Promise<unknown>;
   getCreationOffer(input: {
     accountId: string;

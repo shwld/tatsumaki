@@ -1,3 +1,4 @@
+import type { AcquisitionChoices } from "../ports/acquisition-choices";
 import { err, ok, type Result } from "neverthrow";
 import type {
   ProjectNotice,
@@ -28,6 +29,8 @@ export type OwnedProjectUsageList = {
   operationsAvailable: boolean;
   accountOperations: AccountOperation[];
   projects: OwnedProjectUsage[];
+  /** What to ask before `resume`, added by the route. */
+  choices?: AcquisitionChoices | null;
 };
 
 export async function listOwnedProjectUsage(

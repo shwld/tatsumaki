@@ -2,6 +2,8 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
+import type { AcquisitionChoices } from "../../application/ports/acquisition-choices";
+import { ProviderChoiceFieldset } from "../components/provider-choice-fieldset";
 import { PermissionDenied } from "../components/permission-denied";
 import { ProjectCreateForm } from "../components/project-create-form";
 import { useAuthError } from "../contexts/auth-error-context";
@@ -17,6 +19,7 @@ type Offer =
   | {
       status: "ready";
       offerId: string | null;
+      choices: AcquisitionChoices | null;
       /** The language the offer was shown in. */
       locale: "ja" | "en";
       notice: ProviderNotice | null;
@@ -41,6 +44,9 @@ export function ProjectCreateScreen() {
   const acquisitionCancelled = searchParams.get("acquisition") === "cancel";
   const [offer, setOffer] = useState<Offer>({ status: "loading" });
   const offerRequestRef = useRef(0);
+  const [choiceId, setChoiceId] = useState<string | null>(null);
+  const choices = offer.status === "ready" ? offer.choices : null;
+  const chosenId = choices ? (choiceId ?? choices.defaultId) : null;
 
   const loadOffer = useCallback(async (): Promise<void> => {
     const request = ++offerRequestRef.current;
@@ -59,12 +65,14 @@ export function ProjectCreateScreen() {
       }
       const data = (await response.json()) as {
         offer: (ProviderNotice & { id: string }) | null;
+        choices?: AcquisitionChoices | null;
       };
       if (isSuperseded()) return;
       setOffer({
         status: "ready",
         locale,
         offerId: data.offer?.id ?? null,
+        choices: data.choices ?? null,
         notice: data.offer,
         changed: false,
       });
@@ -92,6 +100,7 @@ export function ProjectCreateScreen() {
         ...(offer.status === "ready" && offer.offerId !== null
           ? { offerId: offer.offerId, locale: offer.locale }
           : {}),
+        ...(chosenId && { choiceId: chosenId, locale }),
       }),
     });
     if (!response.ok) {
@@ -107,10 +116,15 @@ export function ProjectCreateScreen() {
           code?: string;
           notice?: ProviderNotice;
         } | null;
+        if (body?.code === "refused" && body.notice) {
+          setRequestError(body.notice.text);
+          return;
+        }
         if (body?.code === "offer_unavailable" && body.notice) {
           setOffer({
             status: "ready",
             locale,
+            choices,
             offerId: null,
             notice: body.notice,
             changed: true,
@@ -273,6 +287,16 @@ export function ProjectCreateScreen() {
           </p>
         ) : null}
         <ProjectCreateForm
+          terms={
+            choices && chosenId ? (
+              <ProviderChoiceFieldset
+                choices={choices}
+                value={chosenId}
+                onChange={setChoiceId}
+                disabled={isSubmitting}
+              />
+            ) : null
+          }
           name={name}
           fieldErrors={fieldErrors}
           requestError={requestError}

@@ -31,7 +31,22 @@ import { ControlPlaneProjectDeletionNotificationGateway } from "../../infrastruc
 import { D1ProjectDeletionRequestRepository } from "../../infrastructure/db/repositories/d1-project-deletion-request-repository";
 import { D1ProjectRepository } from "../../infrastructure/db/repositories/d1-project-repository";
 import { UnlimitedEntitlementProvider } from "../../infrastructure/entitlements/unlimited-entitlement-provider";
+import { ControlPlaneAcquisitionChoices } from "../../infrastructure/entitlements/control-plane-acquisition-choices";
+import type { ControlPlaneRpc } from "../../infrastructure/entitlements/control-plane-entitlement-provider";
+import { chosenTerms, isChoiceId } from "../chosen-terms";
 import type { Bindings, Env } from "../../index";
+
+const acquisitionChoices = (
+  controlPlane: ControlPlaneRpc,
+  request: Request,
+) => {
+  const countryCode = request.headers.get("cf-ipcountry");
+  return new ControlPlaneAcquisitionChoices(controlPlane).getChoices({
+    locale:
+      new URL(request.url).searchParams.get("locale") === "en" ? "en" : "ja",
+    ...(countryCode && { countryCode }),
+  });
+};
 
 export const createEntitlementProvider = (
   bindings: Bindings,
@@ -107,7 +122,20 @@ usageRoute.get("/usage/operations", async (c) => {
   if (result.isErr()) {
     return c.json({ error: "Failed to load projects" }, 500);
   }
-  return c.json(result.value);
+  if (
+    !result.value.projects.some(({ operations }) =>
+      operations.includes("resume"),
+    )
+  ) {
+    return c.json(result.value);
+  }
+  try {
+    const choices = await acquisitionChoices(c.env.CONTROL_PLANE, c.req.raw);
+    return c.json({ ...result.value, ...choices });
+  } catch {
+    console.error("Failed to get acquisition choices");
+    return c.json({ error: "The operations are temporarily unavailable" }, 503);
+  }
 });
 
 usageRoute.post("/usage/account-operations/manage", async (c) => {
@@ -144,6 +172,10 @@ usageRoute.post(
     if (!isProjectOperation(operation)) {
       return c.json({ error: "Unknown operation" }, 404);
     }
+    const choiceId = c.req.query("choice");
+    if (choiceId !== undefined && !isChoiceId(choiceId)) {
+      return c.json({ error: "choice is invalid" }, 400);
+    }
     const projectId = c.req.param("projectId");
     const origin = new URL(c.req.url).origin;
     const projectUrl = `${origin}/projects/${encodeURIComponent(projectId)}`;
@@ -166,10 +198,16 @@ usageRoute.post(
         returnUrl: `${returnBase}?operation=${operation}`,
         successUrl: `${projectUrl}?operation=resume`,
         cancelUrl: `${projectUrl}?operation=resume-cancel`,
+        terms: chosenTerms(choiceId, c.req.query("locale")),
       },
     );
 
-    if (result.isOk()) return c.json({ url: result.value.url }, 201);
+    if (result.isOk()) {
+      if ("notice" in result.value) {
+        return c.json({ code: "refused", notice: result.value.notice }, 409);
+      }
+      return c.json({ url: result.value.url }, 201);
+    }
     switch (result.error) {
       case OPERATION_NOT_FOUND_ERROR:
         return c.json({ error: "Project not found" }, 404);
@@ -280,7 +318,19 @@ usageRoute.get("/usage/projects/:projectId/ownership-transfer", async (c) => {
     const { body, status } = ownershipTransferErrorResponse(result.error);
     return c.json(body, status);
   }
-  return c.json({ transfer: result.value });
+  if (result.value?.acquisition !== "available") {
+    return c.json({ transfer: result.value });
+  }
+  try {
+    const choices = await acquisitionChoices(c.env.CONTROL_PLANE!, c.req.raw);
+    return c.json({ transfer: result.value, ...choices });
+  } catch {
+    console.error("Failed to get acquisition choices");
+    return c.json(
+      { error: "Ownership transfer is temporarily unavailable" },
+      503,
+    );
+  }
 });
 
 usageRoute.post("/usage/projects/:projectId/ownership-transfer", async (c) => {
@@ -319,6 +369,8 @@ usageRoute.post(
       return c.json({ error: "Ownership transfer is not available" }, 409);
     const body = (await c.req.json().catch(() => null)) as {
       transferId?: unknown;
+      choiceId?: unknown;
+      locale?: unknown;
     } | null;
     if (
       !body ||
@@ -326,6 +378,9 @@ usageRoute.post(
       body.transferId === ""
     ) {
       return c.json({ error: "transferId is required" }, 400);
+    }
+    if (body.choiceId !== undefined && !isChoiceId(body.choiceId)) {
+      return c.json({ error: "choiceId is invalid" }, 400);
     }
     const projectId = c.req.param("projectId");
     const base = `${new URL(c.req.url).origin}/projects/${encodeURIComponent(projectId)}/settings`;
@@ -346,11 +401,15 @@ usageRoute.post(
         now: new Date(),
         successUrl: `${base}?transfer=return`,
         cancelUrl: `${base}?transfer=cancel`,
+        terms: chosenTerms(body.choiceId, body.locale),
       },
     );
     if (result.isErr()) {
       const response = ownershipTransferErrorResponse(result.error);
       return c.json(response.body, response.status);
+    }
+    if ("notice" in result.value) {
+      return c.json({ code: "refused", notice: result.value.notice }, 409);
     }
     return c.json({ url: result.value.url }, 201);
   },

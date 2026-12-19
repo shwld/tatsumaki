@@ -1,3 +1,9 @@
+import type {
+  AcquisitionResult,
+  ChosenTerms,
+  Refusal,
+} from "./acquisition-choices";
+
 export type ProjectCreationAcquisitionInput = {
   accountId: string;
   projectId: string;
@@ -6,7 +12,7 @@ export type ProjectCreationAcquisitionInput = {
   requestId: string;
   successUrl: string;
   cancelUrl: string;
-};
+} & ChosenTerms;
 
 /** The provider's ids are kept to what a request body may carry back. */
 export const OFFER_ID_PATTERN = /^[A-Za-z0-9_:.-]{1,64}$/;
@@ -18,13 +24,14 @@ export type ProviderNotice = { text: string; url: string };
 export type ShownOffer = { offerId: string; locale: "ja" | "en" };
 
 export interface ProjectCreationAcquisition {
-  start(input: ProjectCreationAcquisitionInput): Promise<{ url: string }>;
+  start(input: ProjectCreationAcquisitionInput): Promise<AcquisitionResult>;
   /** `unavailable`: nothing was opened on terms other than the ones shown. */
   startOffered(
     input: ProjectCreationAcquisitionInput & ShownOffer,
   ): Promise<
     | { status: "redirect"; url: string }
     | { status: "unavailable"; notice: ProviderNotice }
+    | Refusal
   >;
 }
 

@@ -13,6 +13,11 @@ import i18n from "i18next";
 import { ProjectCreateScreen } from "./project-create-screen";
 
 let offer: { id: string; text: string; url: string } | null = null;
+let choices: {
+  label: string;
+  options: { id: string; label: string }[];
+  defaultId: string;
+} | null = null;
 const offerResponses: number[] = [];
 const requestFetch = vi.fn<typeof fetch>();
 
@@ -43,6 +48,7 @@ function createDeferredResponse() {
 describe("ProjectCreateScreen", () => {
   beforeEach(() => {
     offer = null;
+    choices = null;
     offerResponses.length = 0;
     requestFetch.mockReset();
     vi.stubGlobal(
@@ -50,7 +56,7 @@ describe("ProjectCreateScreen", () => {
       vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
         String(input).startsWith("/api/project-creation-requests/offer")
           ? Promise.resolve(
-              new Response(JSON.stringify({ offer }), {
+              new Response(JSON.stringify({ offer, choices }), {
                 status: offerResponses.shift() ?? 200,
               }),
             )
@@ -65,6 +71,45 @@ describe("ProjectCreateScreen", () => {
 
   const offerLoaded = () =>
     act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+  it("shows the provider's choices as they are and sends the chosen one", async () => {
+    choices = {
+      label: "Question",
+      options: [
+        { id: "option-a", label: "Answer A" },
+        { id: "option-b", label: "Answer B" },
+      ],
+      defaultId: "option-a",
+    };
+    requestFetch.mockImplementation((input) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            String(input) === "/api/projects"
+              ? { code: "acquisition_required" }
+              : { code: "refused", notice: { text: "Why not", url: "x" } },
+          ),
+          { status: 409 },
+        ),
+      ),
+    );
+
+    renderScreen();
+    await offerLoaded();
+    expect(screen.getByRole("radio", { name: "Answer A" })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Answer B" }));
+    fireEvent.change(screen.getByLabelText("プロジェクト名"), {
+      target: { value: "Alpha" },
+    });
+    fireEvent.submit(screen.getByLabelText("プロジェクト名").closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Why not");
+    });
+    const sent = JSON.parse(String(requestFetch.mock.calls[1]?.[1]?.body));
+    expect(sent.choiceId).toBe("option-b");
+  });
 
   it("shows loading state and prevents duplicate submissions while creating", async () => {
     const deferred = createDeferredResponse();

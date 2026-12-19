@@ -1,3 +1,7 @@
+import type {
+  AcquisitionResult,
+  ChosenTerms,
+} from "../ports/acquisition-choices";
 import type { Result } from "neverthrow";
 import { err, ok } from "neverthrow";
 import type { ProjectDeletionRequestRepository } from "../../domain/repositories/project-deletion-request-repository";
@@ -37,8 +41,9 @@ export async function startProjectOperation(
     returnUrl: string;
     successUrl: string;
     cancelUrl: string;
+    terms?: ChosenTerms;
   },
-): Promise<Result<{ url: string }, StartProjectOperationError>> {
+): Promise<Result<AcquisitionResult, StartProjectOperationError>> {
   const member = await deps.projects.findMember(input.projectId, input.userId);
   if (member.isErr()) return err(OPERATION_UNAVAILABLE_ERROR);
   if (!member.value) return err(OPERATION_NOT_FOUND_ERROR);
@@ -76,6 +81,7 @@ export async function startProjectOperation(
         ),
         successUrl: input.successUrl,
         cancelUrl: input.cancelUrl,
+        ...input.terms,
       }),
     );
   } catch {

@@ -5,6 +5,8 @@ import { useAuthError } from "../contexts/auth-error-context";
 import { useCurrentUser } from "../hooks/use-current-user";
 import { useProjectMembers } from "../hooks/use-project-members";
 import { isAuthError } from "../lib/api-error";
+import type { AcquisitionChoices } from "../../application/ports/acquisition-choices";
+import { ProviderChoiceFieldset } from "./provider-choice-fieldset";
 import { ProjectSection } from "./project-section";
 import { LoadingSkeleton, SkeletonForm } from "./loading-skeleton";
 
@@ -22,7 +24,11 @@ type LoadState =
   | { status: "loading" }
   | { status: "hidden" }
   | { status: "error" }
-  | { status: "ready"; transfer: Transfer | null };
+  | {
+      status: "ready";
+      transfer: Transfer | null;
+      choices?: AcquisitionChoices | null;
+    };
 
 type ErrorKey =
   | "generic"
@@ -66,6 +72,11 @@ export function OwnershipTransferSection({
   const [attempt, setAttempt] = useState(0);
   const [recipient, setRecipient] = useState("");
   const [busy, setBusy] = useState(false);
+  const [choiceId, setChoiceId] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const choices = state.status === "ready" ? state.choices : null;
+  const chosenId = choices ? (choiceId ?? choices.defaultId) : null;
+  const locale = i18n.language === "en" ? "en" : "ja";
   const [errorKey, setErrorKey] = useState<ErrorKey | null>(null);
   const base = `/api/usage/projects/${encodeURIComponent(projectId)}/ownership-transfer`;
 
@@ -94,7 +105,10 @@ export function OwnershipTransferSection({
           setState({ status: "hidden" });
           return;
         }
-        const response = await fetch(base);
+        // 提供者の文言の言語。指定がなければ日本語。
+        const response = await fetch(
+          locale === "en" ? `${base}?locale=en` : base,
+        );
         if (ignore) return;
         if (isAuthError(response.status)) {
           notifySessionExpired();
@@ -106,8 +120,15 @@ export function OwnershipTransferSection({
           );
           return;
         }
-        const data = (await response.json()) as { transfer?: Transfer | null };
-        setState({ status: "ready", transfer: data.transfer ?? null });
+        const data = (await response.json()) as {
+          transfer?: Transfer | null;
+          choices?: AcquisitionChoices | null;
+        };
+        setState({
+          status: "ready",
+          transfer: data.transfer ?? null,
+          choices: data.choices,
+        });
       } catch {
         if (!ignore)
           setState((previous) =>
@@ -119,7 +140,7 @@ export function OwnershipTransferSection({
     return () => {
       ignore = true;
     };
-  }, [base, notifySessionExpired, attempt]);
+  }, [base, locale, notifySessionExpired, attempt]);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
 
@@ -173,10 +194,14 @@ export function OwnershipTransferSection({
   const startAcquisition = async (transferId: string): Promise<void> => {
     setBusy(true);
     setErrorKey(null);
+    setRefusal(null);
     try {
       const response = await fetch(`${base}/acquisition`, {
         method: "POST",
-        body: JSON.stringify({ transferId }),
+        body: JSON.stringify({
+          transferId,
+          ...(chosenId && { choiceId: chosenId, locale }),
+        }),
         headers: { "content-type": "application/json" },
       });
       if (isAuthError(response.status)) {
@@ -186,7 +211,12 @@ export function OwnershipTransferSection({
       const data = (await response.json().catch(() => ({}))) as {
         url?: string;
         code?: string;
+        notice?: { text: string };
       };
+      if (data.code === "refused" && data.notice) {
+        setRefusal(data.notice.text);
+        return;
+      }
       if (!response.ok || !data.url) {
         setErrorKey(ERROR_BY_CODE[data.code ?? ""] ?? "generic");
         if (response.status === 409) reload();
@@ -281,6 +311,17 @@ export function OwnershipTransferSection({
                   : "ownershipTransferSection.recipient.next",
               )}
             </p>
+            {state.transfer.role === "recipient" &&
+            state.transfer.acquisition === "available" &&
+            choices &&
+            chosenId ? (
+              <ProviderChoiceFieldset
+                choices={choices}
+                value={chosenId}
+                onChange={setChoiceId}
+                disabled={busy}
+              />
+            ) : null}
             {state.transfer.role === "recipient" &&
             state.transfer.acquisition === "available" ? (
               <Button
@@ -380,6 +421,11 @@ export function OwnershipTransferSection({
             )}
           </div>
         )}
+        {refusal ? (
+          <p role="alert" className="text-red-600">
+            {refusal}
+          </p>
+        ) : null}
         {errorKey ? (
           <p role="alert" className="text-red-600">
             {t(`ownershipTransferSection.errors.${errorKey}`)}

@@ -1,3 +1,5 @@
+import type { AcquisitionResult } from "./acquisition-choices";
+
 export type OwnershipEligibility = "allowed" | "pending" | "denied";
 
 export type OwnershipTransferOutcome = {
@@ -22,5 +24,7 @@ export interface OwnershipTransferProvider {
     requestId: string;
     successUrl: string;
     cancelUrl: string;
-  }): Promise<{ url: string }>;
+    choiceId?: string;
+    locale?: "ja" | "en";
+  }): Promise<AcquisitionResult>;
 }
