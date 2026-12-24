@@ -24,9 +24,11 @@
     "test:ui": "bun run build:client && playwright test -c playwright.config.ts",
     "test:ui:update": "bun run build:client && playwright test -c playwright.config.ts --update-snapshots",
     "openapi:generate": "bun --bun src/presentation/openapi/generate-cli-openapi.ts",
-    "openapi:check": "bun --bun src/presentation/openapi/check-cli-openapi.ts"
+    "openapi:check": "bun --bun src/presentation/openapi/check-cli-openapi.ts",
+    "cf-typegen": "cf workers types"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0",
     "@cloudflare/vitest-pool-workers": "^0.22.0",
     "@cloudflare/workers-types": "^5.20260726.1",
     "@playwright/test": "^1.65.0",
@@ -39,6 +41,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.2",
     "agent-browser": "^0.38.1",
+    "cf": "^1.4.0",
     "jsdom": "^30.1.3",
     "oxlint": "^1.51.0",
     "tailwindcss": "^4.2.1",

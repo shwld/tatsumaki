@@ -8,3 +8,9 @@ wrangler.deploy.toml
 test-results/
 playwright-report/
 playwright-report-artifact-sandbox/
+
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+.cloudflare/
