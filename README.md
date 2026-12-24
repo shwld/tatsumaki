@@ -72,6 +72,8 @@ The steps create the Worker, D1, KV, three R2 buckets, Durable Objects, the Clou
 
 ## Deployment Configuration
 
+Update an installation built with the steps above with the same skill (`cf`). Do not use `bun run deploy:web` for it: that deploys the `wrangler.toml` settings, not your prefix and domains.
+
 `apps/web/wrangler.toml` is the public reference configuration for manual deploys. It contains no account-specific IDs or secrets. `bun run deploy:web` applies production D1 migrations before publishing and preserves dashboard-managed variables.
 
 For hosted continuous deployment, set the non-secret build environment variables `CONTROL_PLANE_SERVICE`, `CLOUDFLARE_D1_DATABASE_ID`, and `CLOUDFLARE_OAUTH_KV_NAMESPACE_ID`. Both `deploy:worker` and `deploy:upload` generate a temporary config with the hosted resource IDs, the `CONTROL_PLANE` Service Binding, and `ENTITLEMENT_MODE=control-plane`. Account-specific IDs remain outside Git, and omitted hosted values keep the base self-hosted config unchanged. See the [deployment reference](.claude/skills/self-hosting-setup/references/cloudflare-self-hosting.md#hosted-continuous-deployment) for preflight and Cloudflare Builds settings.

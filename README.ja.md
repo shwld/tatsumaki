@@ -72,6 +72,8 @@ bun run dev
 
 ## Deployment Configuration
 
+上の手順で構築した環境は、更新も skill の手順(`cf`)で行います。`bun run deploy:web` は使わないでください。`wrangler.toml` の設定で deploy されるため、指定した prefix やドメインの設定が反映されません。
+
 `apps/web/wrangler.toml` は手動deploy用の公開reference設定で、account固有IDやsecretを含みません。`bun run deploy:web` はproduction D1 migrationを適用してから公開し、dashboard管理のvariablesを保持します。
 
 公式ホスト環境の継続deployでは、秘密値ではないbuild環境変数 `CONTROL_PLANE_SERVICE`、`CLOUDFLARE_D1_DATABASE_ID`、`CLOUDFLARE_OAUTH_KV_NAMESPACE_ID` を設定します。`deploy:worker` と `deploy:upload` はhosted resource ID、`CONTROL_PLANE` Service Binding、`ENTITLEMENT_MODE=control-plane` を含む一時configを生成します。account固有IDはGitに残さず、hosted変数を未指定の既存self-hosted configは変更しません。事前確認とCloudflare Builds設定は[詳細手順](.claude/skills/self-hosting-setup/references/cloudflare-self-hosting.md#hosted-continuous-deployment)を参照してください。

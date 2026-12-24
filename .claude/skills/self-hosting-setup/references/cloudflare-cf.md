@@ -104,6 +104,8 @@ curl -s -o /dev/null -w "%{http_code}" https://<HOST>/artifact-content/invalid/i
 
 ## 更新
 
+この手順で作った環境に `bun run deploy:web` を使わない。`wrangler.toml` の設定で deploy される。
+
 廃止した setup script で作った環境への適用は未検証。適用する前に、ユーザーに未検証であることを伝える。
 
 1. `git pull` と `bun install`
