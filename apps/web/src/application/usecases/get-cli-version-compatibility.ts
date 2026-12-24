@@ -4,7 +4,7 @@ export type CliVersionCompatibility = {
 };
 
 const CURRENT_COMPATIBILITY: CliVersionCompatibility = {
-  apiVersion: "0.0.18",
+  apiVersion: "0.0.19",
   minClientVersion: "0.0.17",
 };
 
