@@ -31,6 +31,11 @@ export default defineConfig(({ mode }) => {
     .split(",")
     .map((domain) => domain.trim())
     .filter(Boolean);
+  const contentDomain = process.env.TATSUMAKI_CONTENT_DOMAIN;
+  const appHost = contentDomain
+    ? (domains[0] ?? requiredEnv("TATSUMAKI_WORKERS_DEV_HOST"))
+    : undefined;
+  const routes = contentDomain ? [...domains, contentDomain] : domains;
   const controlPlane = process.env.CONTROL_PLANE_SERVICE;
 
   return {
@@ -40,7 +45,7 @@ export default defineConfig(({ mode }) => {
       compatibilityFlags: ["global_fetch_strictly_public"],
       entrypoint: "src/index.ts",
       workersDev: true,
-      ...(domains.length > 0 ? { domains } : {}),
+      ...(routes.length > 0 ? { domains: routes } : {}),
       observability: {
         enabled: true,
         headSamplingRate: 1,
@@ -48,7 +53,8 @@ export default defineConfig(({ mode }) => {
         logs: { invocationLogs: false },
       },
       assets: {
-        runWorkerFirst: ["/", "/index.html"],
+        // A content host must not serve static assets (ADR-0012).
+        runWorkerFirst: contentDomain ? true : ["/", "/index.html"],
       },
       triggers: [triggers.scheduled({ schedule: "0 * * * *" })],
       env: {
@@ -71,6 +77,14 @@ export default defineConfig(({ mode }) => {
           exportName: "StoryMapDO",
         }),
         ASSETS: bindings.assets(),
+        ...(contentDomain
+          ? {
+              ARTIFACT_CONTENT_ORIGIN: bindings.text(
+                `https://${contentDomain}`,
+              ),
+              ARTIFACT_APP_ORIGIN: bindings.text(`https://${appHost}`),
+            }
+          : {}),
         ...(controlPlane
           ? {
               CONTROL_PLANE: bindings.worker({

@@ -58,113 +58,29 @@ Open `http://localhost:8787`. Local development uses `apps/web/wrangler.dev.toml
 
 For an agent-guided setup from local first run through Cloudflare self-hosting readiness, use the repository skill `self-hosting-setup`.
 
-## Self-Hosting Outline
+## Self-Hosting
 
-1. Clone this repository and install dependencies with `bun install`.
-2. Create a scoped Cloudflare API token and note your Account ID and Access team domain.
-3. Run the setup command below with an explicitly allowed email address or email domain.
-4. Optionally configure a production custom domain or route in the Worker dashboard.
+Log in to `cf` (Cloudflare's CLI) and have a coding agent use the `self-hosting-setup` skill. No API token is needed. The agent runs each mutating command one at a time, after showing what will happen, the command, and how to undo it, and getting your permission.
+
+You need:
+
+- Node.js, `npm install --global cf`, and `cf auth login`
+- A Cloudflare account with Zero Trust and a Workers subdomain enabled
+- The email addresses or email domain to allow through Access
+
+The steps create the Worker, D1, KV, three R2 buckets, Durable Objects, the Cloudflare Access application, and a second application that bypasses only `/artifact-content/*`. The same skill updates and deletes an installation. Custom domains, and serving artifact content from a separate registrable domain (recommended for public deployments, ADR-0012), are supported. See [the detailed steps](.claude/skills/self-hosting-setup/references/cloudflare-cf.md).
 
 ## Deployment Configuration
 
-The bootstrap command creates or reuses the Worker, D1 database, KV namespace, three R2 buckets (story attachments, user avatars, artifacts), Durable Object migration, Cloudflare Access application and allow policy, a second Access application with a bypass policy for `/artifact-content/*`, applies D1 migrations, deploys the Worker, and sets its Access values and a freshly generated `ARTIFACT_CONTENT_SIGNING_KEY`. Production is the default:
-
-```bash
-CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com bun apps/web/scripts/setup-cloudflare.ts --allow-email you@example.com
-```
-
-Use `--allow-domain example.com` instead of, or in addition to, `--allow-email`. To preview every action without contacting Cloudflare, append `--dry-run`.
-
-The API token needs these account permissions:
-
-- D1 Write
-- Workers KV Storage Write
-- Workers R2 Storage Write
-- Workers Scripts Write
-- Access: Apps and Policies Write
-- Zone Read (account-level Zone permission; only with `--custom-domain` or `--content-domain`, to find the zone to attach the domain to)
-
-The setup command reads the token only from the environment and never writes account IDs, resource IDs, Access values, or secrets into the repository.
-
-### Optional staging environment
-
-Append `--with-staging` to create both production and a fully isolated staging environment in the same run:
-
-```bash
-CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com bun apps/web/scripts/setup-cloudflare.ts --allow-email you@example.com --with-staging
-```
-
-Staging uses its own `tatsumaki-staging` Worker, D1 database, KV namespace, R2 buckets, Durable Object storage, Access application, and Access policy. It does not share production data.
-
-Artifact previews are served from `/artifact-content/<token>/...`, which is exempted from the Access login and authorized only by a 10-minute signed token. The setup command regenerates `ARTIFACT_CONTENT_SIGNING_KEY` on every run, so previews that are already open must be reloaded afterwards. To rotate the key by hand, set the old value as `ARTIFACT_CONTENT_SIGNING_KEY_PREVIOUS` while the new one rolls out.
-
-If the Worker is also served from a custom domain, pass `--custom-domain <host>` (and `--staging-custom-domain <host>` for staging). The setup command then creates a bypass for `https://<host>/artifact-content/*` as well; the custom domain itself (DNS / route) must already be attached to the Worker. To do it by hand, add a Cloudflare Access self-hosted application whose only destination is `<host>/artifact-content/*` with a `bypass` policy that includes `everyone`. To verify, request an invalid token:
-
-```bash
-curl -i https://<host>/artifact-content/invalid/index.html
-curl -i https://<host>/api/projects
-```
-
-The first must return the Worker's 404, not a 302 to the Access login; the second must still be redirected to the Access login.
-
-### Serving artifact content from a separate site (recommended for public deployments)
-
-Without further configuration, previews are served from the app's own host in a sandboxed iframe. An artifact that runs an endless loop can then freeze the tab of the member who views it, because the iframe shares the app's browser process. To prevent that, serve content from a domain on a **different registrable domain** (not a subdomain of the app's domain):
-
-```bash
-... bun apps/web/scripts/setup-cloudflare.ts --allow-email you@example.com --content-domain content.example.net
-```
-
-The domain's zone must be in the same Cloudflare account. The setup command attaches the domain to the same Worker, sets `ARTIFACT_CONTENT_ORIGIN` (`https://<content domain>`) and `ARTIFACT_APP_ORIGIN` (the app's origin, the only origin allowed to frame the content), and creates an Access bypass for `https://<content domain>/artifact-content/*` only (the Worker's Access application would otherwise intercept the capability URL). Once `ARTIFACT_CONTENT_ORIGIN` is set, the content host serves only `/artifact-content/*` and the app host returns 404 for that path. Use the content domain for nothing else. Both variables must be valid; if either is wrong, previews are disabled. To set them by hand, add them as Worker variables.
-
-On the official hosted deployment (`ENTITLEMENT_MODE=control-plane`), previews stay disabled until both are set.
-
-For an existing installation, use `--staging-only` to create, repair, or redeploy staging without looking up, migrating, deploying, or changing any production resource:
-
-```bash
-CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com bun apps/web/scripts/setup-cloudflare.ts --allow-email you@example.com --staging-only
-```
-
-`--with-staging` and `--staging-only` are mutually exclusive. Add `--dry-run` first to confirm that only the `[staging]` plan is shown.
-
-Hosted operators can optionally connect only the staging Worker to a private WorkerEntrypoint RPC service. Add `--staging-control-plane-service <worker-name>` together with `--staging-only` or `--with-staging`. The option is rejected for production-only setup, and self-hosted installations that omit it continue to use unlimited local entitlements.
-
-The command is restartable. It looks up resources by their exact names and reuses them, so after a network error or permission fix, run the same command again. It will not create duplicate named resources. A different `--name-prefix` can be used when an account already uses the default names for another installation.
-
-`apps/web/wrangler.toml` remains the public reference configuration for later manual deploys. It contains no account-specific IDs or secrets. The existing `bun run deploy:web` command applies production D1 migrations before publishing and preserves dashboard-managed variables.
+`apps/web/wrangler.toml` is the public reference configuration for manual deploys. It contains no account-specific IDs or secrets. `bun run deploy:web` applies production D1 migrations before publishing and preserves dashboard-managed variables.
 
 For hosted continuous deployment, set the non-secret build environment variables `CONTROL_PLANE_SERVICE`, `CLOUDFLARE_D1_DATABASE_ID`, and `CLOUDFLARE_OAUTH_KV_NAMESPACE_ID`. Both `deploy:worker` and `deploy:upload` generate a temporary config with the hosted resource IDs, the `CONTROL_PLANE` Service Binding, and `ENTITLEMENT_MODE=control-plane`. Account-specific IDs remain outside Git, and omitted hosted values keep the base self-hosted config unchanged. See the [deployment reference](.claude/skills/self-hosting-setup/references/cloudflare-self-hosting.md#hosted-continuous-deployment) for preflight and Cloudflare Builds settings.
 
 References:
 
-- [Cloudflare Access applications API](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/methods/create/)
-- [Cloudflare D1 database API](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/create/)
-- [Cloudflare KV namespaces API](https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/methods/create/)
-- [Cloudflare R2 buckets API](https://developers.cloudflare.com/api/resources/r2/subresources/buckets/methods/create/)
+- [cf CLI](https://developers.cloudflare.com/cf/)
+- [cloudflare.config.ts](https://developers.cloudflare.com/cf/projects/cloudflare-config/)
 - [Cloudflare Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)
-
-### Analytics with Google Tag Manager (optional)
-
-Set the Worker variable `GTM_CONTAINER_ID` (`GTM-XXXXXXX`) to measure usage with GA4 through Google Tag Manager. Set it in the Cloudflare dashboard (or as a Worker variable of your own deployment config); do not commit it. When the variable is unset or malformed, no script, header or request to Google is added. Artifact content and the OAuth consent page are never measured.
-
-Before enabling it, check whether your privacy policy and consent requirements cover this. tatsumaki has no consent banner.
-
-If Cloudflare Access protects the app and the landing page at `/` is public, signed-out visitors also need `/assets/landing-analytics.js`: add an Access self-hosted application whose only destination is `<host>/assets/landing-analytics.js`, with a `bypass` policy that includes `everyone`. Without it, the landing page is not measured.
-
-The app pushes these events to `dataLayer`, each with `page_location` (the origin and the route pattern, such as `/projects/:projectId`; on the landing page `/` plus `utm_*` parameters), `page_title` (the route pattern) and `page_referrer` (the origin of an external referrer, otherwise empty):
-
-- `tatsumaki_init`: once, when the page is loaded
-- `tatsumaki_page_view`: once on load and once per screen change
-
-Configure the container as follows:
-
-1. Create three Data Layer Variables named `page_location`, `page_title` and `page_referrer`.
-2. Create a custom event trigger for `tatsumaki_init` and one for `tatsumaki_page_view`.
-3. Add a Google tag with your GA4 measurement ID, fired by `tatsumaki_init` only (not by "All Pages" or "Initialization"), with the configuration parameters `send_page_view` = `false`, `page_location`, `page_title` and `page_referrer` set to the variables, `allow_google_signals` = `false` and `allow_ad_personalization_signals` = `false`.
-4. Add a GA4 event tag named `page_view`, fired by `tatsumaki_page_view`, with the event parameters `page_location`, `page_title` and `page_referrer` set to the variables.
-5. In the GA4 data stream, turn Enhanced measurement off, and keep Google signals and ads personalization off.
-
-Other tags and variables in the container can read the real URL and page title, including IDs, search terms and invitation tokens. You are responsible for keeping them from sending these. The Content Security Policy does not allow Custom HTML tags or Custom JavaScript variables.
 
 ## Artifacts
 

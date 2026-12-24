@@ -56,7 +56,7 @@ migration は、対話の端末では確認が出る。エージェントの非�
 
 ### deploy
 
-custom domain と content domain があるときは、`TATSUMAKI_CUSTOM_DOMAINS` にカンマ区切りで指定する。
+custom domain は `TATSUMAKI_CUSTOM_DOMAINS` にカンマ区切りで、content domain は `TATSUMAKI_CONTENT_DOMAIN` に指定する。content domain があって custom domain がないときは、`TATSUMAKI_WORKERS_DEV_HOST` に `<PREFIX>.<subdomain>.workers.dev` も指定する。接続先の host に DNS レコードがあると失敗するので、事前に `cf dns records list --zone <ZONE_ID>` で確かめる。
 
 ```bash
 cd apps/web && TATSUMAKI_NAME_PREFIX=<PREFIX> CLOUDFLARE_D1_DATABASE_ID=<D1_ID> CLOUDFLARE_OAUTH_KV_NAMESPACE_ID=<KV_ID> cf deploy --mode cf --provision=false
@@ -71,6 +71,8 @@ Access を設定するまで URL は誰でも開ける。認証が必要な API 
 ```bash
 cf zero-trust access applications create --body '{"name":"<PREFIX>","type":"self_hosted","domain":"<HOST>","destinations":[{"type":"worker","worker_id":"<WORKER_ID>"},{"type":"public","uri":"<HOST>"}],"session_duration":"24h","app_launcher_visible":true,"same_site_cookie_attribute":"lax","http_only_cookie_attribute":true,"policies":[{"name":"<PREFIX> allowed users","decision":"allow","include":[{"email":{"email":"<EMAIL>"}}]}]}'
 ```
+
+`type: worker` の destination があるので、custom domain と content domain もこのアプリで保護される。
 
 email domain を許可するときは `include` に `{"email_domain":{"domain":"<DOMAIN>"}}` を使う。
 
@@ -91,8 +93,6 @@ cf zero-trust access applications create --body '{"name":"<PREFIX> artifact cont
 cf workers secrets bulk-edit --worker <PREFIX> --secrets "$(jq -nc --arg k "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')" '{ACCESS_AUD:{type:"secret_text",name:"ACCESS_AUD",text:"<AUD>"},ACCESS_TEAM_DOMAIN:{type:"secret_text",name:"ACCESS_TEAM_DOMAIN",text:"<AUTH_DOMAIN>"},ARTIFACT_CONTENT_SIGNING_KEY:{type:"secret_text",name:"ARTIFACT_CONTENT_SIGNING_KEY",text:$k}}')"
 ```
 
-content domain があるときは、同じ形で `ARTIFACT_CONTENT_ORIGIN`（`https://<content domain>`）と `ARTIFACT_APP_ORIGIN`（アプリの origin）も登録する。
-
 ### 動作確認
 
 ```bash
@@ -104,14 +104,14 @@ curl -s -o /dev/null -w "%{http_code}" https://<HOST>/artifact-content/invalid/i
 
 ## 更新
 
-`setup-cloudflare.ts` で作った既存の環境への適用は未検証なので、この手順を使わない。
+廃止した setup script で作った環境への適用は未検証。適用する前に、ユーザーに未検証であることを伝える。
 
 1. `git pull` と `bun install`
 2. D1 と KV の ID を一覧から名前で調べる。
 3. `cf d1 migrations list <D1_ID> --dir apps/web/migrations` で未適用を確認し、あれば apply する。
-4. 「deploy」のコマンドを実行する。`TATSUMAKI_CUSTOM_DOMAINS` は前回と同じ値を指定する。
+4. 「deploy」のコマンドを実行する。`TATSUMAKI_CUSTOM_DOMAINS` と `TATSUMAKI_CONTENT_DOMAIN` は前回と同じ値を指定する。省くと接続や content host の分離が失われる。
 
-secret は deploy で消えない。署名鍵は作り直さない。
+secret は deploy で消えない。署名鍵は作り直さない。鍵を入れ替えるときは、古い値を `ARTIFACT_CONTENT_SIGNING_KEY_PREVIOUS` に登録してから新しい値にする。
 
 ## 削除
 

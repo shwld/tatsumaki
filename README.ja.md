@@ -58,113 +58,29 @@ bun run dev
 
 ローカル初回起動から Cloudflare self-hosting 準備まで agent に順番に案内させる場合は、リポジトリ内 skill `self-hosting-setup` を使ってください。
 
-## Self-Hosting Outline
+## Self-Hosting
 
-1. このリポジトリを clone し、`bun install` で依存をインストールする。
-2. 権限を絞った Cloudflare API token を作り、Account ID と Access team domain を確認する。
-3. 許可するメールアドレスまたはメールドメインを明示して、下記のセットアップコマンドを実行する。
-4. 必要なら Worker dashboard で production custom domain または route を設定する。
+`cf`(Cloudflare の CLI)にログインし、coding agent に skill `self-hosting-setup` を使わせて構築します。API token は作りません。agent は、変更を伴うコマンドを1つずつ、起こること・コマンド・取り消し方を示して、許可を得てから実行します。
+
+必要なもの:
+
+- Node.js、`npm install --global cf`、`cf auth login`
+- Zero Trust と Workers の subdomain を有効にした Cloudflare account
+- Access で許可するメールアドレスまたはメールドメイン
+
+構築されるのは、Worker、D1、KV、3個のR2 bucket、Durable Object、Cloudflare Access application と、`/artifact-content/*` だけをbypassする application です。更新と削除も同じ skill で行います。custom domain と、artifact の content を別の registrable domain から配信する設定(公開運用では推奨。ADR-0012)も指定できます。手順は[詳細](.claude/skills/self-hosting-setup/references/cloudflare-cf.md)を参照してください。
 
 ## Deployment Configuration
 
-セットアップコマンドは、Worker、D1 database、KV namespace、3個のR2 bucket（story添付、user avatar、artifacts）、Durable Object migration、Cloudflare Access applicationと許可policy、`/artifact-content/*` だけをbypassする2つ目のAccess applicationを作成または再利用し、D1 migration、Worker deploy、Access値と新しく生成した `ARTIFACT_CONTENT_SIGNING_KEY` の設定まで行います。既定はproductionだけです。
-
-```bash
-CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com bun apps/web/scripts/setup-cloudflare.ts --allow-email you@example.com
-```
-
-`--allow-email` の代わり、または追加で `--allow-domain example.com` も指定できます。Cloudflareへ接続せず全操作を確認するには `--dry-run` を付けます。
-
-API tokenには次のAccount権限が必要です。
-
-- D1 Write
-- Workers KV Storage Write
-- Workers R2 Storage Write
-- Workers Scripts Write
-- Access: Apps and Policies Write
-- Zone Read（account単位のZone権限。zoneを特定するため、`--custom-domain` または `--content-domain` を使う場合のみ）
-
-tokenは環境変数からのみ読み取ります。Account ID、resource ID、Access値、secretをリポジトリへ書き込みません。
-
-### staging環境（任意）
-
-`--with-staging` を付けると、productionと完全分離したstagingを同じ実行で構築します。
-
-```bash
-CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com bun apps/web/scripts/setup-cloudflare.ts --allow-email you@example.com --with-staging
-```
-
-stagingは専用の `tatsumaki-staging` Worker、D1 database、KV namespace、R2 buckets、Durable Object storage、Access application、Access policyを使い、production dataを共有しません。
-
-Artifactのpreviewは `/artifact-content/<token>/...` から配信されます。このpathはAccessのloginを免除され、10分間有効な署名付きtokenだけで認可されます。setupコマンドは実行のたびに `ARTIFACT_CONTENT_SIGNING_KEY` を再生成するため、すでに開いているpreviewは再読み込みが必要です。鍵を手動でrotateするときは、新しい値を展開している間、古い値を `ARTIFACT_CONTENT_SIGNING_KEY_PREVIOUS` に設定します。
-
-Workerをカスタムドメインでも配信している場合は、`--custom-domain <host>`（stagingは `--staging-custom-domain <host>`）を指定します。setupコマンドが `https://<host>/artifact-content/*` のbypassも作成します。カスタムドメイン自体（DNS / route）は事前にWorkerへ割り当てておいてください。手動で設定する場合は、`<host>/artifact-content/*` だけをdestinationに持つAccessのself-hosted applicationを作り、`everyone` を含む `bypass` policyを付けます。確認は無効なtokenへのリクエストで行います。
-
-```bash
-curl -i https://<host>/artifact-content/invalid/index.html
-curl -i https://<host>/api/projects
-```
-
-前者は Access のログインへの 302 ではなく Worker の 404 を返し、後者は引き続き Access のログインへリダイレクトされる必要があります。
-
-### Artifact content を別 site から配信する（公開運用では推奨）
-
-追加の設定をしない場合、previewはアプリ自身のhostからsandbox付きiframeで配信されます。この場合、無限ループするArtifactは、iframeがアプリと同じブラウザprocessで動くため、閲覧したmemberのタブを固めることがあります。これを防ぐには、アプリとは**別のregistrable domain**（アプリのdomainのサブドメインは不可）からcontentを配信します。
-
-```bash
-... bun apps/web/scripts/setup-cloudflare.ts --allow-email you@example.com --content-domain content.example.net
-```
-
-domainのzoneは同じCloudflare accountにある必要があります。setupコマンドは、そのdomainを同じWorkerへ割り当て、`ARTIFACT_CONTENT_ORIGIN`（`https://<content domain>`）と `ARTIFACT_APP_ORIGIN`（contentをframeできる唯一のorigin、つまりアプリのorigin）を設定し、content domainの `/artifact-content/*` だけにAccess bypassを作ります（Workerを保護するAccess applicationがcapability URLを遮るため）。`ARTIFACT_CONTENT_ORIGIN` を設定すると、content hostは `/artifact-content/*` だけを処理し、アプリのhostはそのpathに404を返します。content domainは他の用途に使わないでください。2つの変数のどちらかが不正だとpreviewは無効になります。手動で設定する場合は、Workerのvariableとして追加します。
-
-公式ホスト版（`ENTITLEMENT_MODE=control-plane`）では、両方を設定するまでpreviewは無効のままです。
-
-既存環境でproductionへ触れずにstagingの作成・修復・再deployだけを行う場合は、`--staging-only` を使います。production resourceの検索、migration、deploy、変更は行いません。
-
-```bash
-CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com bun apps/web/scripts/setup-cloudflare.ts --allow-email you@example.com --staging-only
-```
-
-`--with-staging` と `--staging-only` は同時指定できません。最初に `--dry-run` も付け、`[staging]` planだけが表示されることを確認してください。
-
-ホスト運営者は、staging Workerだけをprivate WorkerEntrypoint RPC serviceへ任意で接続できます。`--staging-only` または `--with-staging` と一緒に `--staging-control-plane-service <worker-name>` を指定してください。production-only setupでは拒否され、この指定を省略するself-hosted環境は従来どおりlocal unlimited entitlementを使います。
-
-コマンドは再実行可能です。同名resourceを検索して再利用するため、network errorや権限修正後は同じコマンドを再度実行してください。同名resourceは重複作成されません。別のインストールが既定名を使用済みなら `--name-prefix` を指定できます。
-
-`apps/web/wrangler.toml` は後続の手動deploy用の公開reference設定として残り、account固有IDやsecretを含みません。既存の `bun run deploy:web` はproduction D1 migrationを適用してから公開し、dashboard管理のvariablesを保持します。
+`apps/web/wrangler.toml` は手動deploy用の公開reference設定で、account固有IDやsecretを含みません。`bun run deploy:web` はproduction D1 migrationを適用してから公開し、dashboard管理のvariablesを保持します。
 
 公式ホスト環境の継続deployでは、秘密値ではないbuild環境変数 `CONTROL_PLANE_SERVICE`、`CLOUDFLARE_D1_DATABASE_ID`、`CLOUDFLARE_OAUTH_KV_NAMESPACE_ID` を設定します。`deploy:worker` と `deploy:upload` はhosted resource ID、`CONTROL_PLANE` Service Binding、`ENTITLEMENT_MODE=control-plane` を含む一時configを生成します。account固有IDはGitに残さず、hosted変数を未指定の既存self-hosted configは変更しません。事前確認とCloudflare Builds設定は[詳細手順](.claude/skills/self-hosting-setup/references/cloudflare-self-hosting.md#hosted-continuous-deployment)を参照してください。
 
 References:
 
-- [Cloudflare Access applications API](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/methods/create/)
-- [Cloudflare D1 database API](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/create/)
-- [Cloudflare KV namespaces API](https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/methods/create/)
-- [Cloudflare R2 buckets API](https://developers.cloudflare.com/api/resources/r2/subresources/buckets/methods/create/)
+- [cf CLI](https://developers.cloudflare.com/cf/)
+- [cloudflare.config.ts](https://developers.cloudflare.com/cf/projects/cloudflare-config/)
 - [Cloudflare Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)
-
-### Google タグマネージャーによるアクセス解析（任意）
-
-Worker の variable `GTM_CONTAINER_ID`（`GTM-XXXXXXX`）を設定すると、Google タグマネージャー経由の GA4 で利用状況を計測します。Cloudflare の dashboard（または自分の deploy 設定の variable）で設定し、リポジトリには commit しないでください。未設定または形式が不正なときは、script、header、Google へのリクエストのいずれも追加されません。Artifact の content と OAuth の同意画面は計測しません。
-
-有効にする前に、プライバシーポリシーと同意の要否を確認してください。tatsumaki には同意バナーがありません。
-
-アプリを Cloudflare Access で保護し、`/` のランディングページを公開している場合は、未ログインの訪問者に `/assets/landing-analytics.js` も届く必要があります。`<host>/assets/landing-analytics.js` だけを destination に持つ Access の self-hosted application を作り、`everyone` を含む `bypass` policy を付けてください。設定しないとランディングページは計測されません。
-
-アプリは次のイベントを `dataLayer` に送ります。どちらも `page_location`（origin とルートのパターン。例 `/projects/:projectId`。ランディングページは `/` と `utm_*` パラメータ）、`page_title`（ルートのパターン）、`page_referrer`（外部サイトの origin。それ以外は空）を持ちます。
-
-- `tatsumaki_init`: ページの読み込み時に 1 回
-- `tatsumaki_page_view`: 読み込み時と画面遷移ごとに 1 回
-
-コンテナは次のように設定します。
-
-1. `page_location`、`page_title`、`page_referrer` という名前のデータレイヤー変数を 3 つ作る。
-2. `tatsumaki_init` と `tatsumaki_page_view` のカスタムイベントトリガーを作る。
-3. GA4 の測定 ID を持つ Google タグを追加する。トリガーは `tatsumaki_init` だけにする（「All Pages」や「Initialization」は使わない）。設定パラメータは `send_page_view` = `false`、`page_location`・`page_title`・`page_referrer` は上の変数、`allow_google_signals` = `false`、`allow_ad_personalization_signals` = `false`。
-4. イベント名 `page_view` の GA4 イベントタグを追加し、トリガーを `tatsumaki_page_view`、イベントパラメータ `page_location`・`page_title`・`page_referrer` を上の変数にする。
-5. GA4 のデータストリームで拡張計測機能をオフにし、Google シグナルと広告のパーソナライズをオフのままにする。
-
-コンテナ内の他のタグや変数は、ID・検索語・招待トークンを含む実際の URL やページタイトルを読めます。これらを送らないように管理するのは運営者の責任です。Content Security Policy により、カスタム HTML タグとカスタム JavaScript 変数は動きません。
 
 ## Artifacts
 

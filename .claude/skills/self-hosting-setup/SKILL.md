@@ -8,8 +8,8 @@ description: "tatsumaki の初回セットアップ、ローカル起動、Cloud
 ## 原則
 
 - safe automation と user-owned/personal steps を分ける。
-- API token の作成、team domain の確認、Accessで許可するidentity、custom domainはuser-owned stepとして扱う。
-- remote D1 migration、Worker deploy、Cloudflare resource 作成は、ユーザーが明示したときだけセットアップコマンドを実行または提示する。
+- `cf` のログイン承認、Accessで許可するidentity、custom domainはuser-owned stepとして扱う。API token は作らない。
+- remote D1 migration、Worker deploy、Cloudflare resource 作成は、ユーザーが明示したときだけ実行する。
 - repo root から操作する。package script alias は追加しない。
 
 ## Workflow

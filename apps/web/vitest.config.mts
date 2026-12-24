@@ -28,7 +28,7 @@ export default defineConfig(async () => {
       include: ["test/**/*.test.ts"],
       exclude: [
         "test/ui-screenshot/**",
-        "test/cloudflare-setup.test.ts",
+        "test/cloudflare-config.test.ts",
         "test/deploy-config.test.ts",
         "test/artifact-r2-access.test.ts",
       ],
