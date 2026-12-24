@@ -27,7 +27,7 @@ describe("cli route", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      apiVersion: "0.0.18",
+      apiVersion: "0.0.19",
       minClientVersion: "0.0.17",
     });
   });
