@@ -52,7 +52,7 @@ cf r2 buckets create --name <PREFIX>-artifacts
 cf d1 migrations apply <D1_ID> --dir apps/web/migrations
 ```
 
-migration は対話の確認が出る。
+migration は、対話の端末では確認が出る。エージェントの非対話の実行では確認なしで適用される。適用後は `cf d1 migrations list <D1_ID> --dir apps/web/migrations` が `[]` を返すことを確かめる。
 
 ### deploy
 
@@ -115,14 +115,16 @@ secret は deploy で消えない。署名鍵は作り直さない。
 
 ## 削除
 
-データは戻せないことを先に伝える。次の順で、1つずつ許可を得る。
+データは戻せないことを先に伝える。次の順で、1つずつ許可を得る。Worker を先に消すと、URL が Access なしで開く時間ができない。
 
 ```bash
-cf zero-trust access applications delete <APP_ID>
-cf workers delete <PREFIX>
-cf kv namespaces delete <KV_ID>
-cf d1 delete <D1_ID>
-cf r2 buckets delete <BUCKET>
+cf workers delete <PREFIX> --force
+cf zero-trust access applications delete <APP_ID> --force
+cf kv namespaces delete <KV_ID> --force
+cf d1 delete <D1_ID> --force
+cf r2 buckets delete <BUCKET> --force
 ```
 
-中身のある bucket は削除できない。`cf r2 objects list` と `cf r2 objects bulk-delete` で空にする（引数は実行前に `--help` で確認する）。非対話の実行では `--force` がないと削除されずに終了コード 0 になるため、削除後は一覧で確認する。
+非対話の実行では、`--force` がないと削除されずに終了コード 0 になる。`--force` は確認を省くので、許可を得る前に対象の名前と ID を示す。削除後は一覧で確認する。
+
+中身のある bucket は削除できない。`cf r2 objects list` と `cf r2 objects bulk-delete` で空にする（引数は実行前に `--help` で確認する）。
