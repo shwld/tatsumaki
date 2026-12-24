@@ -1,12 +1,21 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { unstable_readConfig } from "wrangler";
 import config from "../cloudflare.config";
 
 type Loaded = {
   worker: {
     name: string;
+    compatibilityDate: string;
+    compatibilityFlags: string[];
+    entrypoint: string;
     domains?: string[];
     assets: { runWorkerFirst: boolean | string[] };
-    env: Record<string, unknown>;
+    observability: unknown;
+    triggers: { schedule: string }[];
+    env: Record<string, { type: string; exportName?: string }>;
+    exports: Record<string, { type: string; storage: string }>;
   };
 };
 
@@ -82,6 +91,90 @@ describe("cloudflare.config.ts", () => {
     expect(worker.env.CONTROL_PLANE).toBeDefined();
     expect(worker.env.ENTITLEMENT_MODE).toMatchObject({
       value: "control-plane",
+    });
+  });
+});
+
+// wrangler.toml still deploys the hosted service and runs local development,
+// while cloudflare.config.ts deploys self-hosted installations.
+describe("cloudflare.config.ts and wrangler.toml", () => {
+  const path = fileURLToPath(new URL("../wrangler.toml", import.meta.url));
+  const wrangler = unstable_readConfig({ config: path });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("has no wrangler.toml section that this comparison ignores", () => {
+    const sections = readFileSync(path, "utf8").matchAll(/^\[+([^\]]+)\]+/gm);
+
+    expect([...new Set([...sections].map((match) => match[1]))].sort()).toEqual(
+      [
+        "assets",
+        "d1_databases",
+        "durable_objects.bindings",
+        "kv_namespaces",
+        "migrations",
+        "observability",
+        "observability.logs",
+        "r2_buckets",
+        "triggers",
+      ],
+    );
+  });
+
+  it("declares the same bindings", async () => {
+    const worker = await load({ TATSUMAKI_NAME_PREFIX: "example" });
+    const expected = [
+      ...wrangler.d1_databases.map(({ binding }) => [binding, "d1"]),
+      ...wrangler.kv_namespaces.map(({ binding }) => [binding, "kv"]),
+      ...wrangler.r2_buckets.map(({ binding }) => [binding, "r2"]),
+      ...wrangler.durable_objects.bindings.map(({ name }) => [
+        name,
+        "durable-object",
+      ]),
+      [wrangler.assets?.binding, "assets"],
+      ...Object.keys(wrangler.vars).map((name) => [name, "text"]),
+    ];
+
+    expect(
+      Object.entries(worker.env)
+        .map(([name, { type }]) => [name, type])
+        .sort(),
+    ).toEqual(expected.sort());
+  });
+
+  it("declares the same Durable Object classes", async () => {
+    const worker = await load({ TATSUMAKI_NAME_PREFIX: "example" });
+
+    for (const { name, class_name } of wrangler.durable_objects.bindings) {
+      expect(worker.env[name]?.exportName).toBe(class_name);
+    }
+    expect(Object.keys(worker.exports).sort()).toEqual(
+      wrangler.migrations
+        .flatMap((migration) => migration.new_sqlite_classes ?? [])
+        .sort(),
+    );
+  });
+
+  it("declares the same runtime settings", async () => {
+    const worker = await load({ TATSUMAKI_NAME_PREFIX: "example" });
+
+    expect(worker.compatibilityDate).toBe(wrangler.compatibility_date);
+    expect(worker.compatibilityFlags).toEqual(wrangler.compatibility_flags);
+    expect(path.replace(/wrangler\.toml$/, worker.entrypoint)).toBe(
+      wrangler.main,
+    );
+    expect(worker.assets.runWorkerFirst).toEqual(
+      wrangler.assets?.run_worker_first,
+    );
+    expect(worker.triggers.map(({ schedule }) => schedule)).toEqual(
+      wrangler.triggers.crons,
+    );
+    expect(worker.observability).toMatchObject({
+      enabled: wrangler.observability?.enabled,
+      headSamplingRate: wrangler.observability?.head_sampling_rate,
+      logs: { invocationLogs: wrangler.observability?.logs?.invocation_logs },
     });
   });
 });
