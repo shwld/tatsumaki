@@ -18,7 +18,8 @@
     "src/**/*.tsx",
     "src/**/*.d.ts",
     "test/**/*.ts",
-    "test/**/*.d.ts"
+    "test/**/*.d.ts",
+    ".cloudflare/types"
   ],
   "exclude": ["node_modules"]
 }
