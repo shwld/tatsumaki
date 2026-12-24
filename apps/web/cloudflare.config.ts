@@ -1,25 +1,37 @@
 import { bindings, defineConfig, exports, triggers } from "cf/config";
 
-const WORKER_NAMES: Record<string, string> = {
-  "cf-staging": "tatsumaki-cf-staging",
-};
-
-// An ID left out makes `cf deploy` provision a new resource on its own.
 function requiredEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is required.`);
   return value;
 }
 
+function workerName(variable: string, value: string): string {
+  if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(value)) {
+    throw new Error(`${variable} must be a valid Worker name.`);
+  }
+  return value;
+}
+
 export default defineConfig(({ mode }) => {
   // `cf` API commands load this file without a mode and must not fail.
   if (mode === undefined) return {};
-  const name = WORKER_NAMES[mode];
-  if (!name) {
+  if (mode !== "cf") {
     throw new Error(
-      `Unsupported mode: ${mode}. Production is still deployed from wrangler.toml; use --mode cf-staging.`,
+      `Unsupported mode: ${mode}. Use --mode cf; wrangler.toml is still what builds without it.`,
     );
   }
+
+  // No default: a forgotten prefix would deploy over an existing installation.
+  const name = workerName(
+    "TATSUMAKI_NAME_PREFIX",
+    requiredEnv("TATSUMAKI_NAME_PREFIX"),
+  );
+  const domains = (process.env.TATSUMAKI_CUSTOM_DOMAINS ?? "")
+    .split(",")
+    .map((domain) => domain.trim())
+    .filter(Boolean);
+  const controlPlane = process.env.CONTROL_PLANE_SERVICE;
 
   return {
     worker: {
@@ -27,6 +39,8 @@ export default defineConfig(({ mode }) => {
       compatibilityDate: "2025-03-05",
       compatibilityFlags: ["global_fetch_strictly_public"],
       entrypoint: "src/index.ts",
+      workersDev: true,
+      ...(domains.length > 0 ? { domains } : {}),
       observability: {
         enabled: true,
         headSamplingRate: 1,
@@ -57,6 +71,14 @@ export default defineConfig(({ mode }) => {
           exportName: "StoryMapDO",
         }),
         ASSETS: bindings.assets(),
+        ...(controlPlane
+          ? {
+              CONTROL_PLANE: bindings.worker({
+                worker: workerName("CONTROL_PLANE_SERVICE", controlPlane),
+              }),
+              ENTITLEMENT_MODE: bindings.text("control-plane"),
+            }
+          : {}),
       },
       exports: {
         PlanningPokerDO: exports.durableObject({ storage: "sqlite" }),

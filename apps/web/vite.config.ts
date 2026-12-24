@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => ({
     tailwindcss(),
     // Production is still built with Bun and deployed from wrangler.toml; the
     // plugin fails to load there.
-    mode.startsWith("cf-") &&
+    mode === "cf" &&
       import("@cloudflare/vite-plugin").then((plugin) => plugin.cloudflare()),
   ],
   build: {
