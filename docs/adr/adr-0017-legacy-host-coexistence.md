@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- **status**: accepted
+- **status**: superseded
 - **deciders**: shwld
 - **date**: 2026-12-12
 - **supersedes**:
-- **superseded_by**:
+- **superseded_by**: ADR-0020
 - **enforcement**: manual
 
 ## Context

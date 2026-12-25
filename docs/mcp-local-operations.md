@@ -19,7 +19,7 @@ MCP server は利用者の端末の外で動くため、端末のファイル・
 
 | `tm` | 目的 | MCP での方法 | 制約・未対応 |
 | --- | --- | --- | --- |
-| `config set base-url` / `--base-url` | 接続先を選ぶ | クライアントの接続先 URL で指定する。配置先が複数なら接続を複数登録する | 旧ホスト `tatsumaki.shwld.app` は `tm` のように自動では切り替わらない。`https://tatsumaki.app` で登録し直す |
+| `config set base-url` / `--base-url` | 接続先を選ぶ | クライアントの接続先 URL で指定する。配置先が複数なら接続を複数登録する | 旧ホスト `tatsumaki.shwld.app` は廃止した。登録が残っていれば `https://tatsumaki.app` で登録し直す |
 | `config get` / `config show` | 使っている設定を確認する | クライアントの MCP 設定を見る | server が返す設定はない |
 | `--project` / `TATSUMAKI_PROJECT_ID` / `tatsumaki.toml` | 対象のプロジェクトを決める | 毎回ツールの `projectId` に渡す。ファイルを読める agent は `tatsumaki.toml` の `project_id` を使い、読めなければ Web の URL `/projects/<projectId>` から調べる。`get_project` で権限を確認できる | 既定のプロジェクトは持たない。プロジェクトを一覧するツールはない(`tm` にもない) |
 
