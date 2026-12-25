@@ -26,6 +26,7 @@ import { D1StoryActivityRepository } from "../../../../infrastructure/db/reposit
 import { D1StoryCommentRepository } from "../../../../infrastructure/db/repositories/d1-story-comment-repository";
 import { D1StoryRepository } from "../../../../infrastructure/db/repositories/d1-story-repository";
 import type { Env } from "../../../../index";
+import { resolveActorName } from "../../../lib/actor-name";
 import { parseStoryNumberReference } from "../../../lib/story-number-reference";
 import { requireProjectMembership } from "../../project-membership";
 import {
@@ -184,7 +185,6 @@ cliV1StoriesRoute.get("/:projectId/stories", async (c) => {
 
 cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
   const projectId = c.req.param("projectId");
-  const currentUser = c.get("currentUser");
   const membership = await requireProjectMembership(c, projectId);
   if (!membership.ok) {
     return membership.response;
@@ -258,7 +258,7 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
         ? { releaseDate: payload.releaseDate }
         : {}),
       actorUserId: membership.member.userId,
-      actorName: currentUser.email ?? currentUser.id,
+      actorName: resolveActorName(c),
     },
     { notificationRepository },
   );
@@ -362,7 +362,6 @@ cliV1StoriesRoute.delete(
 
 cliV1StoriesRoute.patch("/:projectId/stories/:storyNumber", async (c) => {
   const projectId = c.req.param("projectId");
-  const currentUser = c.get("currentUser");
   const membership = await requireProjectMembership(c, projectId);
   if (!membership.ok) {
     return membership.response;
@@ -372,7 +371,7 @@ cliV1StoriesRoute.patch("/:projectId/stories/:storyNumber", async (c) => {
     c,
     membership.member,
     membership.member.userId,
-    currentUser.email ?? currentUser.id,
+    resolveActorName(c),
   );
 });
 
@@ -380,7 +379,6 @@ cliV1StoriesRoute.post(
   "/:projectId/stories/:storyNumber/comments",
   async (c) => {
     const projectId = c.req.param("projectId");
-    const currentUser = c.get("currentUser");
     const membership = await requireProjectMembership(c, projectId);
     if (!membership.ok) {
       return membership.response;
@@ -409,7 +407,7 @@ cliV1StoriesRoute.post(
       projectId,
       storyId: resolvedStoryId,
       userId: membership.member.userId,
-      actorName: currentUser.email ?? currentUser.id,
+      actorName: resolveActorName(c),
       body: payload.body,
     });
     if (result.isErr()) {

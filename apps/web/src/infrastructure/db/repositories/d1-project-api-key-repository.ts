@@ -38,6 +38,7 @@ function toProjectApiKey(row: ApiKeyRow): ProjectApiKey {
     createdAt: row.createdAt,
     lastUsedAt: row.lastUsedAt ?? null,
     revokedAt: row.revokedAt ?? null,
+    expiresAt: row.expiresAt ?? null,
   };
 }
 
@@ -65,6 +66,7 @@ export class D1ProjectApiKeyRepository implements ProjectApiKeyRepository {
           scopes: JSON.stringify(input.scopes),
           ownerUserId: input.ownerUserId,
           createdAt: now,
+          expiresAt: input.expiresAt,
         })
         .returning();
 

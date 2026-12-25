@@ -22,17 +22,30 @@ export const projectApiKeysScreenJa = {
       artifactReadPrompt:
         "「Artifact の書き込み」に読み取りは含まれません。読み取りも付与しますか？",
       addArtifactRead: "読み取りも付与する",
+      expiry: "有効期限",
+      expiryOptions: {
+        days30: "30日",
+        days90: "90日",
+        days365: "1年",
+      },
       submit: "発行",
       submitting: "発行中...",
     },
     scopes: {
+      cli: {
+        name: "tm（CLI）からの利用",
+        description:
+          "ブラウザのない環境で tm を使えます。できる操作は、下で選んだ読み取り・書き込みの権限に従います",
+      },
       storyWrite: {
         name: "ストーリーの書き込み",
-        description: "ストーリーの更新・アーカイブ・復元と、ブロッカーの変更",
+        description:
+          "ストーリーの更新・アーカイブ・復元と、ブロッカーの変更。tm からは作成、コメント、ラベル、ストーリーマップなどの変更も含みます",
       },
       storyRead: {
         name: "ストーリーの読み取り",
-        description: "APIキーで呼び出せる読み取り操作は、まだありません",
+        description:
+          "ストーリー、ラベル、ストーリーマップなどの読み取り（tm からの利用のみ）",
       },
       artifactWrite: {
         name: "Artifact の書き込み",
@@ -53,6 +66,9 @@ export const projectApiKeysScreenJa = {
       createdAt: "作成日: {{date}}",
       lastUsedAt: "最終利用日: {{date}}",
       neverUsed: "未使用",
+      expiresAt: "有効期限: {{date}}",
+      noExpiry: "無期限",
+      expired: "期限切れ",
       revoke: "失効",
       revoking: "失効中...",
     },
@@ -83,17 +99,30 @@ export const projectApiKeysScreenEn = {
       artifactReadPrompt:
         '"Write artifacts" does not include reading. Also grant read access?',
       addArtifactRead: "Also grant read",
+      expiry: "Expires after",
+      expiryOptions: {
+        days30: "30 days",
+        days90: "90 days",
+        days365: "1 year",
+      },
       submit: "Issue",
       submitting: "Issuing...",
     },
     scopes: {
+      cli: {
+        name: "Use from tm (CLI)",
+        description:
+          "Use tm where no browser is available. What it can do follows the read and write permissions below",
+      },
       storyWrite: {
         name: "Write stories",
-        description: "Update, archive, and restore stories and change blockers",
+        description:
+          "Update, archive, and restore stories and change blockers. From tm, also create, comment, and change labels and story maps",
       },
       storyRead: {
         name: "Read stories",
-        description: "No read operation is available to API keys yet",
+        description:
+          "Read stories, labels, story maps, and more (from tm only)",
       },
       artifactWrite: {
         name: "Write artifacts",
@@ -114,6 +143,9 @@ export const projectApiKeysScreenEn = {
       createdAt: "Created: {{date}}",
       lastUsedAt: "Last used: {{date}}",
       neverUsed: "Never",
+      expiresAt: "Expires: {{date}}",
+      noExpiry: "Never",
+      expired: "Expired",
       revoke: "Revoke",
       revoking: "Revoking...",
     },

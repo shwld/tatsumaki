@@ -1,6 +1,9 @@
 import { Hono } from "hono";
 import type { Env } from "../../index";
-import { API_KEY_SCOPES } from "../../domain/entities/project-api-key";
+import {
+  API_KEY_EXPIRY_DAYS,
+  API_KEY_SCOPES,
+} from "../../domain/entities/project-api-key";
 import { D1ProjectApiKeyRepository } from "../../infrastructure/db/repositories/d1-project-api-key-repository";
 import { issueProjectApiKey } from "../../application/usecases/issue-project-api-key";
 import {
@@ -14,6 +17,7 @@ import { isRateLimited } from "../rate-limit";
 import {
   API_KEY_NAME_REQUIRED_ERROR,
   API_KEY_INVALID_SCOPE_ERROR,
+  API_KEY_INVALID_EXPIRY_ERROR,
 } from "../../application/usecases/issue-project-api-key";
 
 export const projectApiKeysRoute = new Hono<Env>();
@@ -78,7 +82,11 @@ projectApiKeysRoute.post("/projects/:projectId/api-keys", async (c) => {
     return c.json({ error: "name is required" }, 400);
   }
 
-  const payload = body as { name: string; scopes?: unknown };
+  const payload = body as {
+    name: string;
+    scopes?: unknown;
+    expiresInDays?: unknown;
+  };
   const scopes = Array.isArray(payload.scopes)
     ? (payload.scopes as unknown[]).filter(
         (s): s is string => typeof s === "string",
@@ -91,6 +99,7 @@ projectApiKeysRoute.post("/projects/:projectId/api-keys", async (c) => {
     name: payload.name,
     scopes,
     ownerUserId: currentUser.id,
+    expiresInDays: payload.expiresInDays,
   });
 
   if (result.isErr()) {
@@ -100,6 +109,14 @@ projectApiKeysRoute.post("/projects/:projectId/api-keys", async (c) => {
     if (result.error === API_KEY_INVALID_SCOPE_ERROR) {
       return c.json(
         { error: `Invalid scope. Valid scopes: ${API_KEY_SCOPES.join(", ")}` },
+        400,
+      );
+    }
+    if (result.error === API_KEY_INVALID_EXPIRY_ERROR) {
+      return c.json(
+        {
+          error: `expiresInDays is required. Valid values: ${API_KEY_EXPIRY_DAYS.join(", ")}`,
+        },
         400,
       );
     }

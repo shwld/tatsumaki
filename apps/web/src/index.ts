@@ -64,6 +64,12 @@ import {
   requireAppEntitlement,
 } from "./presentation/middleware/app-entitlement";
 import { requireProjectWritable } from "./presentation/middleware/project-write-gate";
+import {
+  resolveProgrammaticApiKey,
+  restrictApiKeyAccess,
+  type ApiKeyProps,
+} from "./presentation/programmatic-api-key";
+import { D1ProjectApiKeyRepository } from "./infrastructure/db/repositories/d1-project-api-key-repository";
 import { devAuth } from "./presentation/middleware/dev-auth";
 import {
   handleConsentDecision,
@@ -120,6 +126,8 @@ type OAuthBindings = Bindings & {
 type OAuthUserProps = {
   id: string;
   email?: string;
+  /** Set only for requests authenticated with a project API key. */
+  apiKey?: ApiKeyProps;
 };
 
 const app = new Hono<Env>();
@@ -263,6 +271,7 @@ class McpOAuthApiHandler extends WorkerEntrypoint<OAuthBindings> {
 
     const url = new URL(request.url);
     if (url.pathname.startsWith(`${PROGRAMMATIC_API_BASE_PATH}/mcp`)) {
+      if (props.apiKey) return new Response("Unauthorized", { status: 401 });
       return handleMcpRequest(request, this.env, currentUser);
     }
     if (url.pathname.startsWith(`${PROGRAMMATIC_API_BASE_PATH}/v1`)) {
@@ -272,6 +281,7 @@ class McpOAuthApiHandler extends WorkerEntrypoint<OAuthBindings> {
         c.set("currentUser", currentUser);
         await next();
       });
+      cliApp.use("*", restrictApiKeyAccess(props.apiKey));
       cliApp.use("*", requireProjectWritable());
       cliApp.route("/", cliRoute);
       const routedUrl = new URL(request.url);
@@ -280,6 +290,14 @@ class McpOAuthApiHandler extends WorkerEntrypoint<OAuthBindings> {
         "",
       );
       const routedRequest = new Request(routedUrl, request);
+      if (props.apiKey) {
+        this.ctx.waitUntil(
+          new D1ProjectApiKeyRepository(this.env.DB).touchLastUsed(
+            props.apiKey.id,
+            new Date().toISOString(),
+          ),
+        );
+      }
       return cliApp.fetch(routedRequest, this.env, this.ctx);
     }
 
@@ -332,6 +350,17 @@ function createOAuthProvider(request: Request) {
     clientRegistrationEndpoint: `${origin}/oauth/register`,
     scopesSupported: ["mcp"],
     allowPlainPKCE: false,
+    // OAuth で発行していない Bearer はここに来る。API キー以外は null になり、
+    // 従来どおり invalid_token になる。
+    resolveExternalToken: async ({ token, request, env }) => {
+      const props = await resolveProgrammaticApiKey(
+        (env as OAuthBindings).DB,
+        request,
+        token,
+        `${PROGRAMMATIC_API_BASE_PATH}/v1`,
+      );
+      return props ? { props } : null;
+    },
     // Claude などのクライアントが client_id に metadata 文書の URL を使えるようにする。
     // 動的登録と違い登録の呼び出しが要らないため、送信元 IP が少数に集まる
     // クライアントでも OAUTH_REGISTER_RATE_LIMITER に当たらない。取得は

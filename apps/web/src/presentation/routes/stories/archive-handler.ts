@@ -4,6 +4,7 @@ import { D1StoryArchiveRepository } from "../../../infrastructure/db/repositorie
 import { D1StoryRepository } from "../../../infrastructure/db/repositories/d1-story-repository";
 import type { ProjectMember } from "../../../domain/entities/project-member";
 import type { Env } from "../../../index";
+import { resolveActorName } from "../../lib/actor-name";
 import { parseStoryNumberReference } from "../../lib/story-number-reference";
 import { toStoryArchiveErrorResponse } from "./error-responses";
 import { requireProjectMembership } from "../project-membership";
@@ -11,7 +12,7 @@ import { requireProjectMembership } from "../project-membership";
 export async function handleStoryArchive(
   c: Context<Env>,
   archived: boolean,
-  options?: { actorName?: string; member?: ProjectMember },
+  options?: { member?: ProjectMember },
 ): Promise<Response> {
   const projectId = c.req.param("projectId") ?? "";
   if (!options?.member) {
@@ -35,7 +36,7 @@ export async function handleStoryArchive(
       storyId: found.value.id,
       archived,
       actorId: user.id,
-      actorName: options?.actorName ?? user.email ?? user.id,
+      actorName: resolveActorName(c),
     },
   );
   if (result.isErr()) {

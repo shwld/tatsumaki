@@ -1,6 +1,8 @@
 import { err, ok, type Result } from "neverthrow";
 import { hashApiKey } from "../services/api-key-hasher";
 import {
+  apiKeyExpiresAt,
+  isValidApiKeyExpiryDays,
   isValidApiKeyScope,
   type ApiKeyScope,
   type ProjectApiKey,
@@ -14,10 +16,13 @@ export const API_KEY_NAME_REQUIRED_ERROR =
   "API_KEY_NAME_REQUIRED_ERROR" as const;
 export const API_KEY_INVALID_SCOPE_ERROR =
   "API_KEY_INVALID_SCOPE_ERROR" as const;
+export const API_KEY_INVALID_EXPIRY_ERROR =
+  "API_KEY_INVALID_EXPIRY_ERROR" as const;
 
 export type IssueProjectApiKeyError =
   | typeof API_KEY_NAME_REQUIRED_ERROR
   | typeof API_KEY_INVALID_SCOPE_ERROR
+  | typeof API_KEY_INVALID_EXPIRY_ERROR
   | ProjectApiKeyRepositoryError;
 
 export type IssueProjectApiKeyResult = {
@@ -47,6 +52,7 @@ export async function issueProjectApiKey(
     name: string;
     scopes: string[];
     ownerUserId: string;
+    expiresInDays: unknown;
   },
 ): Promise<Result<IssueProjectApiKeyResult, IssueProjectApiKeyError>> {
   if (!input.name.trim()) {
@@ -58,6 +64,10 @@ export async function issueProjectApiKey(
     return err(API_KEY_INVALID_SCOPE_ERROR);
   }
 
+  if (!isValidApiKeyExpiryDays(input.expiresInDays)) {
+    return err(API_KEY_INVALID_EXPIRY_ERROR);
+  }
+
   const { rawKey, keyHash, keyPrefix } = await generateApiKey();
 
   const result = await repository.create({
@@ -67,6 +77,7 @@ export async function issueProjectApiKey(
     keyPrefix,
     scopes: validScopes,
     ownerUserId: input.ownerUserId,
+    expiresAt: apiKeyExpiresAt(input.expiresInDays, new Date()),
   });
 
   if (result.isErr()) {

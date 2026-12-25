@@ -15,4 +15,5 @@ export const projectApiKeysTable = sqliteTable("project_api_keys", {
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   lastUsedAt: text("last_used_at"),
   revokedAt: text("revoked_at"),
+  expiresAt: text("expires_at"),
 });

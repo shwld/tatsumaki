@@ -2,10 +2,9 @@ import type { MiddlewareHandler } from "hono";
 import type { Env } from "../../index";
 import { D1ProjectApiKeyRepository } from "../../infrastructure/db/repositories/d1-project-api-key-repository";
 import { getAppEntitlementDenial } from "./app-entitlement";
-import { hashApiKey } from "../../application/services/api-key-hasher";
+import { authenticateProjectApiKey } from "../../application/usecases/authenticate-project-api-key";
 
 export const API_KEY_HEADER = "X-Api-Key";
-const API_KEY_FORMAT = /^sk_[0-9a-f]{64}$/;
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -18,20 +17,14 @@ declare module "hono" {
 
 export function requireApiKeyAuth(): MiddlewareHandler<Env> {
   return async (c, next) => {
-    const rawKey = c.req.header(API_KEY_HEADER);
-    if (!rawKey || !API_KEY_FORMAT.test(rawKey)) {
-      return c.json({ error: "Unauthorized" }, 401);
-    }
-
-    const keyHash = await hashApiKey(rawKey);
     const repository = new D1ProjectApiKeyRepository(c.env.DB);
-    const result = await repository.findByHash(keyHash);
-
-    if (result.isErr() || !result.value) {
+    const apiKey = await authenticateProjectApiKey(
+      repository,
+      c.req.header(API_KEY_HEADER) ?? "",
+    );
+    if (!apiKey) {
       return c.json({ error: "Unauthorized" }, 401);
     }
-
-    const apiKey = result.value;
 
     const denial = await getAppEntitlementDenial(c.env.DB, apiKey.ownerUserId);
     if (denial) {

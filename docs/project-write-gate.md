@@ -27,7 +27,7 @@
 | 入口 | ガード箇所 | 備考 |
 | --- | --- | --- |
 | Web API `/api/projects/:projectId/**` の POST/PUT/PATCH/DELETE | `requireProjectWritable`(`index.ts` の `protectedApi`) | stories、labels、iterations、epics、saved-filters、story-maps、api-keys、artifacts、invitations、settings、planning-poker など |
-| Programmatic API `/programmatic-api/v1/projects/:projectId/**` | `requireProjectWritable`(`programmaticApi`) | CLI。OAuth Bearer 経由は `McpOAuthApiHandler` 内の `cliApp` にも適用 |
+| Programmatic API `/programmatic-api/v1/projects/:projectId/**` | `requireProjectWritable`(`programmaticApi`) | CLI。OAuth Bearer と project API key は `McpOAuthApiHandler` 内の `cliApp` にも適用 |
 | API key `/api-key/v1/projects/:projectId/**` | `requireProjectWritable`(`apiKeyV1Route`) | stories、artifact の upload・finalize・patch。upload は同じパス配下なので同じゲートを通る |
 | MCP の書き込み tool | `requireProjectAccess(..., env)`(`mcp/project-access.ts`) | archive/unarchive_story、reorder_stories、create_story、update_story、update_story_status、create_story_comment、enable/disable_label_epic、update_label_epic_plan、update/archive/unarchive_artifact など。読み取り tool は渡さない |
 | Story Map の HTTP command | `requireProjectWritable` | `/projects/:projectId/story-maps/:mapId/commands` |

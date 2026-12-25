@@ -706,7 +706,7 @@ describe("artifact API", () => {
     const issueKey = async (scopes: string[], forProject = projectId) => {
       const response = await call("POST", `/${forProject}/api-keys`, {
         root: "https://localhost/api/projects",
-        body: { name: "k", scopes },
+        body: { name: "k", scopes, expiresInDays: 90 },
       });
       expect(response.status).toBe(201);
       return (await json<{ rawKey: string }>(response)).rawKey;
@@ -715,7 +715,7 @@ describe("artifact API", () => {
     it("lists artifact scopes in the invalid scope message", async () => {
       const response = await call("POST", `/${projectId}/api-keys`, {
         root: "https://localhost/api/projects",
-        body: { name: "k", scopes: ["bogus"] },
+        body: { name: "k", scopes: ["bogus"], expiresInDays: 90 },
       });
       expect(response.status).toBe(400);
       const { error } = await json<{ error: string }>(response);
