@@ -389,6 +389,7 @@ describe("ProjectApiKeysScreen", () => {
           key("past", "2000-01-01T00:00:00.000Z"),
           key("future", "2999-01-01T00:00:00.000Z"),
           key("legacy", null),
+          { ...key("older-server", null), expiresAt: undefined },
         ],
       }),
     );
@@ -400,5 +401,6 @@ describe("ProjectApiKeysScreen", () => {
     expect(await item("future")).toHaveTextContent("Expires: ");
     expect(await item("future")).not.toHaveTextContent("Expired");
     expect(await item("legacy")).toHaveTextContent("Expires: Never");
+    expect(await item("older-server")).not.toHaveTextContent("Expired");
   });
 });

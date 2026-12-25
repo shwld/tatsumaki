@@ -334,6 +334,8 @@ for (const theme of themeVariants) {
               lastUsedAt: null,
               createdAt: "2026-01-01T00:00:00.000Z",
               updatedAt: "2026-01-01T00:00:00.000Z",
+              // 実行日で「期限切れ」に変わらないよう、遠い日付にする。
+              expiresAt: "2999-01-01T00:00:00.000Z",
             },
           ],
         }),

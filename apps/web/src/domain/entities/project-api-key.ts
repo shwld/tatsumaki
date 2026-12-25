@@ -44,7 +44,8 @@ export function isApiKeyExpired(
   apiKey: Pick<ProjectApiKey, "expiresAt">,
   now: Date,
 ): boolean {
-  if (apiKey.expiresAt === null) return false;
+  // A response without the field (an older server) is a key with no expiry.
+  if (apiKey.expiresAt == null) return false;
   return !(Date.parse(apiKey.expiresAt) > now.getTime());
 }
 
