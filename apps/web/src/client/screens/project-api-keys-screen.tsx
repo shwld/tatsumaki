@@ -1,7 +1,11 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  API_KEY_EXPIRY_DAYS,
   API_KEY_SCOPES,
+  DEFAULT_API_KEY_EXPIRY_DAYS,
+  isApiKeyExpired,
+  type ApiKeyExpiryDays,
   type ApiKeyScope,
 } from "../../domain/entities/project-api-key";
 import { PermissionDenied } from "../components/permission-denied";
@@ -22,6 +26,7 @@ type ProjectApiKey = {
   scopes: ApiKeyScope[];
   lastUsedAt: string | null;
   createdAt: string;
+  expiresAt: string | null;
 };
 
 type ProjectApiKeysResponse = {
@@ -34,11 +39,18 @@ type IssuedApiKeyResponse = {
 };
 
 const SCOPE_I18N_KEY = {
+  cli: "cli",
   "story:write": "storyWrite",
   "story:read": "storyRead",
   "artifact:write": "artifactWrite",
   "artifact:read": "artifactRead",
 } as const satisfies Record<ApiKeyScope, string>;
+
+const EXPIRY_I18N_KEY = {
+  30: "days30",
+  90: "days90",
+  365: "days365",
+} as const satisfies Record<ApiKeyExpiryDays, string>;
 
 type RequestError =
   | {
@@ -62,6 +74,9 @@ export function ProjectApiKeysScreen() {
   const [newKeyName, setNewKeyName] = useState("");
   const [newKeyScopes, setNewKeyScopes] =
     useState<ApiKeyScope[]>(DEFAULT_SCOPES);
+  const [expiresInDays, setExpiresInDays] = useState<ApiKeyExpiryDays>(
+    DEFAULT_API_KEY_EXPIRY_DAYS,
+  );
   const artifactReadRef = useRef<HTMLInputElement>(null);
   const [forbidden, setForbidden] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<RequestError | null>(null);
@@ -145,6 +160,7 @@ export function ProjectApiKeysScreen() {
         body: JSON.stringify({
           name: trimmedName,
           scopes: newKeyScopes,
+          expiresInDays,
         }),
       });
 
@@ -168,6 +184,7 @@ export function ProjectApiKeysScreen() {
       setIssuedRawKey(data.rawKey ?? null);
       setNewKeyName("");
       setNewKeyScopes(DEFAULT_SCOPES);
+      setExpiresInDays(DEFAULT_API_KEY_EXPIRY_DAYS);
     } catch {
       setRequestError({ key: "issueFailed" });
     } finally {
@@ -333,6 +350,27 @@ export function ProjectApiKeysScreen() {
               </div>
             </fieldset>
 
+            <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-900">
+              {t("projectApiKeysScreen.form.expiry")}
+              <select
+                className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm font-normal"
+                value={expiresInDays}
+                onChange={(event) =>
+                  setExpiresInDays(
+                    Number(event.target.value) as ApiKeyExpiryDays,
+                  )
+                }
+              >
+                {API_KEY_EXPIRY_DAYS.map((days) => (
+                  <option key={days} value={days}>
+                    {t(
+                      `projectApiKeysScreen.form.expiryOptions.${EXPIRY_I18N_KEY[days]}`,
+                    )}
+                  </option>
+                ))}
+              </select>
+            </label>
+
             <div className="flex flex-wrap gap-2">
               <label className="sr-only" htmlFor="api-key-name">
                 {t("projectApiKeysScreen.form.name")}
@@ -390,6 +428,18 @@ export function ProjectApiKeysScreen() {
                         {t("projectApiKeysScreen.list.createdAt", {
                           date: formatDateTime(key.createdAt),
                         })}
+                      </p>
+                      <p className="mt-1 text-gray-600">
+                        {t("projectApiKeysScreen.list.expiresAt", {
+                          date: key.expiresAt
+                            ? formatDateTime(key.expiresAt)
+                            : t("projectApiKeysScreen.list.noExpiry"),
+                        })}
+                        {isApiKeyExpired(key, new Date()) ? (
+                          <span className="ml-2 font-medium text-red-700 dark:text-red-300">
+                            {t("projectApiKeysScreen.list.expired")}
+                          </span>
+                        ) : null}
                       </p>
                       <p className="mt-1 text-gray-600">
                         {t("projectApiKeysScreen.list.lastUsedAt", {

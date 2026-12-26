@@ -22,7 +22,7 @@
 | 本体 | `<app-host>` 全体 | 自由登録ポリシー(Allow、Include: Everyone) | メール OTP のみ |
 | artifact content | `<content-host>/artifact-content/*` | bypass(Everyone) | capability token |
 | api-key-route | `<app-host>/api-key/*` | bypass(Everyone) | project API key |
-| programmatic-api | `<app-host>/programmatic-api`、`/.well-known/oauth-authorization-server`、`/.well-known/oauth-protected-resource*`、`/oauth/token`、`/oauth/register` | bypass(Everyone) | OAuth Bearer(`/oauth/token`・`/oauth/register` は OAuth の仕様上匿名) |
+| programmatic-api | `<app-host>/programmatic-api`、`/.well-known/oauth-authorization-server`、`/.well-known/oauth-protected-resource*`、`/oauth/token`、`/oauth/register` | bypass(Everyone) | OAuth Bearer、`/programmatic-api/v1` は `cli` scope の project API key も可(`/oauth/token`・`/oauth/register` は OAuth の仕様上匿名) |
 
 ルート `/` は、サインインしていない訪問者に公開のランディングページを返す(Worker は `Cf-Access-Jwt-Assertion` が無いか無効なら landing、有効なら従来どおり SPA を返す)。landing は外部リソースを読まない単体の HTML なので、公開にするのはルートだけでよい。
 

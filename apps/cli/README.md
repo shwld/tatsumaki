@@ -75,6 +75,26 @@ tm logout
 `tm login` uses OAuth Authorization Code + PKCE with a localhost callback.
 Tokens are stored in OS keyring.
 
+### API key (environments without a browser)
+
+`tm login` needs a browser. Where there is none, such as CI or a cloud agent environment, give `tm` a project API key instead. A key works for one project until it expires or is revoked.
+
+1. In the web app, a project owner opens the project's API keys screen and issues a key with these permissions, then copies it (it is shown only once):
+   - "Use from tm (CLI)" (`cli`), required for `tm`
+   - "Read stories" (`story:read`) and "Write stories" (`story:write`) for `tm story`, `tm label`, `tm epic` and `tm story-map`
+   - "Read artifacts" (`artifact:read`) and "Write artifacts" (`artifact:write`) for `tm artifact`
+2. Choose the expiry: 30 days, 90 days (default) or 1 year.
+3. In the environment, store the key as the `TATSUMAKI_TOKEN` secret and set the base URL:
+
+```bash
+tm config set base-url https://tatsumaki.app
+export TATSUMAKI_TOKEN=sk_...
+tm whoami
+tm story list --project <project-id>
+```
+
+`TATSUMAKI_TOKEN` takes precedence over the login saved by `tm login`. The key cannot reach another project or the MCP server. When it expires or is revoked, `tm` exits with an authentication error: issue a new key and replace the variable.
+
 ## AI agent identification
 
 Requests to the Programmatic API send `User-Agent: tm/<version>`. When `tm` runs inside an AI agent, it sends `tm/<version> Agent/<name>`, and the story timeline and project history mark the operations recorded by that request. The name is display metadata only; it is not used for authentication or authorization, and no session ID is sent.

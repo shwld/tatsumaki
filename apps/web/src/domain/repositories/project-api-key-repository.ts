@@ -14,6 +14,7 @@ export type CreateApiKeyInput = {
   keyPrefix: string;
   scopes: ApiKeyScope[];
   ownerUserId: string;
+  expiresAt: string;
 };
 
 export interface ProjectApiKeyRepository {

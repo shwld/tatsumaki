@@ -29,7 +29,7 @@ describe("api-key story route", () => {
     const response = await fetchWithAuth("https://localhost/api/projects", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "API Key Story Test" }),
+      body: JSON.stringify({ name: "API Key Story Test", expiresInDays: 90 }),
     });
     expect(response.status).toBe(201);
     const payload = (await response.json()) as { project: { id: string } };
@@ -65,7 +65,7 @@ describe("api-key story route", () => {
       {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "Test Key", scopes }),
+        body: JSON.stringify({ name: "Test Key", scopes, expiresInDays: 90 }),
       },
     );
     expect(response.status).toBe(201);

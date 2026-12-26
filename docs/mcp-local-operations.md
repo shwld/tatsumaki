@@ -9,7 +9,7 @@ MCP server は利用者の端末の外で動くため、端末のファイル・
 | `tm` | 目的 | MCP での方法 | 制約・未対応 |
 | --- | --- | --- | --- |
 | `login` | 本人として認可する | クライアントに `<配置先>/programmatic-api/mcp` を登録し、ブラウザの OAuth で許可する。クライアント登録は動的登録か Client ID Metadata Document | ブラウザが必要。プロジェクト API キーは MCP の認証に使えない |
-| `TATSUMAKI_TOKEN` | 取得済みのトークンを使う | クライアントが Bearer トークンを送る | MCP 用の固定トークンは発行しない。`tm` 用のトークンは MCP では使えない(認可の対象が別) |
+| `TATSUMAKI_TOKEN` | 取得済みのトークン、または `cli` scope のプロジェクト API キー([CLI README](../apps/cli/README.md#api-key-environments-without-a-browser))を使う | クライアントが Bearer トークンを送る | MCP 用の固定トークンは発行しない。`tm` 用のトークンは MCP では使えない(認可の対象が別) |
 | `logout` | 端末からの利用をやめる | クライアントで接続を削除するか認証を取り消し、保存されたトークンを消す | tatsumaki の画面に接続を一覧・取り消す機能はない。`tm logout` も端末の認証情報を消すだけ |
 | `whoami` | 認可した本人を確認する | `get_current_user` が `tm --json whoami` と同じ `id` / `email` / `displayName` を返す。`id` は `update_story` の `ownerIds` に指定できる | プロジェクト内の役割は `get_project` の `currentUserRole` で分かる |
 

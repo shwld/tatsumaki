@@ -67,7 +67,7 @@ describe("ProjectApiKeysScreen", () => {
       name: "ストーリーの書き込み",
     });
     expect(storyWrite).toBeChecked();
-    expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(5);
 
     fireEvent.click(storyWrite);
     fireEvent.click(
@@ -259,6 +259,7 @@ describe("ProjectApiKeysScreen", () => {
         body: JSON.stringify({
           name: "Automation Key",
           scopes: ["story:write"],
+          expiresInDays: 90,
         }),
       }),
     );
@@ -340,5 +341,66 @@ describe("ProjectApiKeysScreen", () => {
         screen.getByText("Only project owners can manage API keys."),
       ).toBeInTheDocument();
     });
+  });
+
+  it("issues a key for tm with the chosen expiry and resets it", async () => {
+    const fetchMock = mockIssue();
+    renderScreen();
+    const expiry = screen.getByRole("combobox", { name: "有効期限" });
+    expect(expiry).toHaveValue("90");
+
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "tm（CLI）からの利用" }),
+    );
+    fireEvent.change(expiry, { target: { value: "365" } });
+    fireEvent.change(screen.getByLabelText("キー名"), {
+      target: { value: "Cloud" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "発行" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("sk_raw")).toBeInTheDocument();
+    });
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => init?.method === "POST",
+    );
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+      name: "Cloud",
+      scopes: ["cli", "story:write"],
+      expiresInDays: 365,
+    });
+    expect(expiry).toHaveValue("90");
+  });
+
+  it("shows each key's expiry and marks expired keys", async () => {
+    await i18n.changeLanguage("en");
+    const key = (id: string, expiresAt: string | null) => ({
+      id,
+      name: id,
+      keyPrefix: "sk_0000000",
+      scopes: ["cli"],
+      lastUsedAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      expiresAt,
+    });
+    vi.mocked(fetch).mockResolvedValue(
+      buildJsonResponse({
+        apiKeys: [
+          key("past", "2000-01-01T00:00:00.000Z"),
+          key("future", "2999-01-01T00:00:00.000Z"),
+          key("legacy", null),
+          { ...key("older-server", null), expiresAt: undefined },
+        ],
+      }),
+    );
+    renderScreen();
+
+    const item = async (name: string) =>
+      (await screen.findByText(name)).closest("li") as HTMLElement;
+    expect(await item("past")).toHaveTextContent("Expired");
+    expect(await item("future")).toHaveTextContent("Expires: ");
+    expect(await item("future")).not.toHaveTextContent("Expired");
+    expect(await item("legacy")).toHaveTextContent("Expires: Never");
+    expect(await item("older-server")).not.toHaveTextContent("Expired");
   });
 });

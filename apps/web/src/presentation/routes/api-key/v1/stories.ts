@@ -5,6 +5,7 @@ import { requireApiKeyScope } from "../../../middleware/api-key-auth";
 import { requireProjectMembership } from "../../project-membership";
 import { changeStoryBlocker } from "../../stories/blocker-handlers";
 import { handleCliStoryUpdate } from "../../cli/v1/story-handlers";
+import { resolveActorName } from "../../../lib/actor-name";
 import { handleStoryArchive } from "../../stories/archive-handler";
 
 export const apiKeyV1StoriesRoute = new Hono<Env>();
@@ -52,7 +53,6 @@ for (const [action, archived] of [
       if (!editor.ok) return editor.response;
       return handleStoryArchive(c, archived, {
         member: editor.member,
-        actorName: `API Key: ${c.get("apiKeyName")}`,
       });
     },
   );
@@ -67,12 +67,11 @@ apiKeyV1StoriesRoute.patch(
       return editor.response;
     }
 
-    const actorName = `API Key: ${c.get("apiKeyName")}`;
     return handleCliStoryUpdate(
       c,
       editor.member,
       editor.member.userId,
-      actorName,
+      resolveActorName(c),
     );
   },
 );

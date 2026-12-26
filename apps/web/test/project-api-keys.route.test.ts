@@ -30,7 +30,10 @@ describe("project api keys management routes", () => {
       {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "API Key Test Project" }),
+        body: JSON.stringify({
+          name: "API Key Test Project",
+          expiresInDays: 90,
+        }),
       },
       overrides,
     );
@@ -51,7 +54,7 @@ describe("project api keys management routes", () => {
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: "CI Key" }),
+          body: JSON.stringify({ name: "CI Key", expiresInDays: 90 }),
         },
       );
       expect(response.status).toBe(429);
@@ -69,7 +72,11 @@ describe("project api keys management routes", () => {
       {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "CI Key", scopes: ["story:write"] }),
+        body: JSON.stringify({
+          name: "CI Key",
+          scopes: ["story:write"],
+          expiresInDays: 90,
+        }),
       },
     );
 
@@ -102,7 +109,11 @@ describe("project api keys management routes", () => {
       {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "Other Key", scopes: ["story:write"] }),
+        body: JSON.stringify({
+          name: "Other Key",
+          scopes: ["story:write"],
+          expiresInDays: 90,
+        }),
       },
       { sub: otherSub },
     );
@@ -144,7 +155,11 @@ describe("project api keys management routes", () => {
       {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "Member Key", scopes: ["story:write"] }),
+        body: JSON.stringify({
+          name: "Member Key",
+          scopes: ["story:write"],
+          expiresInDays: 90,
+        }),
       },
       { sub: memberSub },
     );
@@ -161,7 +176,11 @@ describe("project api keys management routes", () => {
       {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "Listed Key", scopes: ["story:write"] }),
+        body: JSON.stringify({
+          name: "Listed Key",
+          scopes: ["story:write"],
+          expiresInDays: 90,
+        }),
       },
     );
 
@@ -187,7 +206,11 @@ describe("project api keys management routes", () => {
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name, scopes: ["story:write"] }),
+          body: JSON.stringify({
+            name,
+            scopes: ["story:write"],
+            expiresInDays: 90,
+          }),
         },
       );
       const body = (await response.json()) as { apiKey: { id: string } };
