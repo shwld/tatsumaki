@@ -4,7 +4,11 @@
   "license": "Apache-2.0",
   "private": true,
   "overrides": {
-    "esbuild": "0.27.3"
+    "esbuild": "0.27.3",
+    "miniflare@5.20260815.0-alpha>undici": "^7.30.1",
+    "sharp": "^0.35.5",
+    "ws": "^8.23.0",
+    "zod": "^4.6.6"
   },
   "scripts": {
     "dev": "bun --bun vite build && (bun --bun vite build --watch & wrangler dev -c wrangler.dev.toml)",
@@ -88,6 +92,6 @@
     "tailwind-merge": "^3.5.0",
     "tldts": "^7.4.19",
     "ulid": "^3.0.2",
-    "zod": "^4.4.2"
+    "zod": "^4.6.6"
   }
 }
