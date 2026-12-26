@@ -69,3 +69,18 @@
 - `Sec-Fetch-*` と、Playwright の route を通らない request は、Worker の前段の記録用 proxy（`support/recording-proxy.ts`）で観測する
 - ブラウザごとに期待値が違う項目は `support/browser.ts` にまとめる
 - 結果と判断は ADR-0010 の Amendment（story #314、#321）に記録する
+
+## tm の API キー認証の実 binary テスト
+
+`apps/web/test/cli-e2e/` は、実際の Worker（`wrangler dev`、ローカル D1）と実際の `tm` で、プロジェクト API キーによる認証を再現する。API キーは Web の API キー画面から発行する。CI と git hook では実行しないので、キー認証や `/programmatic-api/v1` の権限判定を変えたときに手元で実行する。
+
+前提は Rust toolchain、`openssl`、Playwright の Chromium（初回のみ `bun run playwright:install`）。リポジトリのルートで次を実行すると、`tm` のビルドからテストまで行う。
+
+```bash
+bash scripts/test-cli-e2e.sh
+```
+
+- ポート 8790（`tm` が接続する中継）と 8791（Worker）を使う
+- D1 は毎回 `apps/web/test-results/cli-e2e-state` に作り直す。本番と preview には接続しない
+- `tm` は一時ディレクトリを `HOME` にして実行するので、手元の設定やログイン情報を読み書きしない
+- `tm` は拒否の理由にかかわらず `Not logged in` と表示するため、拒否の理由（401 / 403）はサーバーの応答で確認する
