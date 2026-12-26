@@ -70,17 +70,22 @@
 - ブラウザごとに期待値が違う項目は `support/browser.ts` にまとめる
 - 結果と判断は ADR-0010 の Amendment（story #314、#321）に記録する
 
-## tm の API キー認証の実 binary テスト
+## ローカルで通しで実行する E2E（`e2e` ライブラリ）
 
-`apps/web/test/cli-e2e/` は、実際の Worker（`wrangler dev`、ローカル D1）と実際の `tm` で、プロジェクト API キーによる認証を再現する。API キーは Web の API キー画面から発行する。CI と git hook では実行しないので、キー認証や `/programmatic-api/v1` の権限判定を変えたときに手元で実行する。
+`apps/e2e/` は [`e2e`](https://e2e.com) ライブラリで書いた、実際の Worker（`wrangler dev`、ローカル D1）、ブラウザ、実際の `tm` を通しで動かすテスト。CI と git hook では実行しないので、登録、`tm` の認証、`/programmatic-api/v1` の権限判定を変えたときに手元で実行する。locator だけで書き、モデルと API キーは使わない。
 
-前提は Rust toolchain、`openssl`、Playwright の Chromium（初回のみ `bun run playwright:install`）。リポジトリのルートで次を実行すると、`tm` のビルドからテストまで行う。
+- `tests/registration.e2e.ts`: 新規ユーザーの登録から、プロジェクト作成、ストーリー追加、API キー発行、`tm` での参照と更新、Web での確認まで
+- `tests/tm-api-key.e2e.ts`: API キーの権限、対象プロジェクト、期限切れ、失効
+
+前提は Rust toolchain、`openssl`、Node.js 22.22.3 以上、`apps/web` の依存。Chromium は初回の実行時に取得する。リポジトリのルートで次を実行すると、`tm` のビルドからテストまで行う。
 
 ```bash
-bash scripts/test-cli-e2e.sh
+bash scripts/test-e2e.sh
 ```
 
-- ポート 8790（`tm` が接続する中継）と 8791（Worker）を使う
-- D1 は毎回 `apps/web/test-results/cli-e2e-state` に作り直す。本番と preview には接続しない
+- D1 は毎回 `apps/web/test-results/e2e-state` に作り直す。本番と preview には接続しない
+- Worker の OAuth 経路は HTTPS が必要なので、ブラウザと `tm` は `apps/e2e/start-server.ts` の HTTP 中継に接続する
+- Cloudflare Access のログインは、テスト用の鍵で署名した JWT をブラウザの要求に付けて代用する
 - `tm` は一時ディレクトリを `HOME` にして実行するので、手元の設定やログイン情報を読み書きしない
 - `tm` は拒否の理由にかかわらず `Not logged in` と表示するため、拒否の理由（401 / 403）はサーバーの応答で確認する
+- 対象外: Turnstile、control plane の有料プロジェクト作成、招待
