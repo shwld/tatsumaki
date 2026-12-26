@@ -74,7 +74,7 @@
 
 `apps/web/test/cli-e2e/` は、実際の Worker（`wrangler dev`、ローカル D1）と実際の `tm` で、プロジェクト API キーによる認証を再現する。API キーは Web の API キー画面から発行する。CI と git hook では実行しないので、キー認証や `/programmatic-api/v1` の権限判定を変えたときに手元で実行する。
 
-前提は Rust toolchain と Playwright の Chromium（初回のみ `bun run playwright:install`）。リポジトリのルートで次を実行すると、`tm` のビルドからテストまで行う。
+前提は Rust toolchain、`openssl`、Playwright の Chromium（初回のみ `bun run playwright:install`）。リポジトリのルートで次を実行すると、`tm` のビルドからテストまで行う。
 
 ```bash
 bash scripts/test-cli-e2e.sh

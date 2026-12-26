@@ -5,6 +5,9 @@ import { defineConfig, devices } from "@playwright/test";
 const WORKER_PORT = 8791;
 const PROXY_PORT = 8790;
 const STATE = "test-results/cli-e2e-state";
+// A throwaway certificate, made for each run, that the proxy trusts.
+const CERT = `${STATE}/tls.crt`;
+const KEY = `${STATE}/tls.key`;
 
 /**
  * Runs the real tm binary against the real Worker (`wrangler dev`, local D1
@@ -33,10 +36,12 @@ export default defineConfig({
       command: [
         "bun --bun vite build",
         `bun -e "require('node:fs').rmSync('${STATE}', { recursive: true, force: true })"`,
+        `mkdir -p ${STATE}`,
+        `openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 -keyout ${KEY} -out ${CERT}`,
         `bunx wrangler d1 migrations apply DB --local -c wrangler.dev.toml --persist-to ${STATE}`,
         `bunx wrangler d1 execute DB --local -c wrangler.dev.toml --persist-to ${STATE} --command "INSERT INTO users (id, display_name, email, access_status) VALUES ('e2e|owner', 'owner', 'owner@localhost.test', 'allowed')"`,
         // An empty DEV_AUTH_EMAIL turns on the OAuthProvider path that tm uses.
-        `bunx wrangler dev -c wrangler.dev.toml --ip 127.0.0.1 --port ${WORKER_PORT} --local-protocol https --persist-to ${STATE} --var DEV_AUTH_EMAIL:`,
+        `bunx wrangler dev -c wrangler.dev.toml --ip 127.0.0.1 --port ${WORKER_PORT} --local-protocol https --https-key-path ${KEY} --https-cert-path ${CERT} --persist-to ${STATE} --var DEV_AUTH_EMAIL:`,
       ].join(" && "),
       url: `https://127.0.0.1:${WORKER_PORT}/api/health`,
       ignoreHTTPSErrors: true,
@@ -45,7 +50,7 @@ export default defineConfig({
       timeout: 240_000,
     },
     {
-      command: `bun test/cli-e2e/support/tls-proxy.ts ${PROXY_PORT} ${WORKER_PORT}`,
+      command: `bun test/cli-e2e/support/tls-proxy.ts ${PROXY_PORT} ${WORKER_PORT} ${CERT}`,
       url: `http://127.0.0.1:${PROXY_PORT}/api/health`,
       reuseExistingServer: false,
     },
