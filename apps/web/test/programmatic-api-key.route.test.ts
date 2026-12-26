@@ -167,21 +167,45 @@ describe("programmatic API with a project API key", () => {
     );
   });
 
-  it("requires artifact scopes for artifacts", async () => {
+  it("requires artifact scopes for artifacts and their uploads", async () => {
     const { projectId, key } = await setup([
       "cli",
       "story:read",
       "story:write",
     ]);
     const artifacts = `/projects/${projectId}/artifacts`;
+    const uploads = `/projects/${projectId}/artifact-uploads`;
+    const writes = [
+      ["POST", uploads],
+      ["PUT", `${uploads}/session/files/index.html`],
+      ["POST", `${uploads}/session/finalize`],
+    ] as const;
 
     await expectStatus(keyFetch(key.rawKey, artifacts), 403);
+    for (const [method, path] of writes) {
+      await expectStatus(
+        keyFetch(key.rawKey, path, method, {}),
+        403,
+        "Forbidden: insufficient scope",
+      );
+    }
+
     const reader = await issueKey(projectId, ["cli", "artifact:read"]);
     await expectStatus(keyFetch(reader.rawKey, artifacts), 200);
     await expectStatus(
-      keyFetch(reader.rawKey, `${artifacts}/uploads`, "POST", {}),
+      keyFetch(reader.rawKey, uploads, "POST", {}),
       403,
       "Forbidden: insufficient scope",
+    );
+
+    // An empty body is rejected by the handler, so the key got past the scope.
+    const writer = await issueKey(projectId, ["cli", "artifact:write"]);
+    await expectStatus(keyFetch(writer.rawKey, uploads, "POST", {}), 400);
+
+    const other = await createProject();
+    await expectStatus(
+      keyFetch(writer.rawKey, `/projects/${other}/artifact-uploads`, "POST"),
+      404,
     );
   });
 

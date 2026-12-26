@@ -45,6 +45,17 @@ export async function resolveProgrammaticApiKey(
 
 const READ_METHODS = new Set(["GET", "HEAD"]);
 const KEYLESS_SCOPE_PATHS = new Set(["/v1/version", "/v1/whoami"]);
+// The scope family of each resource below a project ("" is the project itself).
+// Upload sessions publish artifact versions, so they are artifact access.
+const RESOURCE_SCOPES = new Map<string, "story" | "artifact">([
+  ["", "story"],
+  ["stories", "story"],
+  ["labels", "story"],
+  ["epics", "story"],
+  ["story-maps", "story"],
+  ["artifacts", "artifact"],
+  ["artifact-uploads", "artifact"],
+]);
 // [, projectId, first segment below the project]
 const PROJECT_PATH = /^\/v1\/projects\/([^/]+)(?:\/([^/]*))?/;
 
@@ -82,16 +93,17 @@ export function restrictApiKeyAccess(
 
     const match = PROJECT_PATH.exec(c.req.path);
     if (!match) return forbidden("Forbidden");
-    const [, projectId, resource] = match;
-    const isArtifact = resource === "artifacts";
+    const [, projectId, resource = ""] = match;
+    const family = RESOURCE_SCOPES.get(resource);
+    if (!family) return forbidden("Forbidden");
     if (projectId !== apiKey.projectId) {
       // Artifacts never reveal whether another project exists (ADR-0010).
-      return isArtifact
+      return family === "artifact"
         ? c.json({ error: "Not found", code: "NOT_FOUND" }, 404)
         : forbidden("Forbidden");
     }
 
-    const scope: ApiKeyScope = `${isArtifact ? "artifact" : "story"}:${isRead ? "read" : "write"}`;
+    const scope: ApiKeyScope = `${family}:${isRead ? "read" : "write"}`;
     if (!apiKey.scopes.includes(scope)) {
       return forbidden("Forbidden: insufficient scope");
     }
