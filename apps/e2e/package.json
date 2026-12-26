@@ -1,0 +1,14 @@
+{
+  "name": "tatsumaki-e2e",
+  "version": "0.0.1",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.22.3 || >=24.8.0"
+  },
+  "devDependencies": {
+    "@e2e-dev/web": "0.17.2",
+    "e2e": "0.26.1"
+  }
+}
