@@ -32,6 +32,8 @@
 
 ## 実行
 
+ビルドと配布物の生成には Node.js 22.22.2 以上の 22 系、24.15 以上の 24 系、または 26 以上が必要。
+
 ```bash
 bun install --cwd apps/desktop
 bun run --cwd apps/desktop build

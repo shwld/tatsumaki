@@ -1,3 +1,4 @@
+const fs = require("node:fs/promises");
 const path = require("node:path");
 
 const signRequired = process.env.DESKTOP_MAC_SIGN_REQUIRED === "true";
@@ -43,6 +44,24 @@ module.exports = {
           appleApiIssuer: process.env.APPLE_API_ISSUER,
         }
       : undefined,
+  },
+  hooks: {
+    // Forge 8 writes the dmg to out/make/dmg/<arch>/. Desktop Release expects
+    // it directly under out/make/.
+    postMake: async (_config, makeResults) => {
+      for (const result of makeResults) {
+        result.artifacts = await Promise.all(
+          result.artifacts.map(async (artifact) => {
+            if (path.extname(artifact) !== ".dmg") return artifact;
+            const makeDir = path.resolve(path.dirname(artifact), "../..");
+            const target = path.join(makeDir, path.basename(artifact));
+            await fs.rename(artifact, target);
+            return target;
+          }),
+        );
+      }
+      return makeResults;
+    },
   },
   makers: [
     {
