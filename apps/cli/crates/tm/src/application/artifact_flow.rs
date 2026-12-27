@@ -35,6 +35,10 @@ macro_rules! gateway_call {
 pub trait TokenProvider {
     async fn access_token(&self, base_url: &str) -> Result<String, FlowError>;
     async fn refresh_access_token(&self, base_url: &str) -> Result<String, FlowError>;
+    /// False when a rejected token cannot be replaced.
+    fn can_refresh(&self) -> bool {
+        true
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -148,7 +152,11 @@ impl<G: ArtifactGateway + Sync, T: TokenProvider + Sync> ArtifactFlow<'_, G, T> 
         loop {
             match op(token.clone()).await {
                 Ok(value) => return Ok(value),
-                Err(error) if needs_token_refresh(&error) && !refreshed => {
+                Err(error)
+                    if needs_token_refresh(&error)
+                        && !refreshed
+                        && self.tokens.can_refresh() =>
+                {
                     token = self.tokens.refresh_access_token(&self.base_url).await?;
                     refreshed = true;
                 }

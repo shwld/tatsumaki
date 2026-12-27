@@ -96,8 +96,8 @@ impl StoryGateway for HttpStoryGateway {
       Err(e) => {
         if let Some(status) = e.status() {
           if status == StatusCode::NOT_FOUND { return Err(CliError::Message("Story not found".to_string())); }
-          if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
-            return Err(CliError::Message("Unauthorized".to_string()));
+          if http_client::is_unauthorized(status) {
+            return Err(rejected(status, generated_error_message(e).await));
           }
           return Err(CliError::Message(format!("Request failed with status {status}")));
         }
@@ -251,6 +251,30 @@ impl StoryGateway for HttpStoryGateway {
   }
 }
 
+fn rejected(status: StatusCode, server_message: Option<String>) -> CliError {
+  CliError::Rejected { status: status.as_u16(), server_message }
+}
+
+/// The `error` of a non-success `{ error }` body, when there is one.
+async fn server_error_message(response: reqwest::Response) -> Option<String> {
+  let body = response.json::<serde_json::Value>().await.ok()?;
+  body.get("error")?.as_str().map(str::to_string)
+}
+
+/// Same as `server_error_message`, for an error of the generated client, which
+/// has already read the body of a response the contract declares.
+async fn generated_error_message<E: serde::Serialize>(error: progenitor::progenitor_client::Error<E>) -> Option<String> {
+  use progenitor::progenitor_client::Error;
+  match error {
+    Error::ErrorResponse(response) => {
+      let body = serde_json::to_value(response.into_inner()).ok()?;
+      body.get("error")?.as_str().map(str::to_string)
+    }
+    Error::UnexpectedResponse(response) => server_error_message(response).await,
+    _ => None,
+  }
+}
+
 fn story_create_payload(input: &StoryCreateInput) -> serde_json::Value {
   let mut payload = serde_json::json!({
     "title": input.title,
@@ -346,11 +370,7 @@ impl HttpStoryGateway {
 
   async fn error_from_response(response: reqwest::Response) -> CliError {
     let status = response.status();
-    let server_message = response
-      .json::<serde_json::Value>()
-      .await
-      .ok()
-      .and_then(|body| body.get("error").and_then(|v| v.as_str()).map(str::to_string));
+    let server_message = server_error_message(response).await;
     Self::map_error(status, server_message)
   }
 
@@ -358,8 +378,8 @@ impl HttpStoryGateway {
     if status == StatusCode::NOT_FOUND {
       return CliError::Message("Story not found".to_string());
     }
-    if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
-      return CliError::Message("Unauthorized".to_string());
+    if http_client::is_unauthorized(status) {
+      return rejected(status, server_message);
     }
     match server_message {
       Some(message) => CliError::Message(format!("{message} (status {status})")),
@@ -601,25 +621,35 @@ pub struct HttpProjectGateway {
 #[async_trait::async_trait]
 impl ProjectGateway for HttpProjectGateway {
   async fn get_project(&self, project: &str, bearer_token: &str) -> Result<ProjectGetBody, CliError> {
-    let client = build_authed_client(&self.base_url, bearer_token)?;
     let p = project
       .parse::<GetProjectProjectId>()
       .map_err(|e| CliError::Message(e.to_string()))?;
-    match client.get_project(&p).await {
-      Ok(v) => Ok(ProjectGetBody {
-        project: serde_json::to_value(v.into_inner().project).map_err(CliError::Json)?,
-      }),
-      Err(e) => {
-        if let Some(status) = e.status() {
-          if status == StatusCode::NOT_FOUND { return Err(CliError::Message("Project not found".to_string())); }
-          if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
-            return Err(CliError::Message("Unauthorized".to_string()));
-          }
-          return Err(CliError::Message(format!("Request failed with status {status}")));
-        }
-        Err(CliError::Message(e.to_string()))
-      }
+    // Not the generated client: it drops the body of a declared 403, which
+    // says why the request was refused.
+    let response = crate::infrastructure::user_agent::client_builder()
+      .build()?
+      .get(format!(
+        "{}/programmatic-api/v1/projects/{}",
+        self.base_url,
+        urlencoding::encode(&p)
+      ))
+      .bearer_auth(bearer_token)
+      .send()
+      .await?;
+    let status = response.status();
+    if status == StatusCode::NOT_FOUND {
+      return Err(CliError::Message("Project not found".to_string()));
     }
+    if http_client::is_unauthorized(status) {
+      return Err(rejected(status, server_error_message(response).await));
+    }
+    if !status.is_success() {
+      return Err(CliError::Message(format!("Request failed with status {status}")));
+    }
+    let body: types::ProjectGetResponse = response.json().await?;
+    Ok(ProjectGetBody {
+      project: serde_json::to_value(body.project).map_err(CliError::Json)?,
+    })
   }
 }
 
@@ -637,8 +667,9 @@ impl UserGateway for HttpUserGateway {
       bearer_token,
     )
     .await?;
-    if http_client::is_unauthorized(response.status()) {
-      return Err(CliError::Message("Unauthorized".to_string()));
+    let status = response.status();
+    if http_client::is_unauthorized(status) {
+      return Err(rejected(status, server_error_message(response).await));
     }
     if !response.status().is_success() {
       return Err(CliError::Message(format!("Request failed with status {}", response.status())));

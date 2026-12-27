@@ -21,7 +21,7 @@ use adapters::{
     },
     token_store::KeyringTokenStore,
 };
-use application::service::{CliService, resolve_base_url};
+use application::service::{CliService, env_token, resolve_base_url};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use desktop_ipc_client::DEFAULT_IPC_TIMEOUT_MS;
 use desktop_ipc_command::{DesktopRefetchKind, execute_refetch};
@@ -52,6 +52,14 @@ pub enum CliError {
     Json(#[from] serde_json::Error),
     #[error("Invalid config file: {0}")]
     Toml(#[from] toml::de::Error),
+    /// A 401 or 403 from the story, project or user API. It reads as
+    /// "Unauthorized" so that a saved login is refreshed as before; the status
+    /// and the server's message are kept for `TATSUMAKI_TOKEN` users.
+    #[error("Unauthorized")]
+    Rejected {
+        status: u16,
+        server_message: Option<String>,
+    },
     /// An error answered by the artifact API; `code` is the server's
     /// machine-readable error code.
     #[error("{message}")]
@@ -610,11 +618,38 @@ async fn main() {
     let code = match run().await {
         Ok(()) => 0,
         Err((err, code)) => {
-            eprintln!("{err}");
+            if env_token().is_some() {
+                eprintln!("{}", env_token_error_message(&err));
+            } else {
+                eprintln!("{err}");
+            }
             code
         }
     };
     std::process::exit(code);
+}
+
+/// The message for a failed request made with `TATSUMAKI_TOKEN`. There is no
+/// login to fall back to, so it names the variable and what the server said.
+fn env_token_error_message(error: &CliError) -> String {
+    let (status, server_message) = match error {
+        CliError::Rejected {
+            status,
+            server_message,
+        } => (*status, server_message.as_deref()),
+        CliError::Api {
+            status, message, ..
+        } => (*status, Some(message.as_str())),
+        _ => return error.to_string(),
+    };
+    match status {
+        401 => "TATSUMAKI_TOKEN was rejected by the server (401). The key may be expired or revoked: issue a new one and replace the variable.".to_string(),
+        403 => format!(
+            "The server refused this request made with TATSUMAKI_TOKEN (403): {}",
+            server_message.unwrap_or("Forbidden")
+        ),
+        _ => error.to_string(),
+    }
 }
 
 pub fn is_unauthorized(error: &CliError) -> bool {

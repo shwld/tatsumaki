@@ -28,7 +28,7 @@ where
     PG: ProjectGateway,
 {
     pub async fn ensure_access_token(&self, base_url: &str) -> Result<String, (CliError, i32)> {
-        if let Ok(token) = std::env::var("TATSUMAKI_TOKEN") {
+        if let Some(token) = env_token() {
             return Ok(token);
         }
         let mut cache = self.token_store.load().map_err(|e| (e, EXIT_AUTH))?;
@@ -36,6 +36,12 @@ where
             return Ok(cache.access_token);
         }
         self.refresh_access_token(base_url, &mut cache).await
+    }
+
+    /// Only a saved login can be refreshed. With `TATSUMAKI_TOKEN` the server's
+    /// answer is final.
+    fn can_refresh(&self) -> bool {
+        env_token().is_none()
     }
 
     pub async fn refresh_access_token(&self, _base_url: &str, cache: &mut TokenCache) -> Result<String, (CliError, i32)> {
@@ -100,7 +106,7 @@ where
         match self.story_gateway.get_story(project, story_number, &token).await {
             Ok(body) => Ok(body),
             Err(e) => {
-                if crate::is_unauthorized(&e) {
+                if self.can_refresh() && crate::is_unauthorized(&e) {
                     let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                     token = self.refresh_access_token(base_url, &mut cache).await?;
                     let body = self
@@ -130,7 +136,7 @@ where
         let mut token = self.ensure_access_token(base_url).await?;
         match self.story_gateway.list_stories(project, filter, &token).await {
             Ok(body) => Ok(body),
-            Err(e) if crate::is_unauthorized(&e) => {
+            Err(e) if self.can_refresh() && crate::is_unauthorized(&e) => {
                 let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                 token = self.refresh_access_token(base_url, &mut cache).await?;
                 self.story_gateway
@@ -156,7 +162,7 @@ where
         let mut token = self.ensure_access_token(base_url).await?;
         match self.project_gateway.get_project(project, &token).await {
             Ok(body) => Ok(body),
-            Err(e) if crate::is_unauthorized(&e) => {
+            Err(e) if self.can_refresh() && crate::is_unauthorized(&e) => {
                 let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                 token = self.refresh_access_token(base_url, &mut cache).await?;
                 self.project_gateway
@@ -178,7 +184,7 @@ where
         let mut token = self.ensure_access_token(base_url).await?;
         match self.story_gateway.create_story(project, input, &token).await {
             Ok(body) => Ok(body),
-            Err(e) if crate::is_unauthorized(&e) => {
+            Err(e) if self.can_refresh() && crate::is_unauthorized(&e) => {
                 let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                 token = self.refresh_access_token(base_url, &mut cache).await?;
                 self.story_gateway.create_story(project, input, &token).await.map_err(|err| {
@@ -197,7 +203,7 @@ where
         let mut token = self.ensure_access_token(base_url).await?;
         match self.story_gateway.update_story(project, story_number, input, &token).await {
             Ok(body) => Ok(body),
-            Err(e) if crate::is_unauthorized(&e) => {
+            Err(e) if self.can_refresh() && crate::is_unauthorized(&e) => {
                 let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                 token = self.refresh_access_token(base_url, &mut cache).await?;
                 self.story_gateway.update_story(project, story_number, input, &token).await.map_err(|err| {
@@ -216,7 +222,7 @@ where
         let mut token = self.ensure_access_token(base_url).await?;
         let result = self.story_gateway.set_story_archived(project, story_number, archived, &token).await;
         let result = match result {
-            Err(e) if crate::is_unauthorized(&e) => {
+            Err(e) if self.can_refresh() && crate::is_unauthorized(&e) => {
                 let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                 token = self.refresh_access_token(base_url, &mut cache).await?;
                 self.story_gateway.set_story_archived(project, story_number, archived, &token).await
@@ -230,7 +236,7 @@ where
         let mut token = self.ensure_access_token(base_url).await?;
         match self.story_gateway.reorder_stories(project, input, &token).await {
             Ok(body) => Ok(body),
-            Err(e) if crate::is_unauthorized(&e) => {
+            Err(e) if self.can_refresh() && crate::is_unauthorized(&e) => {
                 let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                 token = self.refresh_access_token(base_url, &mut cache).await?;
                 self.story_gateway.reorder_stories(project, input, &token).await.map_err(|err| {
@@ -249,7 +255,7 @@ where
         let mut token = self.ensure_access_token(base_url).await?;
         match self.story_gateway.create_story_comment(project, story_number, input, &token).await {
             Ok(body) => Ok(body),
-            Err(e) if crate::is_unauthorized(&e) => {
+            Err(e) if self.can_refresh() && crate::is_unauthorized(&e) => {
                 let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                 token = self.refresh_access_token(base_url, &mut cache).await?;
                 self.story_gateway.create_story_comment(project, story_number, input, &token).await.map_err(|err| {
@@ -268,7 +274,7 @@ where
         let mut token = self.ensure_access_token(base_url).await?;
         match self.story_gateway.change_story_blocker(project, story_number, input, &token).await {
             Ok(body) => Ok(body),
-            Err(e) if crate::is_unauthorized(&e) => {
+            Err(e) if self.can_refresh() && crate::is_unauthorized(&e) => {
                 let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                 token = self.refresh_access_token(base_url, &mut cache).await?;
                 self.story_gateway.change_story_blocker(project, story_number, input, &token).await.map_err(|err| {
@@ -287,7 +293,7 @@ where
         let mut token = self.ensure_access_token(base_url).await?;
         match self.story_gateway.unassign_story_iteration(project, story_number, &token).await {
             Ok(body) => Ok(body),
-            Err(e) if crate::is_unauthorized(&e) => {
+            Err(e) if self.can_refresh() && crate::is_unauthorized(&e) => {
                 let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                 token = self.refresh_access_token(base_url, &mut cache).await?;
                 self.story_gateway.unassign_story_iteration(project, story_number, &token).await.map_err(|err| {
@@ -306,7 +312,7 @@ where
         let mut token = self.ensure_access_token(base_url).await?;
         match self.user_gateway.whoami(&token).await {
             Ok(v) => Ok(v),
-            Err(e) if crate::is_unauthorized(&e) => {
+            Err(e) if self.can_refresh() && crate::is_unauthorized(&e) => {
                 let mut cache = self.token_store.load().map_err(|err| (err, EXIT_AUTH))?;
                 token = self.refresh_access_token(base_url, &mut cache).await?;
                 self.user_gateway.whoami(&token).await.map_err(|err| (err, EXIT_AUTH))
@@ -349,6 +355,12 @@ pub fn compatibility_warning(current_version: &str, server: &CliVersionResponse)
         ));
     }
     None
+}
+
+/// The token given through the environment, which takes precedence over the
+/// saved login.
+pub fn env_token() -> Option<String> {
+    std::env::var("TATSUMAKI_TOKEN").ok()
 }
 
 const LEGACY_HOST: &str = "tatsumaki.shwld.app";
@@ -442,6 +454,10 @@ where
 {
     async fn access_token(&self, base_url: &str) -> Result<String, (CliError, i32)> {
         self.ensure_access_token(base_url).await
+    }
+
+    fn can_refresh(&self) -> bool {
+        CliService::can_refresh(self)
     }
 
     async fn refresh_access_token(&self, base_url: &str) -> Result<String, (CliError, i32)> {

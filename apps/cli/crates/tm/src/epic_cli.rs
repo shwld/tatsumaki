@@ -447,8 +447,9 @@ impl<T: TokenProvider + Sync> EpicClient<'_, T> {
         let token = self.tokens.access_token(self.base_url).await?;
         match op(token).await {
             Err(error)
-                if matches!(error, CliError::Api { status: 401, .. })
-                    || is_unauthorized(&error) =>
+                if self.tokens.can_refresh()
+                    && (matches!(error, CliError::Api { status: 401, .. })
+                        || is_unauthorized(&error)) =>
             {
                 let token = self.tokens.refresh_access_token(self.base_url).await?;
                 op(token).await.map_err(|e| {
