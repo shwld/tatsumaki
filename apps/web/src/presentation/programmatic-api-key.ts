@@ -50,6 +50,7 @@ const KEYLESS_SCOPE_PATHS = new Set(["/v1/version", "/v1/whoami"]);
 const RESOURCE_SCOPES = new Map<string, "story" | "artifact">([
   ["", "story"],
   ["stories", "story"],
+  ["decisions", "story"],
   ["labels", "story"],
   ["epics", "story"],
   ["story-maps", "story"],

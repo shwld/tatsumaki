@@ -9,6 +9,7 @@ export {
 export { projectLabelsTable } from "./project-labels";
 export { epicOwnersTable, epicsTable } from "./epics";
 export { storiesTable, storyPriorityHistoryTable } from "./stories";
+export { storyDecisionsTable } from "./story-decisions";
 export { storyTimelineEntriesTable } from "./story-timeline";
 export { storyBlockersTable } from "./story-blockers";
 export { storyLabelsTable } from "./story-labels";

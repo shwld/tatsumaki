@@ -74,6 +74,7 @@ import {
 import { registerCurrentUserTool } from "./mcp/current-user-tool";
 import { registerLabelTools } from "./mcp/label-tools";
 import { registerStoryRelationTools } from "./mcp/story-relation-tools";
+import { registerDecisionTools } from "./mcp/decision-tools";
 import { registerEpicTools } from "./mcp/epic-tools";
 import { registerStoryMapTools } from "./mcp/story-map-tools";
 import { registerArtifactTools } from "./mcp/artifact-tools";
@@ -1060,6 +1061,7 @@ function createMcpServer({
 
   registerCurrentUserTool(server, { db, currentUser });
   registerStoryRelationTools(server, { db, env, currentUser, origin });
+  registerDecisionTools(server, { db, env, currentUser, actor });
   registerLabelTools(server, { db, env, currentUser });
   registerEpicTools(server, { db, env, currentUser });
   registerStoryMapTools(server, { db, env, currentUser, origin, actor });

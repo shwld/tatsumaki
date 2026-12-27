@@ -51,7 +51,7 @@ tm config show
 
 ## Project resolution
 
-`tm story`, `tm label`, `tm epic`, `tm story-map`, `tm artifact`, `tm project get` and `tm desktop refetch` resolve the project in this order:
+`tm story`, `tm label`, `tm epic`, `tm decision`, `tm story-map`, `tm artifact`, `tm project get` and `tm desktop refetch` resolve the project in this order:
 
 1. `--project` (for `tm project get`, the positional project ID)
 2. `TATSUMAKI_PROJECT_ID`
@@ -81,7 +81,7 @@ Tokens are stored in OS keyring.
 
 1. In the web app, a project owner opens the project's API keys screen and issues a key with these permissions, then copies it (it is shown only once):
    - "Use from tm (CLI)" (`cli`), required for `tm`
-   - "Read stories" (`story:read`) and "Write stories" (`story:write`) for `tm story`, `tm label`, `tm epic` and `tm story-map`
+   - "Read stories" (`story:read`) and "Write stories" (`story:write`) for `tm story`, `tm label`, `tm epic`, `tm story-map` and `tm decision`
    - "Read artifacts" (`artifact:read`) and "Write artifacts" (`artifact:write`) for `tm artifact`
 2. Choose the expiry: 30 days, 90 days (default) or 1 year.
 3. In the environment, store the key as the `TATSUMAKI_TOKEN` secret and set the base URL:
@@ -289,6 +289,26 @@ tm epic enable --project <project-id> <label-id> --revision 3
 - Writes take the `revision` you last read. If someone changed the plan in between, the command fails with exit code 7 and nothing changes; read it again and retry.
 - The planned period is two calendar days (`YYYY-MM-DD`) given together, start on or before end; `--clear-period` removes it. `--outcome` (`unevaluated`, `achieved`, `missed`) is entered by a person and never inferred from story completion.
 - Deleting a label also deletes its epic with the plan. `tm label deletion-impact` shows what would go.
+
+## Decisions
+
+`tm decision` asks a person to decide something about a story and receives the answer. Every command prints JSON.
+
+```bash
+tm decision request --project <project-id> 95 --question "Which color?" \
+  --context "The **banner** color" \
+  --components '[{"type":"choice","id":"color","label":"Color","required":true,"options":[{"id":"blue","label":"Blue","recommended":true},{"id":"red","label":"Red"}]},{"type":"text","id":"note","label":"Note","multiline":true}]'
+tm decision list --project <project-id> --status answered
+tm decision get --project <project-id> 1
+tm decision wait --project <project-id> 1 --timeout 30m
+tm decision ack --project <project-id> 1
+tm decision cancel --project <project-id> 1
+```
+
+- The form has 1-10 components: `choice` (1-10 options; `multiple`, `required`, `allowOther`) and `text` (`required`, `multiline`, `maxLength`). `--components-file` reads it from a file, or from stdin with `-`.
+- `wait` polls until the decision leaves `open`; without a number it waits for any answered decision that has not been acknowledged. It fails when the time runs out (default `10m`) or, with exit code 7, when the decision was cancelled.
+- `list` returns 50 decisions (at most 100). While `hasMore` is true, pass the last number to `--after`.
+- Call `ack` after you have read an answer, so that it is not listed as answered again.
 
 ## Story maps
 

@@ -17,6 +17,10 @@ export const projectHistoryScreenJa = {
       created: "作成",
       deleted: "削除",
       fieldChanged: "{{field}} を変更",
+      decisionRequested: "判断を依頼",
+      decisionAnswered: "要判断に回答",
+      decisionAcknowledged: "回答を受信",
+      decisionCancelled: "要判断を取り下げ",
     },
     fields: {
       title: "タイトル",
@@ -49,6 +53,10 @@ export const projectHistoryScreenEn = {
       created: "Created",
       deleted: "Deleted",
       fieldChanged: "Changed {{field}}",
+      decisionRequested: "Asked for a decision",
+      decisionAnswered: "Answered",
+      decisionAcknowledged: "Received the answer",
+      decisionCancelled: "Withdrew the decision",
     },
     fields: {
       title: "Title",

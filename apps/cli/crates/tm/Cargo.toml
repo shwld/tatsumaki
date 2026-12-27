@@ -14,7 +14,7 @@ thiserror = "2"
 toml = "1.1"
 url = "2"
 dirs = "7"
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { version = "1", features = ["macros", "rt", "time"] }
 progenitor = "0.17"
 keyring = { version = "3.6", features = ["apple-native", "linux-native", "windows-native"] }
 rand = "0.10"

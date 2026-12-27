@@ -160,6 +160,9 @@ function serializeStoryFieldValue(
       return JSON.stringify(story.labels.map((label) => label.id).sort());
     case "story":
       return story.title;
+    case "decision":
+      // Written by the decision repository, not from story changes.
+      return null;
   }
 }
 

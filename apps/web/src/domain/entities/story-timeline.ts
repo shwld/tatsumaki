@@ -4,6 +4,10 @@ export const STORY_ACTIVITY_ACTIONS = [
   "deleted",
   "archived",
   "unarchived",
+  "decision_requested",
+  "decision_answered",
+  "decision_acknowledged",
+  "decision_cancelled",
 ] as const;
 export const STORY_ACTIVITY_FIELDS = [
   "title",
@@ -14,6 +18,7 @@ export const STORY_ACTIVITY_FIELDS = [
   "labels",
   "labelIds",
   "story",
+  "decision",
 ] as const;
 
 export const ACTOR_CHANNELS = ["web", "cli", "mcp"] as const;

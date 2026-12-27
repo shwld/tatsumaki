@@ -4,7 +4,8 @@ export type NotificationKind =
   | "comment_added"
   | "mention"
   | "member_invitation"
-  | "story_activity";
+  | "story_activity"
+  | "decision_requested";
 
 export type Notification = {
   __typename: "Notification";

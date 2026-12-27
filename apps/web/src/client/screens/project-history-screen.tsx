@@ -36,6 +36,14 @@ function getActionLabel(entry: ProjectHistoryEntry, t: TFunction): string {
       return t("storyAccordion.subHeader.archive");
     case "unarchived":
       return t("storyAccordion.detail.restore");
+    case "decision_requested":
+      return t("projectHistoryScreen.actions.decisionRequested");
+    case "decision_answered":
+      return t("projectHistoryScreen.actions.decisionAnswered");
+    case "decision_acknowledged":
+      return t("projectHistoryScreen.actions.decisionAcknowledged");
+    case "decision_cancelled":
+      return t("projectHistoryScreen.actions.decisionCancelled");
     case "field_changed": {
       const knownFields = [
         "title",
@@ -63,6 +71,11 @@ function getChangeDescription(
       return t("projectHistoryScreen.quoted", { value: entry.newValue ?? "" });
     case "deleted":
       return t("projectHistoryScreen.quoted", { value: entry.oldValue ?? "" });
+    case "decision_requested":
+    case "decision_answered":
+    case "decision_acknowledged":
+    case "decision_cancelled":
+      return entry.newValue ?? "";
     case "archived":
     case "unarchived":
       return "";
@@ -89,6 +102,11 @@ function getActionBadgeColor(action: ProjectHistoryEntry["action"]): string {
     case "archived":
     case "unarchived":
       return "bg-gray-100 text-gray-800";
+    case "decision_requested":
+    case "decision_answered":
+    case "decision_acknowledged":
+    case "decision_cancelled":
+      return "bg-amber-100 text-amber-800";
     case "field_changed":
       return "bg-blue-100 text-blue-800";
   }
