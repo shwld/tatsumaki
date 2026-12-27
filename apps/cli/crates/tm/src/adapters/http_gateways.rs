@@ -1,7 +1,7 @@
 use progenitor::generate_api;
 use reqwest::StatusCode;
 
-use crate::{application::ports::{AuthGateway, CliVersionResponse, OAuthTokenResponse, ProjectGateway, ProjectGetBody, StoryBlockerAction, StoryBlockerInput, StoryCommentInput, StoryCreateInput, StoryGateway, StoryGetBody, StoryListBody, StoryListFilter, ReleaseDateUpdate, StoryPointUpdate, StoryReorderInput, StoryUpdateInput, UserGateway, VersionGateway, WhoamiResponse}, CliError};
+use crate::{application::ports::{AuthGateway, CliVersionResponse, OAuthTokenResponse, ProjectGateway, ProjectGetBody, StoryBlockerAction, StoryBlockerInput, StoryCommentInput, StoryCommentListInput, StoryCreateInput, StoryGateway, StoryGetBody, StoryListBody, StoryListFilter, ReleaseDateUpdate, StoryPointUpdate, StoryReorderInput, StoryUpdateInput, UserGateway, VersionGateway, WhoamiResponse}, CliError};
 use crate::infrastructure::http_client;
 use self::types::{CliVersionCompatibilityResponse, GetProjectProjectId, GetStoryByNumberProjectId, GetStoryByNumberStoryNumber, ListStoriesIterationDateScope, StoryStatus};
 
@@ -205,6 +205,21 @@ impl StoryGateway for HttpStoryGateway {
     Err(Self::error_from_response(response).await)
   }
 
+  async fn list_story_comments(&self, project: &str, story_number: i64, input: &StoryCommentListInput, bearer_token: &str) -> Result<serde_json::Value, CliError> {
+    let url = format!("{}/programmatic-api/v1/projects/{project}/stories/{story_number}/comments", self.base_url);
+    let response = self
+      .client
+      .get(url)
+      .bearer_auth(bearer_token)
+      .query(&story_comment_list_query(input))
+      .send()
+      .await?;
+    if response.status().is_success() {
+      return Ok(response.json().await?);
+    }
+    Err(Self::error_from_response(response).await)
+  }
+
   async fn create_story_comment(&self, project: &str, story_number: i64, input: &StoryCommentInput, bearer_token: &str) -> Result<serde_json::Value, CliError> {
     let url = format!("{}/programmatic-api/v1/projects/{project}/stories/{story_number}/comments", self.base_url);
     let response = self
@@ -293,6 +308,17 @@ fn story_create_payload(input: &StoryCreateInput) -> serde_json::Value {
     payload["releaseDate"] = release_date.clone().into();
   }
   payload
+}
+
+fn story_comment_list_query(input: &StoryCommentListInput) -> Vec<(&'static str, String)> {
+  [
+    ("order", input.order.clone()),
+    ("limit", input.limit.map(|limit| limit.to_string())),
+    ("cursor", input.cursor.clone()),
+  ]
+  .into_iter()
+  .filter_map(|(key, value)| value.map(|value| (key, value)))
+  .collect()
 }
 
 fn story_reorder_payload(input: &StoryReorderInput) -> serde_json::Value {
@@ -390,7 +416,7 @@ impl HttpStoryGateway {
 
 #[cfg(test)]
 mod tests {
-  use super::{story_create_payload, story_reorder_payload, story_update_payload};
+  use super::{story_comment_list_query, story_create_payload, story_reorder_payload, story_update_payload};
   use crate::application::ports::{ReleaseDateUpdate, StoryCreateInput, StoryGateway, StoryPlacement, StoryPointUpdate, StoryReorderInput, StoryUpdateInput};
 
   #[tokio::test]
@@ -581,6 +607,19 @@ mod tests {
       ..empty_update()
     });
     assert_eq!(clear, serde_json::json!({ "releaseDate": null }));
+  }
+
+  #[test]
+  fn story_comment_list_query_sends_only_given_options() {
+    assert!(story_comment_list_query(&Default::default()).is_empty());
+    assert_eq!(
+      story_comment_list_query(&crate::application::ports::StoryCommentListInput {
+        order: Some("newest".to_string()),
+        limit: Some(2),
+        cursor: Some("abc".to_string()),
+      }),
+      vec![("order", "newest".to_string()), ("limit", "2".to_string()), ("cursor", "abc".to_string())]
+    );
   }
 
   #[test]

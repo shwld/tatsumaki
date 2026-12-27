@@ -1,3 +1,9 @@
+import { listStoryComments } from "../../../../application/usecases/list-story-comments";
+import { D1StoryTimelineReadRepository } from "../../../../infrastructure/db/repositories/d1-story-timeline-read-repository";
+import {
+  decodeTimelineCursor,
+  encodeTimelineCursor,
+} from "../../../lib/timeline-cursor";
 import { actorOriginOf } from "../../../middleware/actor-origin";
 import { Hono } from "hono";
 import {
@@ -381,6 +387,54 @@ cliV1StoriesRoute.patch("/:projectId/stories/:storyNumber", async (c) => {
     resolveActorName(c),
   );
 });
+
+cliV1StoriesRoute.get(
+  "/:projectId/stories/:storyNumber/comments",
+  async (c) => {
+    const projectId = c.req.param("projectId");
+    const membership = await requireProjectMembership(c, projectId);
+    if (!membership.ok) {
+      return membership.response;
+    }
+    const order = c.req.query("order") ?? "oldest";
+    if (order !== "oldest" && order !== "newest") {
+      return c.json({ error: "order must be oldest or newest" }, 400);
+    }
+    const limitRaw = c.req.query("limit");
+    const limit = limitRaw === undefined ? undefined : Number(limitRaw);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
+      return c.json({ error: "limit must be a positive integer" }, 400);
+    }
+    const cursorRaw = c.req.query("cursor");
+    const cursor = cursorRaw ? decodeTimelineCursor(cursorRaw) : undefined;
+    if (cursor && !cursor.ok) {
+      return c.json({ error: "Invalid cursor" }, 400);
+    }
+    const storyId = await resolveStoryIdByNumber(
+      new D1StoryRepository(c.env.DB),
+      projectId,
+      c.req.param("storyNumber"),
+    );
+    if (!storyId) {
+      return c.json({ error: "Story not found" }, 404);
+    }
+    const result = await listStoryComments(
+      new D1StoryTimelineReadRepository(c.env.DB),
+      { projectId, storyId, order, limit, cursor },
+    );
+    if (result.isErr()) {
+      return c.json({ error: "Failed to load comments" }, 500);
+    }
+    const { comments, hasMore, nextBefore } = result.value;
+    return c.json({
+      comments,
+      hasMore,
+      nextCursor: nextBefore
+        ? encodeTimelineCursor(nextBefore.createdAt, nextBefore.id)
+        : null,
+    });
+  },
+);
 
 cliV1StoriesRoute.post(
   "/:projectId/stories/:storyNumber/comments",

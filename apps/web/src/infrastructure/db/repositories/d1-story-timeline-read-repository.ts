@@ -1,5 +1,5 @@
 import type { ActorChannel } from "../../../domain/entities/story-timeline";
-import { and, desc, eq, lt, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, or, type SQL } from "drizzle-orm";
 import { err, ok, type Result } from "neverthrow";
 import type {
   StoryActivityAction,
@@ -87,13 +87,20 @@ export class D1StoryTimelineReadRepository
       eq(storyTimelineEntriesTable.storyId, storyId),
     ];
 
+    const oldestFirst = input.order === "oldest";
+    const past = oldestFirst ? gt : lt;
+    const direction = oldestFirst ? asc : desc;
+    if (input.entryType) {
+      predicates.push(eq(storyTimelineEntriesTable.entryType, input.entryType));
+    }
+
     if (input.before) {
       predicates.push(
         or(
-          lt(storyTimelineEntriesTable.createdAt, input.before.createdAt),
+          past(storyTimelineEntriesTable.createdAt, input.before.createdAt),
           and(
             eq(storyTimelineEntriesTable.createdAt, input.before.createdAt),
-            lt(storyTimelineEntriesTable.id, input.before.id),
+            past(storyTimelineEntriesTable.id, input.before.id),
           ),
         )!,
       );
@@ -104,10 +111,10 @@ export class D1StoryTimelineReadRepository
         .select()
         .from(storyTimelineEntriesTable)
         .where(and(...predicates))
-        // ページングは投稿日時の降順（新しい側から `before` カーソルで遡る）
+        // ページングは投稿日時順（既定は新しい側から `before` カーソルで遡る）
         .orderBy(
-          desc(storyTimelineEntriesTable.createdAt),
-          desc(storyTimelineEntriesTable.id),
+          direction(storyTimelineEntriesTable.createdAt),
+          direction(storyTimelineEntriesTable.id),
         )
         .limit(take)
         .all();
@@ -116,20 +123,19 @@ export class D1StoryTimelineReadRepository
       const hasMore = rows.length > input.limit;
       const windowRows = hasMore ? rows.slice(0, input.limit) : rows;
 
+      const ascending = oldestFirst ? windowRows : [...windowRows].reverse();
       const entriesAsc: StoryTimelineEntry[] = [];
-      for (let index = windowRows.length - 1; index >= 0; index -= 1) {
-        const mapped = rowToTimelineEntry(windowRows[index]!);
+      for (const row of ascending) {
+        const mapped = rowToTimelineEntry(row);
         if (mapped) {
           entriesAsc.push(mapped);
         }
       }
 
-      const oldest =
+      const last =
         windowRows.length > 0 ? windowRows[windowRows.length - 1]! : null;
       const nextBefore =
-        hasMore && oldest
-          ? { createdAt: oldest.createdAt, id: oldest.id }
-          : null;
+        hasMore && last ? { createdAt: last.createdAt, id: last.id } : null;
 
       return ok({
         entries: entriesAsc,

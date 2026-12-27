@@ -193,6 +193,15 @@ tm story comment --project <project-id> 95 --body "Looks good"
 tm --json story comment --project <project-id> 95 --body "Please recheck"
 ```
 
+## Story comments
+
+```bash
+tm story comments --project <project-id> 95
+tm story comments --project <project-id> 95 --order newest --limit 10
+```
+
+Comments come oldest first, 30 per page (at most 100). While the output has `hasMore: true`, pass `nextCursor` to `--cursor` with the same `--order`.
+
 ## Story block / unblock
 
 `--by` registers the story as blocked by another story; `--blocks` registers it as blocking another story. Registering an existing blocker or removing a missing one is not an error. Self-references and cycles are rejected.

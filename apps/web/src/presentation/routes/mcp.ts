@@ -19,6 +19,16 @@ import {
   resolveStorySection,
 } from "../../domain/entities/story-section";
 import type { ActorOrigin } from "../../domain/entities/story-timeline";
+import {
+  DEFAULT_STORY_COMMENT_LIMIT,
+  listStoryComments,
+  MAX_STORY_COMMENT_LIMIT,
+} from "../../application/usecases/list-story-comments";
+import { D1StoryTimelineReadRepository } from "../../infrastructure/db/repositories/d1-story-timeline-read-repository";
+import {
+  decodeTimelineCursor,
+  encodeTimelineCursor,
+} from "../lib/timeline-cursor";
 import { createStoryComment } from "../../application/usecases/create-story-comment";
 import { getProject } from "../../application/usecases/get-project";
 import { getStory } from "../../application/usecases/get-story";
@@ -858,6 +868,93 @@ function createMcpServer({
       }
 
       return toolJson({ story: withStoryUrl(origin, result.value) });
+    },
+  );
+
+  server.registerTool(
+    "list_story_comments",
+    {
+      title: "List Story Comments",
+      annotations: readOnlyToolAnnotations,
+      description:
+        "Read the comments on a story in a tatsumaki project, including replies people wrote in the web app. Identify the story by storyId or storyNumber. While hasMore is true, call again with cursor set to nextCursor and the same order.",
+      inputSchema: z
+        .object({
+          projectId: z.string().min(1).describe("The project ID"),
+          ...mcpStoryReferenceSchemaFields,
+          order: z
+            .enum(["oldest", "newest"])
+            .optional()
+            .describe("Which comments come first. Defaults to oldest."),
+          limit: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .describe(
+              `Comments per page (default ${DEFAULT_STORY_COMMENT_LIMIT}, at most ${MAX_STORY_COMMENT_LIMIT}).`,
+            ),
+          cursor: z
+            .string()
+            .optional()
+            .describe("nextCursor of the previous page."),
+        })
+        .superRefine(refineMcpStoryReference),
+    },
+    async ({ projectId, storyId, storyNumber, order, limit, cursor }) => {
+      const access = await requireProjectAccess(
+        new D1ProjectRepository(db),
+        projectId,
+        currentUser.id,
+      );
+      if (!access.ok) {
+        return access.response;
+      }
+
+      const decoded = cursor ? decodeTimelineCursor(cursor) : undefined;
+      if (decoded && !decoded.ok) {
+        return toolFailure("Invalid cursor");
+      }
+
+      const storyRepository = new D1StoryRepository(db);
+      const resolved = await resolveMcpStoryId(
+        storyRepository,
+        projectId,
+        storyId,
+        storyNumber,
+      );
+      if (!resolved.ok) {
+        return toolFailure(resolved.message);
+      }
+      const story = await getStory(storyRepository, {
+        projectId,
+        storyId: resolved.storyId,
+      });
+      if (story.isErr() || !story.value) {
+        return toolFailure(`Story not found: ${resolved.storyId}`);
+      }
+
+      const result = await listStoryComments(
+        new D1StoryTimelineReadRepository(db),
+        {
+          projectId,
+          storyId: resolved.storyId,
+          order: order ?? "oldest",
+          limit,
+          cursor: decoded,
+        },
+      );
+      if (result.isErr()) {
+        return toolFailure("Failed to load comments");
+      }
+      const { comments, hasMore, nextBefore } = result.value;
+      return toolJson({
+        comments,
+        hasMore,
+        nextCursor: nextBefore
+          ? encodeTimelineCursor(nextBefore.createdAt, nextBefore.id)
+          : null,
+      });
     },
   );
 
