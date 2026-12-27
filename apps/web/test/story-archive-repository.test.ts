@@ -1,3 +1,4 @@
+import { WEB_ACTOR_ORIGIN } from "../src/domain/entities/story-timeline";
 import { env } from "cloudflare:test";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -115,7 +116,7 @@ describe("story archive filtering", () => {
 
   it("archives and restores a story with history", async () => {
     const stories = new D1StoryRepository(env.DB);
-    const archive = new D1StoryArchiveRepository(env.DB);
+    const archive = new D1StoryArchiveRepository(env.DB, WEB_ACTOR_ORIGIN);
     const input = {
       projectId,
       storyId: "active",
@@ -133,10 +134,10 @@ describe("story archive filtering", () => {
       archived: false,
     });
     expect(restored._unsafeUnwrap().archivedAt).toBeNull();
-    const history = await new D1StoryActivityRepository(env.DB).listByStory(
-      projectId,
-      "active",
-    );
+    const history = await new D1StoryActivityRepository(
+      env.DB,
+      WEB_ACTOR_ORIGIN,
+    ).listByStory(projectId, "active");
     expect(history._unsafeUnwrap().map((item) => item.action)).toEqual(
       expect.arrayContaining(["archived", "unarchived"]),
     );
@@ -144,7 +145,7 @@ describe("story archive filtering", () => {
 
   it("rejects in-progress states but permits rejected stories", async () => {
     const stories = new D1StoryRepository(env.DB);
-    const archive = new D1StoryArchiveRepository(env.DB);
+    const archive = new D1StoryArchiveRepository(env.DB, WEB_ACTOR_ORIGIN);
     const input = {
       projectId,
       storyId: "active",
@@ -173,7 +174,7 @@ describe("story archive filtering", () => {
 
   it("does not write an activity for a stale archive request", async () => {
     const stories = new D1StoryRepository(env.DB);
-    const archive = new D1StoryArchiveRepository(env.DB);
+    const archive = new D1StoryArchiveRepository(env.DB, WEB_ACTOR_ORIGIN);
     const story = (
       await stories.findById(projectId, "active")
     )._unsafeUnwrap()!;
@@ -193,10 +194,10 @@ describe("story archive filtering", () => {
     ).toBe(false);
     expect(
       (
-        await new D1StoryActivityRepository(env.DB).listByStory(
-          projectId,
-          story.id,
-        )
+        await new D1StoryActivityRepository(
+          env.DB,
+          WEB_ACTOR_ORIGIN,
+        ).listByStory(projectId, story.id)
       )._unsafeUnwrap(),
     ).toHaveLength(0);
   });
@@ -221,7 +222,7 @@ describe("story archive filtering", () => {
     const stories = new D1StoryRepository(env.DB);
     const result = await setStoryArchived(
       stories,
-      new D1StoryArchiveRepository(env.DB),
+      new D1StoryArchiveRepository(env.DB, WEB_ACTOR_ORIGIN),
       {
         projectId,
         storyId: "active",
@@ -263,7 +264,7 @@ describe("story archive filtering", () => {
     const stories = new D1StoryRepository(env.DB);
     const result = await setStoryArchived(
       stories,
-      new D1StoryArchiveRepository(env.DB),
+      new D1StoryArchiveRepository(env.DB, WEB_ACTOR_ORIGIN),
       {
         projectId,
         storyId: "active",
@@ -299,7 +300,7 @@ describe("story archive filtering", () => {
       const stories = new D1StoryRepository(env.DB);
       const result = await setStoryArchived(
         stories,
-        new D1StoryArchiveRepository(env.DB),
+        new D1StoryArchiveRepository(env.DB, WEB_ACTOR_ORIGIN),
         {
           projectId,
           storyId: "active",

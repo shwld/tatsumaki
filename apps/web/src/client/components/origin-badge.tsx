@@ -2,12 +2,17 @@ import {
   Asterisk,
   Bot,
   Glasses,
+  Globe,
+  KeyRound,
   MousePointer2,
+  Plug,
   SquareTerminal,
+  Terminal,
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { ActorChannel } from "../../domain/entities/story-timeline";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 // Neutral glyphs rather than vendor logos, whose use their owners restrict.
@@ -18,23 +23,52 @@ const KNOWN_AGENTS = new Map<string, { label: string; Icon: LucideIcon }>([
   ["cursor", { label: "Cursor", Icon: MousePointer2 }],
 ]);
 
+const CHANNELS: Record<ActorChannel, { label: string; Icon: LucideIcon }> = {
+  web: { label: "Web", Icon: Globe },
+  cli: { label: "tm", Icon: Terminal },
+  mcp: { label: "MCP", Icon: Plug },
+};
+
 /**
- * Marks an operation made through an AI agent, on top of the actor avatar. The
- * whole avatar opens the name, so touch and keyboard users can read it too.
+ * Marks how an operation was made, on top of the actor avatar: the AI agent,
+ * else the API key, else the channel. The whole avatar opens the name, so touch
+ * and keyboard users can read it too.
  */
-export function AgentBadge({
+export function OriginBadge({
   agentName,
+  apiKeyName,
+  actorChannel,
   children,
 }: {
-  agentName: string;
+  agentName?: string | null;
+  apiKeyName?: string | null;
+  actorChannel?: ActorChannel | null;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const known = KNOWN_AGENTS.get(agentName);
-  const Icon = known?.Icon ?? Bot;
-  const description = t("actorLabel.viaAgent", {
-    agent: known?.label ?? agentName,
-  });
+  const agent = agentName ? KNOWN_AGENTS.get(agentName) : undefined;
+  const channel = actorChannel ? CHANNELS[actorChannel] : undefined;
+
+  let Icon: LucideIcon;
+  let description: string;
+  let kind: string;
+  if (agentName) {
+    Icon = agent?.Icon ?? Bot;
+    description = t("actorLabel.viaAgent", {
+      agent: agent?.label ?? agentName,
+    });
+    kind = agent ? agentName : "unknown";
+  } else if (apiKeyName) {
+    Icon = KeyRound;
+    description = t("actorLabel.viaApiKey", { name: apiKeyName });
+    kind = "api-key";
+  } else if (channel) {
+    Icon = channel.Icon;
+    description = t("actorLabel.viaChannel", { channel: channel.label });
+    kind = `channel-${actorChannel}`;
+  } else {
+    return children;
+  }
 
   return (
     <Popover>
@@ -42,7 +76,7 @@ export function AgentBadge({
         type="button"
         aria-label={description}
         title={description}
-        data-agent={known ? agentName : "unknown"}
+        data-agent={kind}
         className="ui-focus ui-hit-target inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full"
       >
         <span className="relative inline-flex">

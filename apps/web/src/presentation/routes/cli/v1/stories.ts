@@ -1,3 +1,4 @@
+import { actorOriginOf } from "../../../middleware/actor-origin";
 import { Hono } from "hono";
 import {
   getStoryByNumber,
@@ -240,7 +241,7 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
   );
   const activityRepository = new D1StoryActivityRepository(
     c.env.DB,
-    c.get("agentName"),
+    actorOriginOf(c),
   );
   const notificationRepository = new D1NotificationRepository(c.env.DB);
   const result = await createStoryAtPlacement(
@@ -405,10 +406,7 @@ cliV1StoriesRoute.post(
     if (!resolvedStoryId) {
       return c.json({ error: "Story not found" }, 404);
     }
-    const repository = new D1StoryCommentRepository(
-      c.env.DB,
-      c.get("agentName"),
-    );
+    const repository = new D1StoryCommentRepository(c.env.DB, actorOriginOf(c));
     const result = await createStoryComment(repository, {
       projectId,
       storyId: resolvedStoryId,

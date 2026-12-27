@@ -1,3 +1,4 @@
+import type { ActorOrigin } from "../../../domain/entities/story-timeline";
 import { and, desc, eq, lt, or, sql, type SQL } from "drizzle-orm";
 import { err, ok, type Result } from "neverthrow";
 import type { StoryComment } from "../../../domain/entities/story-timeline";
@@ -37,7 +38,7 @@ export class D1StoryCommentRepository implements StoryCommentRepository {
 
   constructor(
     private readonly d1: D1Database,
-    private readonly agentName: string | null = null,
+    private readonly origin: ActorOrigin,
   ) {
     this.db = createDb(d1);
   }
@@ -182,14 +183,16 @@ export class D1StoryCommentRepository implements StoryCommentRepository {
 
       const insertComment = this.d1
         .prepare(
-          "INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, agent_name, body, created_at, updated_at) SELECT ?, ?, id, 'comment', ?, ?, ?, ?, ?, ? FROM stories WHERE id = ? AND project_id = ? AND archived_at IS NULL",
+          "INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, agent_name, actor_channel, api_key_name, body, created_at, updated_at) SELECT ?, ?, id, 'comment', ?, ?, ?, ?, ?, ?, ?, ? FROM stories WHERE id = ? AND project_id = ? AND archived_at IS NULL",
         )
         .bind(
           id,
           projectId,
           input.userId,
           input.actorName,
-          this.agentName,
+          this.origin.agentName,
+          this.origin.channel,
+          this.origin.apiKeyName,
           input.body,
           now,
           now,

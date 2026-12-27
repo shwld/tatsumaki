@@ -1,3 +1,4 @@
+import type { ActorOrigin } from "../../../domain/entities/story-timeline";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { ulid } from "ulid";
 import { z } from "zod";
@@ -81,11 +82,13 @@ export function registerStoryMapTools(
     env,
     currentUser,
     origin,
+    actor,
   }: {
     db: D1Database;
     env: Env["Bindings"];
     currentUser: CurrentUser;
     origin: string;
+    actor: ActorOrigin;
   },
 ) {
   const projectRepository = new D1ProjectRepository(db);
@@ -120,6 +123,7 @@ export function registerStoryMapTools(
         mapId,
         userId: currentUser.id,
         role: access.member.role,
+        origin: actor,
       },
       JSON.stringify({ opId: ulid(), command }),
     );

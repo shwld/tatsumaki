@@ -1,3 +1,4 @@
+import type { ActorOrigin } from "../../../domain/entities/story-timeline";
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { err, ok, type Result } from "neverthrow";
 import { ulid } from "ulid";
@@ -82,7 +83,7 @@ function placementPositionBinds(
 export type StoryMapOpContext = {
   opId: string;
   userId: string;
-  agentName?: string;
+  origin: ActorOrigin;
 };
 
 export class D1StoryMapRepository implements StoryMapRepository {
@@ -976,8 +977,8 @@ export class D1StoryMapRepository implements StoryMapRepository {
           .bind(storyId, now, input.cardId, input.mapId, storyId),
         this.d1
           .prepare(
-            `INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, agent_name, action, field_name, new_value)
-             SELECT ?, ?, id, 'activity', ?, COALESCE((SELECT email FROM users WHERE id = ?), ?), ?, 'created', 'story', title
+            `INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, agent_name, actor_channel, api_key_name, action, field_name, new_value)
+             SELECT ?, ?, id, 'activity', ?, COALESCE((SELECT email FROM users WHERE id = ?), ?), ?, ?, ?, 'created', 'story', title
              FROM stories WHERE id = ?`,
           )
           .bind(
@@ -986,7 +987,9 @@ export class D1StoryMapRepository implements StoryMapRepository {
             input.actorUserId,
             input.actorUserId,
             input.actorUserId,
-            this.op?.agentName ?? null,
+            this.op?.origin.agentName ?? null,
+            this.op?.origin.channel ?? null,
+            this.op?.origin.apiKeyName ?? null,
             storyId,
           ),
         this.touch(input.mapId),

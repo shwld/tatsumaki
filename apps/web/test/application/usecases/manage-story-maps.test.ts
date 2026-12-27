@@ -1,3 +1,4 @@
+import { WEB_ACTOR_ORIGIN } from "../../../src/domain/entities/story-timeline";
 import { env } from "cloudflare:test";
 import { eq } from "drizzle-orm";
 import { ok } from "neverthrow";
@@ -736,6 +737,7 @@ describe("manage story maps", () => {
           storyMapRepository: new D1StoryMapRepository(env.DB, {
             opId: "01JNMVQ8Q9Y6P5KH1XZ4V7C2OQ",
             userId: OWNER,
+            origin: WEB_ACTOR_ORIGIN,
           }),
         };
         const input = {
@@ -763,6 +765,7 @@ describe("manage story maps", () => {
         storyMapRepository: new D1StoryMapRepository(env.DB, {
           opId,
           userId: OWNER,
+          origin: WEB_ACTOR_ORIGIN,
         }),
       };
       const created = (
@@ -790,6 +793,7 @@ describe("manage story maps", () => {
         storyMapRepository: new D1StoryMapRepository(env.DB, {
           opId,
           userId: OWNER,
+          origin: WEB_ACTOR_ORIGIN,
         }),
       });
       const addOp = "01JNMVQ8Q9Y6P5KH1XZ4V7C2A1";
@@ -825,7 +829,11 @@ describe("manage story maps", () => {
       const { target, task, map } = await ideaCard();
       const repository = new D1StoryMapRepository(env.DB);
       const opId = "01JNMVQ8Q9Y6P5KH1XZ4V7C2A3";
-      const bound = new D1StoryMapRepository(env.DB, { opId, userId: OWNER });
+      const bound = new D1StoryMapRepository(env.DB, {
+        opId,
+        userId: OWNER,
+        origin: WEB_ACTOR_ORIGIN,
+      });
       await bound.addCard({
         mapId: map.id,
         taskId: task.id,

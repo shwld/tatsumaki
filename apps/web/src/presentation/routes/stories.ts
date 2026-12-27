@@ -1,3 +1,4 @@
+import { actorOriginOf } from "../middleware/actor-origin";
 import { d1EnsureCurrentIteration } from "../lib/ensure-current-iteration";
 import { Hono } from "hono";
 import {
@@ -411,7 +412,10 @@ storiesRoute.post("/projects/:projectId/stories", async (c) => {
     projectResult.value.pointScaleType,
     projectResult.value.customPointScale,
   );
-  const activityRepository = new D1StoryActivityRepository(c.env.DB);
+  const activityRepository = new D1StoryActivityRepository(
+    c.env.DB,
+    actorOriginOf(c),
+  );
   const iterationRepository = new D1IterationRepository(c.env.DB);
   const notificationRepository = new D1NotificationRepository(c.env.DB);
   const result = await createStoryForPanel(
@@ -469,7 +473,10 @@ storiesRoute.patch("/projects/:projectId/stories/bulk-status", async (c) => {
   }
 
   const repository = new D1StoryRepository(c.env.DB);
-  const activityRepository = new D1StoryActivityRepository(c.env.DB);
+  const activityRepository = new D1StoryActivityRepository(
+    c.env.DB,
+    actorOriginOf(c),
+  );
   const notificationRepository = new D1NotificationRepository(c.env.DB);
   const result = await bulkUpdateStoryStatus(
     repository,
@@ -521,7 +528,10 @@ storiesRoute.patch("/projects/:projectId/stories/bulk-labels", async (c) => {
   }
 
   const repository = new D1StoryRepository(c.env.DB);
-  const activityRepository = new D1StoryActivityRepository(c.env.DB);
+  const activityRepository = new D1StoryActivityRepository(
+    c.env.DB,
+    actorOriginOf(c),
+  );
   const notificationRepository = new D1NotificationRepository(c.env.DB);
   const result = await bulkAddStoryLabels(
     repository,
@@ -602,7 +612,10 @@ storiesRoute.patch("/projects/:projectId/stories/:storyNumber", async (c) => {
   if (!beforeStoryResult.value) {
     return c.json({ error: "Story not found" }, 404);
   }
-  const activityRepository = new D1StoryActivityRepository(c.env.DB);
+  const activityRepository = new D1StoryActivityRepository(
+    c.env.DB,
+    actorOriginOf(c),
+  );
   const notificationRepository = new D1NotificationRepository(c.env.DB);
   const result = await updateStory(
     repository,
@@ -654,8 +667,14 @@ storiesRoute.delete("/projects/:projectId/stories/:storyNumber", async (c) => {
   if (!storyResult.value) {
     return c.json({ error: "Story not found" }, 404);
   }
-  const activityRepository = new D1StoryActivityRepository(c.env.DB);
-  const commentRepository = new D1StoryCommentRepository(c.env.DB);
+  const activityRepository = new D1StoryActivityRepository(
+    c.env.DB,
+    actorOriginOf(c),
+  );
+  const commentRepository = new D1StoryCommentRepository(
+    c.env.DB,
+    actorOriginOf(c),
+  );
   const notificationRepository = new D1NotificationRepository(c.env.DB);
   const result = await deleteStory(
     repository,
@@ -1166,7 +1185,10 @@ storiesRoute.post(
       return c.json({ error: "Failed to resolve project members" }, 500);
     }
 
-    const commentRepository = new D1StoryCommentRepository(c.env.DB);
+    const commentRepository = new D1StoryCommentRepository(
+      c.env.DB,
+      actorOriginOf(c),
+    );
     const currentUser = c.get("currentUser");
     const result = await createStoryComment(commentRepository, {
       projectId,
@@ -1235,7 +1257,10 @@ storiesRoute.patch(
       return c.json({ error: "Story not found" }, 404);
     }
 
-    const commentRepository = new D1StoryCommentRepository(c.env.DB);
+    const commentRepository = new D1StoryCommentRepository(
+      c.env.DB,
+      actorOriginOf(c),
+    );
     const commentLookup = await commentRepository.findById(
       projectId,
       commentId,
@@ -1283,7 +1308,10 @@ storiesRoute.delete(
       return membership.response;
     }
 
-    const commentRepository = new D1StoryCommentRepository(c.env.DB);
+    const commentRepository = new D1StoryCommentRepository(
+      c.env.DB,
+      actorOriginOf(c),
+    );
     const storyRepository = new D1StoryRepository(c.env.DB);
     const storyNumber = parseStoryNumberReference(c.req.param("storyNumber"));
     if (storyNumber === null) {

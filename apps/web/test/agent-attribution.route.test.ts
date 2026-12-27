@@ -2,7 +2,7 @@ import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ulid } from "ulid";
 import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
-import { issueAccessToken } from "./helpers/cli-auth";
+import { issueAccessToken, issueTokens } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
 
 const AGENT_UA = "tm/0.0.17 Agent/claude-code";
@@ -12,6 +12,8 @@ type Entry = {
   actorUserId: string | null;
   actorName: string;
   agentName: string | null;
+  actorChannel: string | null;
+  apiKeyName: string | null;
   action?: string;
   body?: string;
 };
@@ -119,6 +121,162 @@ describe("AI agent attribution", () => {
     expect(
       projectHistory.find((e) => e.action === "created")?.agentName,
     ).toBeNull();
+  });
+
+  const originsOf = (entries: Entry[]) =>
+    entries.map((e) => ({
+      actorChannel: e.actorChannel,
+      agentName: e.agentName,
+      apiKeyName: e.apiKeyName,
+    }));
+
+  const mcpCall = async (
+    clientName: string,
+    name: string,
+    args: Record<string, unknown>,
+  ) => {
+    const { accessToken: token } = await issueTokens(
+      undefined,
+      "https://localhost/programmatic-api/mcp",
+      "https://localhost",
+      clientName,
+    );
+    const response = await SELF.fetch(
+      "https://localhost/programmatic-api/mcp",
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name, arguments: { projectId, ...args } },
+        }),
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).not.toContain('"isError":true');
+  };
+
+  it("records the channel of Web and tm operations on activities and comments", async () => {
+    const { story } = (await web(`/projects/${projectId}/stories`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Web", type: "feature" }),
+    })) as { story: { storyNumber: number } };
+    const path = `/stories/${story.storyNumber}`;
+    await web(`/projects/${projectId}${path}/comments`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ body: "from web" }),
+    });
+    await cli(PLAIN_UA, "POST", `${path}/comments`, { body: "from tm" });
+    await cli(PLAIN_UA, "POST", `${path}/archive`);
+
+    const entries = await timeline(story.storyNumber);
+    const channelOf = (match: (entry: Entry) => boolean) =>
+      entries.find(match)?.actorChannel;
+    expect(channelOf((e) => e.action === "created")).toBe("web");
+    expect(channelOf((e) => e.body === "from web")).toBe("web");
+    expect(channelOf((e) => e.body === "from tm")).toBe("cli");
+    expect(channelOf((e) => e.action === "archived")).toBe("cli");
+    expect(entries.every((e) => e.apiKeyName === null)).toBe(true);
+  });
+
+  it("records the API key name, including non-ASCII names", async () => {
+    const { rawKey } = (await web(`/projects/${projectId}/api-keys`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "夜間エージェント",
+        scopes: ["cli", "story:read", "story:write"],
+        expiresInDays: 30,
+      }),
+    })) as { rawKey: string };
+    accessToken = rawKey;
+
+    const story = await createStory(AGENT_UA, "By key");
+    const { storyMap } = (await cli(PLAIN_UA, "POST", "/story-maps", {
+      title: "Map",
+    })) as { storyMap: { id: string } };
+    const command = async (body: unknown) =>
+      (
+        (await cli(PLAIN_UA, "POST", `/story-maps/${storyMap.id}/commands`, {
+          opId: ulid(),
+          command: body,
+        })) as { result: { id: string; storyNumber: number } }
+      ).result;
+    const activity = await command({
+      type: "addActivity",
+      title: "A",
+      afterActivityId: null,
+    });
+    const task = await command({
+      type: "addTask",
+      activityId: activity.id,
+      title: "T",
+      afterTaskId: null,
+    });
+    const card = await command({
+      type: "addCard",
+      taskId: task.id,
+      sliceId: null,
+      afterCardId: null,
+      ideaTitle: "Idea",
+    });
+    const made = await command({
+      type: "createStoryFromCard",
+      cardId: card.id,
+      title: "Made",
+      description: "",
+      storyType: "feature",
+      isIcebox: false,
+    });
+
+    expect(originsOf(await timeline(story.storyNumber))).toEqual([
+      {
+        actorChannel: "cli",
+        agentName: "claude-code",
+        apiKeyName: "夜間エージェント",
+      },
+    ]);
+    expect(originsOf(await timeline(made.storyNumber))).toEqual([
+      {
+        actorChannel: "cli",
+        agentName: null,
+        apiKeyName: "夜間エージェント",
+      },
+    ]);
+  });
+
+  it.each([
+    ["Claude Code", "claude-code"],
+    ["Claude", "Claude"],
+  ])("records the MCP client %s as %s", async (clientName, agentName) => {
+    await mcpCall(clientName, "create_story", {
+      title: "By MCP",
+      description: "d",
+      type: "feature",
+    });
+    await mcpCall(clientName, "create_story_comment", {
+      storyNumber: 1,
+      body: "from mcp",
+    });
+    await mcpCall(clientName, "archive_story", { storyNumber: 1 });
+
+    const entries = await timeline(1);
+    expect(entries).toHaveLength(3);
+    expect(originsOf(entries)).toEqual(
+      entries.map(() => ({
+        actorChannel: "mcp",
+        agentName,
+        apiKeyName: null,
+      })),
+    );
   });
 
   it("records the agent for a story made from a story map card", async () => {

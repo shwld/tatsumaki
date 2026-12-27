@@ -1,3 +1,4 @@
+import { actorOriginOf } from "../../../middleware/actor-origin";
 import { d1EnsureCurrentIteration } from "../../../lib/ensure-current-iteration";
 import type { Context } from "hono";
 import type { ProjectMember } from "../../../../domain/entities/project-member";
@@ -99,7 +100,7 @@ export async function handleCliStoryUpdate(
 
   const activityRepository = new D1StoryActivityRepository(
     c.env.DB,
-    c.get("agentName"),
+    actorOriginOf(c),
   );
   const notificationRepository = new D1NotificationRepository(c.env.DB);
   const result = await updateStoryAtPlacement(
