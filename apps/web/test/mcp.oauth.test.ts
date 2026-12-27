@@ -479,6 +479,7 @@ describe("MCP OAuth", () => {
       "list_epics",
       "list_labels",
       "list_stories",
+      "list_story_comments",
       "list_story_maps",
       "read_artifact_file",
     ]);

@@ -10,7 +10,7 @@ mod infrastructure;
 mod update;
 
 use crate::application::ports::{
-    StoryBlockerAction, StoryBlockerInput, StoryBlockerRelation, StoryCommentInput,
+    StoryBlockerAction, StoryBlockerInput, StoryBlockerRelation, StoryCommentInput, StoryCommentListInput,
     ReleaseDateUpdate, StoryCreateInput, StoryListFilter, StoryPlacement, StoryPointUpdate, StoryReorderInput, StoryUpdateInput,
     TokenStore,
 };
@@ -249,6 +249,24 @@ enum StorySubcommand {
         #[arg(long)]
         body: String,
     },
+    /// Read the comments on a story
+    ///
+    /// While the output has `hasMore: true`, run again with --cursor set to `nextCursor` and the
+    /// same --order.
+    Comments {
+        #[arg(long)]
+        project: Option<String>,
+        story_number: i64,
+        /// Which comments come first (default: oldest)
+        #[arg(long, value_enum)]
+        order: Option<CommentOrderArg>,
+        /// Comments per page (default 30, at most 100)
+        #[arg(long)]
+        limit: Option<u32>,
+        /// `nextCursor` of the previous page
+        #[arg(long)]
+        cursor: Option<String>,
+    },
     /// Make <STORY_NUMBER> blocked by --by, or blocking --blocks
     Block {
         #[arg(long)]
@@ -316,6 +334,7 @@ impl StorySubcommand {
             | Self::Update { project, .. }
             | Self::Status { project, .. }
             | Self::Comment { project, .. }
+            | Self::Comments { project, .. }
             | Self::Block { project, .. }
             | Self::Unblock { project, .. }
             | Self::Reorder { project, .. }
@@ -482,6 +501,21 @@ impl StoryStatusArg {
             Self::Delivered => "Delivered",
             Self::Accepted => "Accepted",
             Self::Rejected => "Rejected",
+        }
+    }
+}
+
+#[derive(Copy, Clone, Debug, ValueEnum)]
+enum CommentOrderArg {
+    Oldest,
+    Newest,
+}
+
+impl CommentOrderArg {
+    fn as_api_str(self) -> &'static str {
+        match self {
+            Self::Oldest => "oldest",
+            Self::Newest => "newest",
         }
     }
 }
@@ -1114,6 +1148,28 @@ async fn run() -> Result<(), (CliError, i32)> {
                         );
                     }
                 }
+                StorySubcommand::Comments {
+                    project,
+                    story_number,
+                    order,
+                    limit,
+                    cursor,
+                } => {
+                    let project = require_project(project)?;
+                    let input = StoryCommentListInput {
+                        order: order.map(|order| order.as_api_str().to_string()),
+                        limit,
+                        cursor,
+                    };
+                    let page = service
+                        .list_story_comments(&base_url, &project, story_number, &input)
+                        .await?;
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&page)
+                            .map_err(|e| (CliError::Json(e), EXIT_GENERAL))?
+                    );
+                }
                 StorySubcommand::Block {
                     project,
                     story_number,
@@ -1407,6 +1463,26 @@ mod tests {
         }
         let parsed = Cli::try_parse_from(["tm", "story", "list", "--archived"]).unwrap();
         assert!(matches!(parsed.command, Commands::Story(StoryCommand { command: StorySubcommand::List { archived: true, .. } })));
+    }
+
+    #[test]
+    fn story_comments_parses_paging_options() {
+        let parsed = Cli::try_parse_from([
+            "tm", "story", "comments", "42", "--order", "newest", "--limit", "5", "--cursor", "abc",
+        ])
+        .expect("comments should parse");
+        assert!(matches!(
+            parsed.command,
+            Commands::Story(StoryCommand {
+                command: StorySubcommand::Comments {
+                    story_number: 42,
+                    order: Some(CommentOrderArg::Newest),
+                    limit: Some(5),
+                    cursor: Some(_),
+                    ..
+                }
+            })
+        ));
     }
 
     #[test]

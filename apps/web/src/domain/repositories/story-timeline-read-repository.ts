@@ -9,7 +9,11 @@ export type StoryTimelineReadRepositoryError =
 
 export type ListStoryTimelinePageInput = {
   limit: number;
+  /** The page starts after this entry in `order`. */
   before?: { createdAt: string; id: string };
+  /** Which end paging starts from. `entries` is oldest first either way. */
+  order?: "newest" | "oldest";
+  entryType?: "comment";
 };
 
 export type ListStoryTimelinePageResult = {

@@ -94,6 +94,13 @@ pub enum StoryReorderInput {
 pub struct StoryCommentInput {
     pub body: String,
 }
+#[derive(Debug, Clone, Default)]
+pub struct StoryCommentListInput {
+    pub order: Option<String>,
+    pub limit: Option<u32>,
+    /// `nextCursor` of the previous page.
+    pub cursor: Option<String>,
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StoryBlockerAction {
     Add,
@@ -221,6 +228,13 @@ pub trait StoryGateway {
         input: &StoryReorderInput,
         bearer_token: &str,
     ) -> Result<StoryListBody, CliError>;
+    async fn list_story_comments(
+        &self,
+        project: &str,
+        story_number: i64,
+        input: &StoryCommentListInput,
+        bearer_token: &str,
+    ) -> Result<serde_json::Value, CliError>;
     async fn create_story_comment(
         &self,
         project: &str,

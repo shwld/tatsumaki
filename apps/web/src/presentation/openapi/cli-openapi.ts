@@ -226,6 +226,39 @@ const StoryUpdateBodySchema = z.object({
   releaseDate: ReleaseDateSchema.optional(),
   placement: StoryPlacementSchema.optional(),
 });
+const StoryCommentListQuerySchema = z.object({
+  order: z
+    .enum(["oldest", "newest"])
+    .optional()
+    .openapi({ param: { name: "order", in: "query" } }),
+  limit: z
+    .string()
+    .optional()
+    .openapi({
+      param: { name: "limit", in: "query" },
+      description: "Default 30, at most 100",
+    }),
+  cursor: z
+    .string()
+    .optional()
+    .openapi({
+      param: { name: "cursor", in: "query" },
+      description: "nextCursor of the previous page, with the same order",
+    }),
+});
+const StoryCommentListResponseSchema = z.object({
+  comments: z.array(
+    z.object({
+      id: z.string(),
+      body: z.string(),
+      actorName: z.string(),
+      agentName: z.string().nullable(),
+      createdAt: z.string(),
+    }),
+  ),
+  hasMore: z.boolean(),
+  nextCursor: z.string().nullable(),
+});
 const StoryCommentBodySchema = z.object({
   body: z.string().min(1),
 });
@@ -660,6 +693,31 @@ export function buildCliOpenApiDoc() {
   });
   app.openapi(unassignStoryIterationRoute, (c) =>
     c.json({ story: storyDetailExample(), changed: true }, 200),
+  );
+
+  const listStoryCommentsRoute = createRoute({
+    operationId: "listStoryComments",
+    method: "get",
+    path: "/programmatic-api/v1/projects/{projectId}/stories/{storyNumber}/comments",
+    request: {
+      params: StoryByNumberParamsSchema,
+      query: StoryCommentListQuerySchema,
+    },
+    responses: {
+      200: {
+        description: "A page of comments",
+        content: {
+          "application/json": { schema: StoryCommentListResponseSchema },
+        },
+      },
+      400: { description: "Invalid query" },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Story not found" },
+    },
+  });
+  app.openapi(listStoryCommentsRoute, (c) =>
+    c.json({ comments: [], hasMore: false, nextCursor: null }, 200),
   );
 
   const createStoryCommentRoute = createRoute({

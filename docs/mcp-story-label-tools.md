@@ -17,6 +17,7 @@ MCP server（`/programmatic-api/mcp`）のツールと `tm` コマンドの対�
 | `story update` | `update_story` | 担当者は `ownerIds`（空配列で全解除） |
 | `story status` | `update_story_status` | |
 | `story comment` | `create_story_comment` | |
+| `story comments` | `list_story_comments` | 既定は古い順で30件（最大100件）。`hasMore` の間は、`nextCursor` を `cursor`（`tm` は `--cursor`）に渡し、同じ順で続きを取る |
 | `story archive` / `unarchive` | `archive_story` / `unarchive_story` | |
 | `story block` / `unblock` | `block_story` / `unblock_story` | `--by N` は `relation: "blockedBy"`、`--blocks N` は `relation: "blocks"` と `targetStoryNumber: N` |
 | `story reorder` | `reorder_stories` | `orderedIds`、または `storyNumber` と `placement` |
