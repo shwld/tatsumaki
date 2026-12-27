@@ -4,6 +4,8 @@ MCP server（`/programmatic-api/mcp`）のツールと `tm` コマンドの対�
 
 ツールはすべて `projectId` を取る。ストーリーは `storyNumber`（`42` または `"#42"`）か `storyId` のどちらかで指定する。
 
+ストーリーを返すツールと `tm` の story 系コマンド（`--json` を含む）は、各ストーリーに `url` を付ける。`url` は Web の詳細画面の URL。
+
 ## 対応表
 
 | `tm` | MCP ツール | 補足 |

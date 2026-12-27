@@ -213,6 +213,11 @@
           "archivedAt": {
             "type": "string",
             "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "description": "The story's page in the web app.",
+            "example": "https://tatsumaki.app/projects/01KNCFJZJ0Z74X92QPCE0D9MK8/stories/95"
           }
         },
         "required": [
@@ -222,7 +227,8 @@
           "status",
           "type",
           "isIcebox",
-          "archivedAt"
+          "archivedAt",
+          "url"
         ]
       },
       "StoryListResponse": {

@@ -20,6 +20,7 @@ import {
   STORY_MAP_TITLE_MAX,
 } from "../../../shared/story-map-limits";
 import type { CurrentUser } from "../../middleware/access-auth";
+import { withCreatedStoryUrl } from "../../lib/story-url";
 import { toStoryMapErrorResponse } from "../story-maps/error-responses";
 import { forwardStoryMapCommand } from "../story-maps/forward-command";
 import { requireProjectAccess } from "./project-access";
@@ -79,10 +80,12 @@ export function registerStoryMapTools(
     db,
     env,
     currentUser,
+    origin,
   }: {
     db: D1Database;
     env: Env["Bindings"];
     currentUser: CurrentUser;
+    origin: string;
   },
 ) {
   const projectRepository = new D1ProjectRepository(db);
@@ -130,7 +133,10 @@ export function registerStoryMapTools(
       seq: number;
       result: unknown;
     };
-    return toolJson({ seq, result });
+    return toolJson({
+      seq,
+      result: withCreatedStoryUrl(origin, projectId, result),
+    });
   };
 
   server.registerTool(

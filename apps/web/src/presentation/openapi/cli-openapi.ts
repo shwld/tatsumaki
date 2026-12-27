@@ -77,6 +77,11 @@ export const StorySummarySchema = z
     type: z.string().openapi({ example: "feature" }),
     isIcebox: z.boolean(),
     archivedAt: z.string().nullable(),
+    url: z.string().openapi({
+      description: "The story's page in the web app.",
+      example:
+        "https://tatsumaki.app/projects/01KNCFJZJ0Z74X92QPCE0D9MK8/stories/95",
+    }),
   })
   .openapi("StorySummary");
 
@@ -132,6 +137,7 @@ const storyDetailExample = (
   position: 1,
   createdAt: "2026-01-01 00:00:00",
   updatedAt: "2026-01-01 00:00:00",
+  url: "https://tatsumaki.app/projects/project-123/stories/95",
   ...overrides,
 });
 

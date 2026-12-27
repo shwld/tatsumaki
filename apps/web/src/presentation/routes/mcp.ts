@@ -1,4 +1,5 @@
 import { d1EnsureCurrentIteration } from "../lib/ensure-current-iteration";
+import { withStoryUrl, withStoryUrls } from "../lib/story-url";
 import { Hono } from "hono";
 import {
   McpServer,
@@ -162,7 +163,9 @@ function createMcpServer({
           content: [
             {
               type: "text" as const,
-              text: JSON.stringify({ story: result.value }),
+              text: JSON.stringify({
+                story: withStoryUrl(origin, result.value),
+              }),
             },
           ],
         };
@@ -231,7 +234,7 @@ function createMcpServer({
       title: "List Stories",
       annotations: readOnlyToolAnnotations,
       description:
-        "Fetch stories from a tatsumaki project. Returns stories in priority order with their section and iteration number. Supports filtering to the current iteration or the Icebox and limiting to the top N stories.",
+        "Fetch stories from a tatsumaki project. Returns stories in priority order with their section and iteration number. Each story has `url`, its page in the web app. Supports filtering to the current iteration or the Icebox and limiting to the top N stories.",
       inputSchema: z.object({
         projectId: z.string().min(1).describe("The project ID"),
         archived: z.enum(["exclude", "include", "only"]).optional(),
@@ -335,7 +338,7 @@ function createMcpServer({
       );
       return toolJson({
         stories: stories.map((story) => ({
-          ...story,
+          ...withStoryUrl(origin, story),
           section: resolveStorySection(story, currentIterationId),
           iterationNumber:
             iterationNumberById.get(story.iterationId ?? "") ?? null,
@@ -350,7 +353,7 @@ function createMcpServer({
       title: "Get Story",
       annotations: readOnlyToolAnnotations,
       description:
-        "Get a single story from a tatsumaki project by story ID or human-visible story number. Returns the whole story, including labels, owners and blockers.",
+        "Get a single story from a tatsumaki project by story ID or human-visible story number. Returns the whole story, including labels, owners, blockers and `url`, its page in the web app.",
       inputSchema: z
         .object({
           projectId: z.string().min(1).describe("The project ID"),
@@ -412,7 +415,7 @@ function createMcpServer({
         };
       }
 
-      return toolJson({ story: result.value });
+      return toolJson({ story: withStoryUrl(origin, result.value) });
     },
   );
 
@@ -472,7 +475,7 @@ function createMcpServer({
         if (moved.isErr()) {
           return toolFailure(toMoveStoryErrorResponse(moved.error).message);
         }
-        return toolJson({ stories: moved.value });
+        return toolJson({ stories: withStoryUrls(origin, moved.value) });
       }
 
       if (orderedIds === undefined) {
@@ -484,7 +487,7 @@ function createMcpServer({
         return toolFailure(toReorderStoriesErrorResponse(result.error).message);
       }
 
-      return toolJson({ stories: result.value });
+      return toolJson({ stories: withStoryUrls(origin, result.value) });
     },
   );
 
@@ -494,7 +497,7 @@ function createMcpServer({
       title: "Create Story",
       annotations: writeToolAnnotations,
       description:
-        "Create a story in a tatsumaki project. Returns the created story.",
+        "Create a story in a tatsumaki project. Returns the created story with its `url`.",
       inputSchema: z.object({
         projectId: z.string().min(1).describe("The project ID"),
         title: z.string().optional().describe("The story title. Required."),
@@ -603,7 +606,7 @@ function createMcpServer({
         );
       }
 
-      return toolJson({ story: result.value });
+      return toolJson({ story: withStoryUrl(origin, result.value) });
     },
   );
 
@@ -768,7 +771,7 @@ function createMcpServer({
         );
       }
 
-      return toolJson({ story: result.value });
+      return toolJson({ story: withStoryUrl(origin, result.value) });
     },
   );
 
@@ -851,7 +854,7 @@ function createMcpServer({
         };
       }
 
-      return toolJson({ story: result.value });
+      return toolJson({ story: withStoryUrl(origin, result.value) });
     },
   );
 
@@ -956,10 +959,10 @@ function createMcpServer({
   );
 
   registerCurrentUserTool(server, { db, currentUser });
-  registerStoryRelationTools(server, { db, env, currentUser });
+  registerStoryRelationTools(server, { db, env, currentUser, origin });
   registerLabelTools(server, { db, env, currentUser });
   registerEpicTools(server, { db, env, currentUser });
-  registerStoryMapTools(server, { db, env, currentUser });
+  registerStoryMapTools(server, { db, env, currentUser, origin });
   registerArtifactTools(server, { db, env, currentUser, origin });
   registerArtifactFileTools(server, { db, env, currentUser, origin });
 
