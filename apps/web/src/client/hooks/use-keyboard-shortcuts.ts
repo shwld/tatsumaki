@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 
 export type KeyboardShortcut = {
   key: string;
@@ -38,7 +38,9 @@ function isMenuTypeahead(event: KeyboardEvent): boolean {
 }
 
 export function useKeyboardShortcuts(shortcuts: KeyboardShortcut[]) {
-  useEffect(() => {
+  // A passive effect would leave the previous screen's handlers listening for a
+  // moment after the new screen is shown.
+  useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       for (const shortcut of shortcuts) {
         if (
