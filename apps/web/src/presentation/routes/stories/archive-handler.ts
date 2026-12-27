@@ -7,12 +7,17 @@ import type { Env } from "../../../index";
 import { resolveActorName } from "../../lib/actor-name";
 import { parseStoryNumberReference } from "../../lib/story-number-reference";
 import { toStoryArchiveErrorResponse } from "./error-responses";
+import { withStoryUrl } from "../../lib/story-url";
 import { requireProjectMembership } from "../project-membership";
 
 export async function handleStoryArchive(
   c: Context<Env>,
   archived: boolean,
-  options?: { member?: ProjectMember },
+  options?: {
+    member?: ProjectMember;
+    /** Adds the story's web URL to the response. */
+    storyUrlOrigin?: string;
+  },
 ): Promise<Response> {
   const projectId = c.req.param("projectId") ?? "";
   if (!options?.member) {
@@ -43,5 +48,9 @@ export async function handleStoryArchive(
     const response = toStoryArchiveErrorResponse(result.error);
     return c.json({ error: response.message }, response.status);
   }
-  return c.json({ story: result.value });
+  return c.json({
+    story: options?.storyUrlOrigin
+      ? withStoryUrl(options.storyUrlOrigin, result.value)
+      : result.value,
+  });
 }

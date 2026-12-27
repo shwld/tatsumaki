@@ -7,6 +7,7 @@ import { D1ProjectRepository } from "../../../infrastructure/db/repositories/d1-
 import { D1StoryRepository } from "../../../infrastructure/db/repositories/d1-story-repository";
 import type { ProjectWriteGuardBindings } from "../../../infrastructure/entitlements/project-write-guard";
 import type { CurrentUser } from "../../middleware/access-auth";
+import { withStoryUrl } from "../../lib/story-url";
 import {
   toChangeStoryBlockerErrorResponse,
   toUnassignStoryIterationErrorResponse,
@@ -51,10 +52,13 @@ export function registerStoryRelationTools(
     db,
     env,
     currentUser,
+    origin,
   }: {
     db: D1Database;
     env: ProjectWriteGuardBindings;
     currentUser: CurrentUser;
+    /** Origin of the web app, for the URLs that open a story. */
+    origin: string;
   },
 ) {
   const projectRepository = new D1ProjectRepository(db);
@@ -110,7 +114,11 @@ export function registerStoryRelationTools(
             toChangeStoryBlockerErrorResponse(result.error).message,
           );
         }
-        return toolJson(result.value);
+        return toolJson({
+          ...result.value,
+          story: withStoryUrl(origin, result.value.story),
+          relatedStory: withStoryUrl(origin, result.value.relatedStory),
+        });
       },
     );
   }
@@ -162,7 +170,10 @@ export function registerStoryRelationTools(
           toUnassignStoryIterationErrorResponse(result.error).message,
         );
       }
-      return toolJson(result.value);
+      return toolJson({
+        ...result.value,
+        story: withStoryUrl(origin, result.value.story),
+      });
     },
   );
 }

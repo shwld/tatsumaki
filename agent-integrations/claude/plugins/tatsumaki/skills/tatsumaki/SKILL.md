@@ -49,6 +49,7 @@ If `tm` is missing, tell the user that the supported install path is downloading
 2. Read tatsumaki state with `tm` and `--json` when available.
 3. Summarize the relevant story, project, or work-item state without exposing tokens or credential details.
 4. If the user asks for GitHub provider details, make clear whether that is supporting context or tatsumaki source-of-truth data.
+5. When you mention a story in the conversation, link it with the `url` field of the story so the user can open it.
 
 ## Write Workflow
 

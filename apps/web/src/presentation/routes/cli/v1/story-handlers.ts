@@ -15,6 +15,7 @@ import { updateStoryAtPlacement } from "../../../../application/usecases/write-s
 import { toUpdateStoryAtPlacementErrorResponse } from "../../stories/error-responses";
 import { parseUpdateStoryRequest } from "../../stories/request-parsers";
 import { parseStoryNumberReference } from "../../../lib/story-number-reference";
+import { withStoryUrl } from "../../../lib/story-url";
 
 export async function resolveStoryIdByNumber(
   repository: D1StoryRepository,
@@ -127,5 +128,7 @@ export async function handleCliStoryUpdate(
     const response = toUpdateStoryAtPlacementErrorResponse(result.error);
     return c.json({ error: response.message }, response.status);
   }
-  return c.json({ story: result.value });
+  return c.json({
+    story: withStoryUrl(new URL(c.req.url).origin, result.value),
+  });
 }

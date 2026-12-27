@@ -27,6 +27,7 @@ import { D1StoryCommentRepository } from "../../../../infrastructure/db/reposito
 import { D1StoryRepository } from "../../../../infrastructure/db/repositories/d1-story-repository";
 import type { Env } from "../../../../index";
 import { resolveActorName } from "../../../lib/actor-name";
+import { withStoryUrl, withStoryUrls } from "../../../lib/story-url";
 import { parseStoryNumberReference } from "../../../lib/story-number-reference";
 import { requireProjectMembership } from "../../project-membership";
 import {
@@ -54,11 +55,12 @@ import {
 } from "./story-handlers";
 
 export const cliV1StoriesRoute = new Hono<Env>();
+const originOf = (c: { req: { url: string } }) => new URL(c.req.url).origin;
 cliV1StoriesRoute.post("/:projectId/stories/:storyNumber/archive", (c) =>
-  handleStoryArchive(c, true),
+  handleStoryArchive(c, true, { storyUrlOrigin: originOf(c) }),
 );
 cliV1StoriesRoute.post("/:projectId/stories/:storyNumber/unarchive", (c) =>
-  handleStoryArchive(c, false),
+  handleStoryArchive(c, false, { storyUrlOrigin: originOf(c) }),
 );
 
 cliV1StoriesRoute.get("/:projectId/stories/:storyNumber", async (c) => {
@@ -85,7 +87,7 @@ cliV1StoriesRoute.get("/:projectId/stories/:storyNumber", async (c) => {
     return c.json({ error: "Failed to fetch story" }, 500);
   }
 
-  return c.json({ story: storyResult.value });
+  return c.json({ story: withStoryUrl(originOf(c), storyResult.value) });
 });
 
 cliV1StoriesRoute.get("/:projectId/stories", async (c) => {
@@ -174,9 +176,10 @@ cliV1StoriesRoute.get("/:projectId/stories", async (c) => {
       iteration.iterationNumber,
     ]),
   );
+  const origin = originOf(c);
   return c.json({
     stories: result.value.map((story) => ({
-      ...story,
+      ...withStoryUrl(origin, story),
       section: resolveStorySection(story, currentIterationId),
       iterationNumber: iterationNumberById.get(story.iterationId ?? "") ?? null,
     })),
@@ -271,7 +274,7 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
     return c.json({ error: response.message }, response.status);
   }
 
-  return c.json({ story: result.value }, 201);
+  return c.json({ story: withStoryUrl(originOf(c), result.value) }, 201);
 });
 
 cliV1StoriesRoute.post("/:projectId/stories/reorder", async (c) => {
@@ -309,7 +312,7 @@ cliV1StoriesRoute.post("/:projectId/stories/reorder", async (c) => {
       const response = toMoveStoryErrorResponse(moved.error);
       return c.json({ error: response.message }, response.status);
     }
-    return c.json({ stories: moved.value });
+    return c.json({ stories: withStoryUrls(originOf(c), moved.value) });
   }
   const orderedIds = Array.isArray(payload.orderedIds)
     ? payload.orderedIds.filter(
@@ -327,7 +330,7 @@ cliV1StoriesRoute.post("/:projectId/stories/reorder", async (c) => {
     return c.json({ error: response.message }, response.status);
   }
 
-  return c.json({ stories: result.value });
+  return c.json({ stories: withStoryUrls(originOf(c), result.value) });
 });
 
 cliV1StoriesRoute.delete(
@@ -356,7 +359,10 @@ cliV1StoriesRoute.delete(
       return c.json({ error: response.message }, response.status);
     }
 
-    return c.json(result.value);
+    return c.json({
+      ...result.value,
+      story: withStoryUrl(originOf(c), result.value.story),
+    });
   },
 );
 
@@ -441,8 +447,8 @@ for (const [method, action] of [
       }
 
       return c.json({
-        story: change.story,
-        relatedStory: change.relatedStory,
+        story: withStoryUrl(originOf(c), change.story),
+        relatedStory: withStoryUrl(originOf(c), change.relatedStory),
         changed: change.changed,
       });
     },
