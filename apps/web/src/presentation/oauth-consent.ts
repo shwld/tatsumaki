@@ -212,12 +212,15 @@ export async function handleConsentDecision(
   }
 
   let authRequest: AuthRequest;
+  let clientName: string | undefined;
   try {
-    ({ authRequest } = await resolveAuthRequest(
+    let client: Awaited<ReturnType<typeof resolveAuthRequest>>["client"];
+    ({ authRequest, client } = await resolveAuthRequest(
       env,
       record.search,
       url.origin,
     ));
+    clientName = client?.clientName;
   } catch (error) {
     const response = authorizationErrorResponse(error);
     if (response) return response;
@@ -236,6 +239,7 @@ export async function handleConsentDecision(
     props: {
       id: user.id,
       ...(user.email ? { email: user.email } : {}),
+      ...(clientName ? { clientName } : {}),
     },
   });
   return clientRedirectPage(redirectTo);

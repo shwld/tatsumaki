@@ -385,6 +385,8 @@ describe("StoryAccordionDetail", () => {
       actorUserId: "github|author",
       actorName: "Author",
       agentName: null,
+      actorChannel: null,
+      apiKeyName: null,
       action: "field_changed",
       fieldName: "title",
       oldValue: "Old",
@@ -445,6 +447,8 @@ describe("StoryAccordionDetail", () => {
       fieldName: "title",
       oldValue: "Old",
       newValue: "New",
+      actorChannel: null,
+      apiKeyName: null,
       createdAt: "2026-01-01T00:00:00.000Z",
     } as const;
     mockedTimeline.push(
@@ -462,6 +466,29 @@ describe("StoryAccordionDetail", () => {
         .getAllByRole("button", { name: /経由$/ })
         .map((badge) => badge.getAttribute("aria-label")),
     ).toEqual(["Codex 経由", "my-agent 経由"]);
+  });
+
+  it.each([
+    [
+      { agentName: "codex", apiKeyName: "ci", actorChannel: "cli" },
+      "Codex 経由",
+    ],
+    [{ apiKeyName: "ci", actorChannel: "cli" }, "API キー「ci」経由"],
+    [{ actorChannel: "cli" }, "tm 経由"],
+    [{ actorChannel: "mcp" }, "MCP 経由"],
+    [{ actorChannel: "web" }, "Web 経由"],
+  ] as const)("shows the most specific origin of %o", (origin, label) => {
+    mockedTimeline.push({
+      ...createComment("origin"),
+      agentName: null,
+      ...origin,
+    });
+
+    renderDetail();
+
+    expect(screen.getByRole("button", { name: /経由$/ })).toHaveAccessibleName(
+      label,
+    );
   });
 
   it("shows comment controls when author id matches viewer after trimming whitespace", () => {
@@ -995,6 +1022,8 @@ function createComment(
     actorUserId,
     actorName: "author@example.com",
     agentName: null,
+    actorChannel: null,
+    apiKeyName: null,
     body,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",

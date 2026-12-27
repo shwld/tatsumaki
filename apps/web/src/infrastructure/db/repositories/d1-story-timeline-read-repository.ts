@@ -1,3 +1,4 @@
+import type { ActorChannel } from "../../../domain/entities/story-timeline";
 import { and, desc, eq, lt, or, type SQL } from "drizzle-orm";
 import { err, ok, type Result } from "neverthrow";
 import type {
@@ -31,6 +32,8 @@ function rowToTimelineEntry(row: TimelineRow): StoryTimelineEntry | null {
       actorUserId: row.actorUserId,
       actorName: row.actorName,
       agentName: row.agentName,
+      actorChannel: row.actorChannel as ActorChannel | null,
+      apiKeyName: row.apiKeyName,
       action: row.action as StoryActivityAction,
       fieldName: row.fieldName as StoryActivityField,
       oldValue: row.oldValue,
@@ -51,6 +54,8 @@ function rowToTimelineEntry(row: TimelineRow): StoryTimelineEntry | null {
       actorUserId: row.actorUserId,
       actorName: row.actorName,
       agentName: row.agentName,
+      actorChannel: row.actorChannel as ActorChannel | null,
+      apiKeyName: row.apiKeyName,
       body: row.body,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

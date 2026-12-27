@@ -1,3 +1,7 @@
+import type {
+  ActorChannel,
+  ActorOrigin,
+} from "../../../domain/entities/story-timeline";
 import { and, desc, eq, lt, or, type SQL } from "drizzle-orm";
 import { err, ok, type Result } from "neverthrow";
 import { ulid } from "ulid";
@@ -47,6 +51,8 @@ function toProjectHistoryEntry(
     actorUserId: row.actorUserId,
     actorName: row.actorName,
     agentName: row.agentName,
+    actorChannel: row.actorChannel as ActorChannel | null,
+    apiKeyName: row.apiKeyName,
     action: row.action as StoryActivityAction,
     fieldName: row.fieldName as ProjectHistoryEntry["fieldName"],
     oldValue: row.oldValue,
@@ -60,7 +66,7 @@ export class D1StoryActivityRepository implements StoryActivityRepository {
 
   constructor(
     d1: D1Database,
-    private readonly agentName: string | null = null,
+    private readonly origin: ActorOrigin,
   ) {
     this.db = createDb(d1);
   }
@@ -83,7 +89,9 @@ export class D1StoryActivityRepository implements StoryActivityRepository {
             entryType: "activity",
             actorUserId: activity.actorUserId,
             actorName: activity.actorName,
-            agentName: this.agentName,
+            agentName: this.origin.agentName,
+            actorChannel: this.origin.channel,
+            apiKeyName: this.origin.apiKeyName,
             action: activity.action,
             fieldName: activity.fieldName,
             oldValue: activity.oldValue,

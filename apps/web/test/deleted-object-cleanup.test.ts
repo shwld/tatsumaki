@@ -1,3 +1,4 @@
+import { WEB_ACTOR_ORIGIN } from "../src/domain/entities/story-timeline";
 import { env } from "cloudflare:test";
 import { err } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -183,8 +184,8 @@ describe("stored objects after deletion", () => {
     (
       await deleteStory(
         new D1StoryRepository(env.DB),
-        new D1StoryActivityRepository(env.DB),
-        new D1StoryCommentRepository(env.DB),
+        new D1StoryActivityRepository(env.DB, WEB_ACTOR_ORIGIN),
+        new D1StoryCommentRepository(env.DB, WEB_ACTOR_ORIGIN),
         {
           projectId: project.id,
           storyId: story.id,

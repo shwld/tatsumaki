@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
 
+import type { ActorChannel } from "../../domain/entities/story-timeline";
 import type { ProjectMemberProfile } from "../types/project";
-import { AgentBadge } from "./agent-badge";
 import { Avatar } from "./avatar";
+import { OriginBadge } from "./origin-badge";
 
 type ActorLabelProps = {
   member:
@@ -12,6 +13,9 @@ type ActorLabelProps = {
   actorName: string | null;
   /** Set when the operation shown was made through an AI agent. */
   agentName?: string | null;
+  apiKeyName?: string | null;
+  /** How the operation reached the server. Absent on old entries. */
+  actorChannel?: ActorChannel | null;
 };
 
 const OPAQUE_ID_PATTERN =
@@ -25,7 +29,13 @@ function isReadableActorName(actorName: string | null): actorName is string {
   );
 }
 
-export function ActorLabel({ member, actorName, agentName }: ActorLabelProps) {
+export function ActorLabel({
+  member,
+  actorName,
+  agentName,
+  apiKeyName,
+  actorChannel,
+}: ActorLabelProps) {
   const { t } = useTranslation();
   const knownName =
     member?.displayName ??
@@ -43,8 +53,14 @@ export function ActorLabel({ member, actorName, agentName }: ActorLabelProps) {
 
   return (
     <span className="inline-flex max-w-full items-center gap-2 whitespace-nowrap">
-      {agentName ? (
-        <AgentBadge agentName={agentName}>{avatar}</AgentBadge>
+      {agentName || apiKeyName || actorChannel ? (
+        <OriginBadge
+          agentName={agentName}
+          apiKeyName={apiKeyName}
+          actorChannel={actorChannel}
+        >
+          {avatar}
+        </OriginBadge>
       ) : (
         avatar
       )}

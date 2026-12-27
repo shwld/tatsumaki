@@ -11,6 +11,8 @@ function activity(id: string, createdAt: string): StoryTimelineActivityEntry {
     actorUserId: "u1",
     actorName: "Actor",
     agentName: null,
+    actorChannel: null,
+    apiKeyName: null,
     action: "field_changed",
     fieldName: "title",
     oldValue: "a",

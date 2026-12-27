@@ -1,3 +1,4 @@
+import { WEB_ACTOR_ORIGIN } from "../domain/entities/story-timeline";
 import { d1EnsureCurrentIteration } from "../presentation/lib/ensure-current-iteration";
 import { and, eq } from "drizzle-orm";
 import { ulid } from "ulid";
@@ -368,7 +369,7 @@ export class PlanningPokerDO {
       );
       const updateResult = await updateStory(
         new D1StoryRepository(this.env.DB),
-        new D1StoryActivityRepository(this.env.DB),
+        new D1StoryActivityRepository(this.env.DB, WEB_ACTOR_ORIGIN),
         {
           projectId,
           id: session.storyId,

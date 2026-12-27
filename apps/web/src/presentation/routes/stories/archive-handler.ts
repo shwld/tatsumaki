@@ -1,3 +1,4 @@
+import { actorOriginOf } from "../../middleware/actor-origin";
 import type { Context } from "hono";
 import { setStoryArchived } from "../../../application/usecases/set-story-archived";
 import { D1StoryArchiveRepository } from "../../../infrastructure/db/repositories/d1-story-archive-repository";
@@ -35,7 +36,7 @@ export async function handleStoryArchive(
   const user = c.get("currentUser");
   const result = await setStoryArchived(
     stories,
-    new D1StoryArchiveRepository(c.env.DB, c.get("agentName")),
+    new D1StoryArchiveRepository(c.env.DB, actorOriginOf(c)),
     {
       projectId,
       storyId: found.value.id,

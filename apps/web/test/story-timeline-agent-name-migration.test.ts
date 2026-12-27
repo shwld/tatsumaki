@@ -1,3 +1,4 @@
+import { WEB_ACTOR_ORIGIN } from "../src/domain/entities/story-timeline";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { D1StoryActivityRepository } from "../src/infrastructure/db/repositories/d1-story-activity-repository";
@@ -24,7 +25,10 @@ describe("0086_add_story_timeline_agent_name", () => {
       await env.DB.prepare(query).run();
     }
 
-    const page = await new D1StoryActivityRepository(env.DB).listByProject("p");
+    const page = await new D1StoryActivityRepository(
+      env.DB,
+      WEB_ACTOR_ORIGIN,
+    ).listByProject("p");
     expect(page._unsafeUnwrap().entries).toMatchObject([
       { id: "old", agentName: null },
     ]);

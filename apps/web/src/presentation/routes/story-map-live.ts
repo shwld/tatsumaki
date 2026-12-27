@@ -1,3 +1,4 @@
+import { actorOriginOf } from "../middleware/actor-origin";
 import { Hono } from "hono";
 import type { Env } from "../../index";
 import { D1ProjectRepository } from "../../infrastructure/db/repositories/d1-project-repository";
@@ -100,7 +101,7 @@ storyMapCommandsRoute.post(
         mapId,
         userId: currentUser.id,
         role: member.value.role,
-        agentName: c.get("agentName"),
+        origin: actorOriginOf(c),
       },
       body,
     );

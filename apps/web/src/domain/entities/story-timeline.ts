@@ -16,6 +16,25 @@ export const STORY_ACTIVITY_FIELDS = [
   "story",
 ] as const;
 
+export const ACTOR_CHANNELS = ["web", "cli", "mcp"] as const;
+export type ActorChannel = (typeof ACTOR_CHANNELS)[number];
+
+/**
+ * How an operation reached the server, recorded on timeline entries. Display
+ * metadata only; `agentName` is self-reported by the client.
+ */
+export type ActorOrigin = {
+  channel: ActorChannel | null;
+  agentName: string | null;
+  apiKeyName: string | null;
+};
+
+export const WEB_ACTOR_ORIGIN: ActorOrigin = {
+  channel: "web",
+  agentName: null,
+  apiKeyName: null,
+};
+
 export type StoryActivityAction = (typeof STORY_ACTIVITY_ACTIONS)[number];
 export type StoryActivityField = (typeof STORY_ACTIVITY_FIELDS)[number];
 
@@ -51,6 +70,8 @@ export type StoryTimelineActivityEntry = {
   actorUserId: string | null;
   actorName: string;
   agentName: string | null;
+  actorChannel: ActorChannel | null;
+  apiKeyName: string | null;
   action: StoryActivityAction;
   fieldName: StoryActivityField;
   oldValue: string | null;
@@ -66,6 +87,8 @@ export type StoryTimelineCommentEntry = {
   actorUserId: string | null;
   actorName: string;
   agentName: string | null;
+  actorChannel: ActorChannel | null;
+  apiKeyName: string | null;
   body: string;
   createdAt: string;
   updatedAt: string;
@@ -83,6 +106,8 @@ export type ProjectHistoryEntry = {
   actorUserId: string | null;
   actorName: string;
   agentName: string | null;
+  actorChannel: ActorChannel | null;
+  apiKeyName: string | null;
   action: StoryActivityAction;
   fieldName: StoryActivityField;
   oldValue: string | null;

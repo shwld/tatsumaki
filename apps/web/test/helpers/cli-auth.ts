@@ -54,12 +54,13 @@ export async function issueTokens(
   identity?: Parameters<typeof createAuthHeaders>[0],
   resource = "https://localhost/programmatic-api/v1",
   origin = "https://localhost",
+  clientName = "tm",
 ) {
   const response = await SELF.fetch(`${origin}/oauth/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      client_name: "tm",
+      client_name: clientName,
       redirect_uris: ["https://tm.example/callback"],
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],

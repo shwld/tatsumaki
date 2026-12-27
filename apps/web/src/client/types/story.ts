@@ -1,3 +1,4 @@
+import type { ActorChannel } from "../../domain/entities/story-timeline";
 export const STORY_TYPES = ["feature", "bug", "chore", "release"] as const;
 export const DEFAULT_STORY_POINTS = [0, 1, 2, 3, 5, 8, 13] as const;
 export const STORY_STATUSES = [
@@ -92,6 +93,8 @@ export type ProjectHistoryEntry = {
   actorUserId: string | null;
   actorName: string;
   agentName: string | null;
+  actorChannel: ActorChannel | null;
+  apiKeyName: string | null;
   action: ProjectHistoryAction;
   fieldName: StoryTimelineField;
   oldValue: string | null;
@@ -120,6 +123,8 @@ export type StoryTimelineActivityEntry = {
   actorUserId: string | null;
   actorName: string;
   agentName: string | null;
+  actorChannel: ActorChannel | null;
+  apiKeyName: string | null;
   action: StoryTimelineActivityAction;
   fieldName: StoryTimelineField;
   oldValue: string | null;
@@ -135,6 +140,8 @@ export type StoryTimelineCommentEntry = {
   actorUserId: string | null;
   actorName: string;
   agentName: string | null;
+  actorChannel: ActorChannel | null;
+  apiKeyName: string | null;
   body: string;
   createdAt: string;
   updatedAt: string;

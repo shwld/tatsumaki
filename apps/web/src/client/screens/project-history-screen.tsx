@@ -119,6 +119,8 @@ function HistoryEntryRow({ entry, projectId, members }: HistoryEntryRowProps) {
           member={member}
           actorName={entry.actorName}
           agentName={entry.agentName}
+          apiKeyName={entry.apiKeyName}
+          actorChannel={entry.actorChannel}
         />
       </td>
       <td className="whitespace-nowrap px-4 py-3">

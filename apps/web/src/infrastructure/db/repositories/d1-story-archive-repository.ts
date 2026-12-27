@@ -1,3 +1,4 @@
+import type { ActorOrigin } from "../../../domain/entities/story-timeline";
 import { err, ok, type Result } from "neverthrow";
 import { ulid } from "ulid";
 import type { StoryArchiveRepository } from "../../../application/usecases/set-story-archived";
@@ -7,7 +8,7 @@ import { todayIso } from "../../../shared/date/today-iso";
 export class D1StoryArchiveRepository implements StoryArchiveRepository {
   constructor(
     private readonly db: D1Database,
-    private readonly agentName: string | null = null,
+    private readonly origin: ActorOrigin,
   ) {}
 
   async setArchived(input: {
@@ -36,7 +37,7 @@ export class D1StoryArchiveRepository implements StoryArchiveRepository {
           ),
         this.db
           .prepare(
-            "INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, agent_name, action, field_name, old_value, new_value, created_at, updated_at) SELECT ?, ?, ?, 'activity', ?, ?, ?, ?, 'story', NULL, NULL, ?, ? WHERE changes() = 1",
+            "INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, agent_name, actor_channel, api_key_name, action, field_name, old_value, new_value, created_at, updated_at) SELECT ?, ?, ?, 'activity', ?, ?, ?, ?, ?, ?, 'story', NULL, NULL, ?, ? WHERE changes() = 1",
           )
           .bind(
             ulid(),
@@ -44,7 +45,9 @@ export class D1StoryArchiveRepository implements StoryArchiveRepository {
             input.story.id,
             input.actorId,
             input.actorName,
-            this.agentName,
+            this.origin.agentName,
+            this.origin.channel,
+            this.origin.apiKeyName,
             input.archived ? "archived" : "unarchived",
             now,
             now,

@@ -1,4 +1,9 @@
 import {
+  ACTOR_CHANNELS,
+  type ActorOrigin,
+  WEB_ACTOR_ORIGIN,
+} from "../domain/entities/story-timeline";
+import {
   applyStoryMapCommand,
   parseStoryMapCommand,
   type StoryMapCommandRejection,
@@ -29,7 +34,8 @@ type Attachment = {
   projectId: string;
   mapId: string;
   /** Only HTTP commands carry it; live sockets are Web users. */
-  agentName?: string;
+  /** Set for HTTP commands. Sockets are only opened by the Web app. */
+  origin?: ActorOrigin;
 };
 
 type CommandOutcome =
@@ -119,7 +125,7 @@ export class StoryMapDO {
         role,
         projectId,
         mapId,
-        agentName: request.headers.get("x-agent-name") ?? undefined,
+        origin: readActorOrigin(request.headers),
       });
     }
     if (
@@ -364,7 +370,7 @@ export class StoryMapDO {
     const deps = this.deps({
       opId,
       userId: attachment.userId,
-      agentName: attachment.agentName,
+      origin: attachment.origin ?? WEB_ACTOR_ORIGIN,
     });
     const structure = await deps.storyMapRepository.getStructure(
       attachment.projectId,
@@ -503,4 +509,18 @@ function parseClientMessage(raw: string): StoryMapClientMessage | null {
     return { type: "command", opId: message.opId, command: message.command };
   }
   return null;
+}
+
+/** The headers come from `forwardStoryMapCommand`, not from the client. */
+function readActorOrigin(headers: Headers): ActorOrigin {
+  const read = (name: string) => {
+    const value = headers.get(name);
+    return value === null ? null : decodeURIComponent(value);
+  };
+  const channel = read("x-actor-channel");
+  return {
+    channel: ACTOR_CHANNELS.find((known) => known === channel) ?? null,
+    agentName: read("x-agent-name"),
+    apiKeyName: read("x-api-key-name"),
+  };
 }

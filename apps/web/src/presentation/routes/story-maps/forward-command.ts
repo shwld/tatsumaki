@@ -1,3 +1,4 @@
+import type { ActorOrigin } from "../../../domain/entities/story-timeline";
 import type { ProjectMemberRole } from "../../../domain/entities/project-member";
 
 export type StoryMapCommandSender = {
@@ -5,7 +6,7 @@ export type StoryMapCommandSender = {
   mapId: string;
   userId: string;
   role: ProjectMemberRole;
-  agentName?: string;
+  origin: ActorOrigin;
 };
 
 /**
@@ -24,7 +25,14 @@ export function forwardStoryMapCommand(
     "x-project-id": sender.projectId,
     "x-map-id": sender.mapId,
   });
-  if (sender.agentName) headers.set("x-agent-name", sender.agentName);
+  // Header values must be ASCII, and API key names are free text.
+  for (const [name, value] of [
+    ["x-actor-channel", sender.origin.channel],
+    ["x-agent-name", sender.origin.agentName],
+    ["x-api-key-name", sender.origin.apiKeyName],
+  ] as const) {
+    if (value) headers.set(name, encodeURIComponent(value));
+  }
   const stub = namespace.get(namespace.idFromName(sender.mapId));
   return stub.fetch(
     new Request("https://story-map/command", {

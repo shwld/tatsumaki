@@ -13,6 +13,8 @@ import { sweepUnreferencedObjectsScheduled } from "./presentation/scheduled/swee
 import { notifyProjectRenamesScheduled } from "./presentation/scheduled/notify-project-renames";
 import { recoverProjectCreationsScheduled } from "./presentation/scheduled/recover-project-creations";
 import { ensureIterationsForAllProjects } from "./presentation/scheduled/ensure-iterations";
+import { captureActorChannel } from "./presentation/middleware/actor-origin";
+import { mcpAgentName } from "./presentation/mcp-agent-name";
 import { healthRoute } from "./presentation/routes/health";
 import { projectsRoute } from "./presentation/routes/projects";
 import { storiesRoute } from "./presentation/routes/stories";
@@ -129,6 +131,8 @@ type OAuthUserProps = {
   email?: string;
   /** Set only for requests authenticated with a project API key. */
   apiKey?: ApiKeyProps;
+  /** The OAuth client's self-reported name, saved on consent. Display only. */
+  clientName?: string;
 };
 
 const app = new Hono<Env>();
@@ -144,6 +148,7 @@ const api = new Hono<Env>();
 api.route("/", healthRoute);
 
 const protectedApi = new Hono<Env>();
+protectedApi.use("*", captureActorChannel("web"));
 protectedApi.use("*", rejectCrossOriginWrites());
 protectedApi.use("*", devAuth());
 protectedApi.use("*", requireAccessAuth());
@@ -275,7 +280,12 @@ class McpOAuthApiHandler extends WorkerEntrypoint<OAuthBindings> {
     const url = new URL(request.url);
     if (url.pathname.startsWith(`${PROGRAMMATIC_API_BASE_PATH}/mcp`)) {
       if (props.apiKey) return new Response("Unauthorized", { status: 401 });
-      return handleMcpRequest(request, this.env, currentUser);
+      return handleMcpRequest(
+        request,
+        this.env,
+        currentUser,
+        mcpAgentName(props.clientName),
+      );
     }
     if (url.pathname.startsWith(`${PROGRAMMATIC_API_BASE_PATH}/v1`)) {
       const cliApp = new Hono<Env>();

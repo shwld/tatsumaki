@@ -1,3 +1,4 @@
+import { actorOriginOf } from "../middleware/actor-origin";
 import { Hono } from "hono";
 import { listProjectHistory } from "../../application/usecases/list-project-history";
 import { D1StoryActivityRepository } from "../../infrastructure/db/repositories/d1-story-activity-repository";
@@ -46,7 +47,10 @@ projectHistoryRoute.get("/projects/:projectId/history", async (c) => {
     before = { createdAt: decoded.createdAt, id: decoded.id };
   }
 
-  const activityRepository = new D1StoryActivityRepository(c.env.DB);
+  const activityRepository = new D1StoryActivityRepository(
+    c.env.DB,
+    actorOriginOf(c),
+  );
   const result = await listProjectHistory(activityRepository, projectId, {
     limit,
     before,

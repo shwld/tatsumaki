@@ -18,6 +18,7 @@ import {
   findCurrentIterationId,
   resolveStorySection,
 } from "../../domain/entities/story-section";
+import type { ActorOrigin } from "../../domain/entities/story-timeline";
 import { createStoryComment } from "../../application/usecases/create-story-comment";
 import { getProject } from "../../application/usecases/get-project";
 import { getStory } from "../../application/usecases/get-story";
@@ -79,6 +80,7 @@ type McpRequestContext = {
   env: Env["Bindings"];
   currentUser: CurrentUser;
   origin: string;
+  actor: ActorOrigin;
 };
 
 /** Declared only so a client still sending label names gets an error instead of a silently dropped field. */
@@ -94,6 +96,7 @@ function createMcpServer({
   env,
   currentUser,
   origin,
+  actor,
 }: McpRequestContext): McpServer {
   const server = new McpServer({
     name: "tatsumaki",
@@ -148,7 +151,7 @@ function createMcpServer({
           };
         const result = await setStoryArchived(
           repository,
-          new D1StoryArchiveRepository(db),
+          new D1StoryArchiveRepository(db, actor),
           {
             projectId,
             storyId: resolved.storyId,
@@ -574,7 +577,7 @@ function createMcpServer({
       );
 
       const repository = new D1StoryRepository(db);
-      const activityRepository = new D1StoryActivityRepository(db);
+      const activityRepository = new D1StoryActivityRepository(db, actor);
       const notificationRepository = new D1NotificationRepository(db);
       const result = await createStoryAtPlacement(
         repository,
@@ -733,7 +736,7 @@ function createMcpServer({
         return toolFailure("Invalid placement");
       }
 
-      const activityRepository = new D1StoryActivityRepository(db);
+      const activityRepository = new D1StoryActivityRepository(db, actor);
       const notificationRepository = new D1NotificationRepository(db);
       const result = await updateStoryAtPlacement(
         repository,
@@ -821,7 +824,7 @@ function createMcpServer({
         };
       }
 
-      const activityRepository = new D1StoryActivityRepository(db);
+      const activityRepository = new D1StoryActivityRepository(db, actor);
       const notificationRepository = new D1NotificationRepository(db);
       const result = await updateStory(
         repository,
@@ -916,7 +919,7 @@ function createMcpServer({
         };
       }
 
-      const repository = new D1StoryCommentRepository(db);
+      const repository = new D1StoryCommentRepository(db, actor);
       const result = await createStoryComment(repository, {
         projectId,
         storyId: resolved.storyId,
@@ -962,7 +965,7 @@ function createMcpServer({
   registerStoryRelationTools(server, { db, env, currentUser, origin });
   registerLabelTools(server, { db, env, currentUser });
   registerEpicTools(server, { db, env, currentUser });
-  registerStoryMapTools(server, { db, env, currentUser, origin });
+  registerStoryMapTools(server, { db, env, currentUser, origin, actor });
   registerArtifactTools(server, { db, env, currentUser, origin });
   registerArtifactFileTools(server, { db, env, currentUser, origin });
 
@@ -973,12 +976,14 @@ export async function handleMcpRequest(
   request: Request,
   env: Env["Bindings"],
   currentUser: CurrentUser,
+  agentName: string | null = null,
 ): Promise<Response> {
   const server = createMcpServer({
     db: env.DB,
     env,
     currentUser,
     origin: new URL(request.url).origin,
+    actor: { channel: "mcp", agentName, apiKeyName: null },
   });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
