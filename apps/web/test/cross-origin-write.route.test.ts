@@ -1,4 +1,4 @@
-import { createExecutionContext, env, SELF } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
 import { resetDatabase } from "./helpers/db";
@@ -77,7 +77,10 @@ describe("cross-origin writes with cookie authentication", () => {
 
   it("guards the programmatic API where it accepts the Access cookie", async () => {
     // Without OAuth, /programmatic-api authenticates with the Access JWT.
-    const ctx = createExecutionContext();
+    const ctx = {
+      waitUntil: () => {},
+      passThroughOnException: () => {},
+    } as unknown as ExecutionContext;
     const response = await worker.fetch(
       new Request(`${ORIGIN}/programmatic-api/v1/projects/project-1/stories`, {
         method: "POST",
