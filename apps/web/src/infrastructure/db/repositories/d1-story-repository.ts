@@ -1103,18 +1103,14 @@ export class D1StoryRepository implements StoryRepository {
       return err(requesterValidation.error);
     }
 
-    const maxStoryNumberRow = await this.db
-      .select({
-        maxStoryNumber: sql<number>`coalesce(max(${storiesTable.storyNumber}), 0)`,
-      })
-      .from(storiesTable)
-      .where(eq(storiesTable.projectId, input.projectId))
-      .get();
-    const nextStoryNumber = (maxStoryNumberRow?.maxStoryNumber ?? 0) + 1;
     const storyId = ulid();
     const placement = input.isIcebox ? undefined : input.placement;
 
+    // The number and position are read by the writes themselves, in one batch
+    // with the shift, so that concurrent creations cannot take the same ones.
+    const nextStoryNumber = sql<number>`(select coalesce(max(s.story_number), 0) + 1 from ${storiesTable} as s where s.project_id = ${input.projectId})`;
     let nextPosition: number | SQL;
+    let shiftStories: SQL | undefined;
     if (placement) {
       nextPosition = placementPositionSql(
         input.projectId,
@@ -1123,40 +1119,16 @@ export class D1StoryRepository implements StoryRepository {
         NOT_IN_BACKLOG_POSITION,
       );
     } else if (isBacklogStoryInput(input)) {
-      await this.db
-        .update(storiesTable)
-        .set({
-          position: sql`${storiesTable.position} + 1`,
-          updatedAt: sql`CURRENT_TIMESTAMP`,
-        })
-        .where(eq(storiesTable.projectId, input.projectId));
-
+      shiftStories = eq(storiesTable.projectId, input.projectId);
       nextPosition = 1;
     } else if (isIceboxStoryInput(input)) {
-      await this.db
-        .update(storiesTable)
-        .set({
-          position: sql`${storiesTable.position} + 1`,
-          updatedAt: sql`CURRENT_TIMESTAMP`,
-        })
-        .where(
-          and(
-            eq(storiesTable.projectId, input.projectId),
-            eq(storiesTable.isIcebox, 1),
-          ),
-        );
-
+      shiftStories = and(
+        eq(storiesTable.projectId, input.projectId),
+        eq(storiesTable.isIcebox, 1),
+      );
       nextPosition = 1;
     } else {
-      const maxPositionRow = await this.db
-        .select({
-          maxPosition: sql<number>`coalesce(max(${storiesTable.position}), 0)`,
-        })
-        .from(storiesTable)
-        .where(eq(storiesTable.projectId, input.projectId))
-        .get();
-
-      nextPosition = (maxPositionRow?.maxPosition ?? 0) + 1;
+      nextPosition = sql`(select coalesce(max(p.position), 0) + 1 from ${storiesTable} as p where p.project_id = ${input.projectId})`;
     }
 
     const insertStory = this.db.insert(storiesTable).values({
@@ -1191,6 +1163,17 @@ export class D1StoryRepository implements StoryRepository {
           await this.placementAnchorError(input.projectId, placement, cause),
         );
       }
+    } else if (shiftStories) {
+      await this.db.batch([
+        this.db
+          .update(storiesTable)
+          .set({
+            position: sql`${storiesTable.position} + 1`,
+            updatedAt: sql`CURRENT_TIMESTAMP`,
+          })
+          .where(shiftStories),
+        insertStory,
+      ]);
     } else {
       await insertStory;
     }
