@@ -5,7 +5,6 @@ import {
 import {
   CURRENT_ITERATION_ASSIGN_FAILED_ERROR,
   CURRENT_ITERATION_ASSIGN_ROLLBACK_FAILED_ERROR,
-  CURRENT_ITERATION_NOT_FOUND_ERROR,
   type CreateStoryForPanelError,
 } from "../../../application/usecases/create-story-for-panel";
 import { STORY_NOT_FOUND_ERROR as DELETE_STORY_NOT_FOUND_ERROR } from "../../../application/usecases/delete-story";
@@ -261,13 +260,6 @@ export function toCreateStoryErrorResponse(
 
   if (error === NOTIFICATION_REPOSITORY_ERROR) {
     return { message: "Failed to create notifications", status: 500 };
-  }
-
-  if (error === CURRENT_ITERATION_NOT_FOUND_ERROR) {
-    return {
-      message: "Current iteration is not available for this project",
-      status: 409,
-    };
   }
 
   if (error === CURRENT_ITERATION_ASSIGN_FAILED_ERROR) {

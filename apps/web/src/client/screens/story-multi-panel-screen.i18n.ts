@@ -25,8 +25,6 @@ export const storyMultiPanelScreenJa = {
     create: {
       requiredTitle: "タイトルは必須です",
       requiredReleaseName: "名前は必須です",
-      currentUnavailable:
-        "Current イテレーションがないため Current への作成はできません。Backlog か Icebox を利用してください。",
       invalidResponse: "作成レスポンスが不正です。再試行してください。",
       requestFailed: "ストーリーの作成に失敗しました。再度お試しください。",
       button: "+ 追加",
@@ -197,8 +195,6 @@ export const storyMultiPanelScreenEn = {
     create: {
       requiredTitle: "Title is required",
       requiredReleaseName: "Name is required",
-      currentUnavailable:
-        "Cannot create in Current because there is no current iteration. Use Backlog or Icebox instead.",
       invalidResponse: "The create response was invalid. Please try again.",
       requestFailed: "Failed to create story. Please try again.",
       button: "+ Add",

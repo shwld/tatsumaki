@@ -434,7 +434,10 @@ storiesRoute.post("/projects/:projectId/stories", async (c) => {
       actorUserId: c.get("currentUser").id,
       actorName: c.get("currentUser").email ?? c.get("currentUser").id,
     },
-    { notificationRepository },
+    {
+      ensureCurrentIteration: d1EnsureCurrentIteration(c.env.DB),
+      notificationRepository,
+    },
   );
 
   if (result.isErr()) {

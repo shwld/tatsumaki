@@ -13,14 +13,12 @@ import type {
   StoryRepositoryError,
 } from "../../domain/repositories/story-repository";
 import type { NotificationRepository } from "../../domain/repositories/notification-repository";
-import { todayIso } from "../../shared/date/today-iso";
 import { createStory, type CreateStoryError } from "./create-story";
+import type { EnsureProjectCurrentIteration } from "./manage-iterations";
 
 export const STORY_PANELS = ["icebox", "backlog", "current"] as const;
 export type StoryPanel = (typeof STORY_PANELS)[number];
 
-export const CURRENT_ITERATION_NOT_FOUND_ERROR =
-  "CURRENT_ITERATION_NOT_FOUND_ERROR" as const;
 export const CURRENT_ITERATION_ASSIGN_FAILED_ERROR =
   "CURRENT_ITERATION_ASSIGN_FAILED_ERROR" as const;
 export const CURRENT_ITERATION_ASSIGN_ROLLBACK_FAILED_ERROR =
@@ -28,7 +26,10 @@ export const CURRENT_ITERATION_ASSIGN_ROLLBACK_FAILED_ERROR =
 
 export type CreateStoryForPanelError =
   | CreateStoryError
-  | typeof CURRENT_ITERATION_NOT_FOUND_ERROR
+  | Extract<
+      Awaited<ReturnType<EnsureProjectCurrentIteration>>,
+      { error: unknown }
+    >["error"]
   | typeof CURRENT_ITERATION_ASSIGN_FAILED_ERROR
   | typeof CURRENT_ITERATION_ASSIGN_ROLLBACK_FAILED_ERROR
   | IterationRepositoryError
@@ -59,37 +60,25 @@ type CreateStoryForPanelInput = {
   actorName: string;
 };
 
-function isCurrentIteration(
-  iteration: { startDate: string; endDate: string },
-  todayIso: string,
-): boolean {
-  return iteration.startDate <= todayIso && iteration.endDate > todayIso;
-}
-
 export async function createStoryForPanel(
   storyRepository: StoryRepository,
   activityRepository: StoryActivityRepository,
   iterationRepository: IterationRepository,
   input: CreateStoryForPanelInput,
   options: {
-    now?: () => Date;
+    ensureCurrentIteration: EnsureProjectCurrentIteration;
     notificationRepository?: NotificationRepository;
-  } = {},
+  },
 ): Promise<Result<Story, CreateStoryForPanelError>> {
   const isIcebox = input.panel === "icebox";
 
   if (input.panel === "current") {
-    const todayIsoValue = todayIso(options.now?.() ?? new Date());
-    const iterationsResult = await iterationRepository.list(input.projectId);
-    if (iterationsResult.isErr()) {
-      return err(iterationsResult.error);
+    // A new project has no iteration until the next cron run.
+    const ensured = await options.ensureCurrentIteration(input.projectId);
+    if (ensured.isErr()) {
+      return err(ensured.error);
     }
-    const currentIteration = iterationsResult.value.find((iteration) => {
-      return isCurrentIteration(iteration, todayIsoValue);
-    });
-    if (!currentIteration) {
-      return err(CURRENT_ITERATION_NOT_FOUND_ERROR);
-    }
+    const currentIteration = ensured.value;
 
     const created = await createStory(
       storyRepository,

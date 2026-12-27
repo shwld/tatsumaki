@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import { ok } from "neverthrow";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { err, ok } from "neverthrow";
+import type { Project } from "../../../src/domain/entities/project";
 import type { Story } from "../../../src/domain/entities/story";
 import type { StoryRepository } from "../../../src/domain/repositories/story-repository";
 import type { StoryActivityRepository } from "../../../src/domain/repositories/story-activity-repository";
@@ -8,8 +9,9 @@ import {
   createStoryForPanel,
   CURRENT_ITERATION_ASSIGN_FAILED_ERROR,
   CURRENT_ITERATION_ASSIGN_ROLLBACK_FAILED_ERROR,
-  CURRENT_ITERATION_NOT_FOUND_ERROR,
 } from "../../../src/application/usecases/create-story-for-panel";
+import { createEnsureProjectCurrentIteration } from "../../../src/application/usecases/manage-iterations";
+import { ITERATION_REPOSITORY_ERROR } from "../../../src/domain/repositories/iteration-repository";
 
 const NOW = "2026-04-25T00:00:00.000Z";
 
@@ -121,7 +123,27 @@ function createIterationRepository() {
   return { repository, list, assignStory };
 }
 
+function ensureFrom(
+  iterationRepo: ReturnType<typeof createIterationRepository>,
+) {
+  return createEnsureProjectCurrentIteration(
+    {
+      findById: vi.fn(async () =>
+        ok({ sprintDurationDays: 7, iterationStartDay: 1 } as Project),
+      ),
+    },
+    iterationRepo.repository,
+  );
+}
+
 describe("createStoryForPanel", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(NOW) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("creates story in icebox with isIcebox=true", async () => {
     const storyRepo = createStoryRepository();
     const activityRepo = createActivityRepository();
@@ -142,7 +164,7 @@ describe("createStoryForPanel", () => {
         actorUserId: "u1",
         actorName: "owner",
       },
-      { now: () => new Date(NOW) },
+      { ensureCurrentIteration: ensureFrom(iterationRepo) },
     );
 
     expect(result.isOk()).toBe(true);
@@ -172,7 +194,7 @@ describe("createStoryForPanel", () => {
         actorUserId: "u1",
         actorName: "owner",
       },
-      { now: () => new Date(NOW) },
+      { ensureCurrentIteration: ensureFrom(iterationRepo) },
     );
 
     expect(result.isOk()).toBe(true);
@@ -187,11 +209,14 @@ describe("createStoryForPanel", () => {
     expect(result._unsafeUnwrap().iterationId).toBe("it-current");
   });
 
-  it("returns not-found error when current iteration does not exist", async () => {
+  it("creates the first iteration when the project has none", async () => {
     const storyRepo = createStoryRepository();
     const activityRepo = createActivityRepository();
     const iterationRepo = createIterationRepository();
-    iterationRepo.list.mockResolvedValueOnce(ok([]));
+    iterationRepo.list.mockResolvedValue(ok([]));
+    vi.mocked(iterationRepo.repository.findLatest).mockResolvedValueOnce(
+      ok(null),
+    );
 
     const result = await createStoryForPanel(
       storyRepo.repository,
@@ -208,11 +233,42 @@ describe("createStoryForPanel", () => {
         actorUserId: "u1",
         actorName: "owner",
       },
-      { now: () => new Date(NOW) },
+      { ensureCurrentIteration: ensureFrom(iterationRepo) },
     );
 
-    expect(result.isErr()).toBe(true);
-    expect(result._unsafeUnwrapErr()).toBe(CURRENT_ITERATION_NOT_FOUND_ERROR);
+    expect(iterationRepo.repository.create).toHaveBeenCalledTimes(1);
+    expect(result._unsafeUnwrap().iterationId).toBe("it-current");
+  });
+
+  it("does not create a story when the iteration cannot be created", async () => {
+    const storyRepo = createStoryRepository();
+    const activityRepo = createActivityRepository();
+    const iterationRepo = createIterationRepository();
+    iterationRepo.list.mockResolvedValue(ok([]));
+    vi.mocked(iterationRepo.repository.findLatest).mockResolvedValue(ok(null));
+    vi.mocked(iterationRepo.repository.create).mockResolvedValue(
+      err(ITERATION_REPOSITORY_ERROR),
+    );
+
+    const result = await createStoryForPanel(
+      storyRepo.repository,
+      activityRepo,
+      iterationRepo.repository,
+      {
+        projectId: "project-1",
+        panel: "current",
+        title: "Title",
+        description: "Description",
+        type: "feature",
+        status: "Unstarted",
+        storyPoint: null,
+        actorUserId: "u1",
+        actorName: "owner",
+      },
+      { ensureCurrentIteration: ensureFrom(iterationRepo) },
+    );
+
+    expect(result._unsafeUnwrapErr()).toBe(ITERATION_REPOSITORY_ERROR);
     expect(storyRepo.create).not.toHaveBeenCalled();
   });
 
@@ -237,7 +293,7 @@ describe("createStoryForPanel", () => {
         actorUserId: "u1",
         actorName: "owner",
       },
-      { now: () => new Date(NOW) },
+      { ensureCurrentIteration: ensureFrom(iterationRepo) },
     );
 
     expect(result.isErr()).toBe(true);
@@ -272,7 +328,7 @@ describe("createStoryForPanel", () => {
         actorUserId: "u1",
         actorName: "owner",
       },
-      { now: () => new Date(NOW) },
+      { ensureCurrentIteration: ensureFrom(iterationRepo) },
     );
 
     expect(result.isErr()).toBe(true);
