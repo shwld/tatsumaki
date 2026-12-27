@@ -12,6 +12,7 @@ import { D1StoryRepository } from "../src/infrastructure/db/repositories/d1-stor
 import { storiesTable } from "../src/infrastructure/db/schema/stories";
 import { storyTimelineEntriesTable } from "../src/infrastructure/db/schema/story-timeline";
 import { todayIso } from "../src/shared/date/today-iso";
+import { d1EnsureCurrentIteration } from "../src/presentation/lib/ensure-current-iteration";
 
 function storiesApiPath(projectId: string): string {
   return `https://localhost/api/projects/${projectId}/stories`;
@@ -1424,6 +1425,48 @@ describe("story routes", () => {
       .where(eq(storiesTable.id, created.story.id))
       .get();
     expect(row?.status).toBe("Unstarted");
+  });
+
+  it("creates a current story in a project without iterations", async () => {
+    const projectId = await createProject();
+    const db = createDb(env.DB);
+    const iterations = () =>
+      db
+        .select()
+        .from(iterationsTable)
+        .where(eq(iterationsTable.projectId, projectId))
+        .all();
+    expect(await iterations()).toHaveLength(0);
+
+    const response = await fetchWithAuth(storiesApiPath(projectId), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "First", panel: "current" }),
+    });
+
+    expect(response.status).toBe(201);
+    const { story } = (await response.json()) as {
+      story: { iterationId: string };
+    };
+    const rows = await iterations();
+    expect(rows).toHaveLength(1);
+    expect(story.iterationId).toBe(rows[0]?.id);
+  });
+
+  it("creates one iteration when current is ensured concurrently", async () => {
+    const projectId = await createProject();
+    const ensure = d1EnsureCurrentIteration(env.DB);
+
+    const results = await Promise.all([ensure(projectId), ensure(projectId)]);
+
+    const ids = results.map((result) => result._unsafeUnwrap().id);
+    expect(ids[1]).toBe(ids[0]);
+    const rows = await createDb(env.DB)
+      .select()
+      .from(iterationsTable)
+      .where(eq(iterationsTable.projectId, projectId))
+      .all();
+    expect(rows).toHaveLength(1);
   });
 
   it("does not partially apply a bulk status change when a later story is invalid", async () => {

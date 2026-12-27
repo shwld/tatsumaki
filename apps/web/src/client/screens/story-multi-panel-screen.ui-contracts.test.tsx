@@ -636,6 +636,44 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     });
   });
 
+  it("creates in Current while the project has no iteration yet", async () => {
+    const baseFetch = createStoryMultiPanelFetchMock({ iterations: [] });
+    let posted = false;
+    let iterationRequestsAfterPost = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posted = true;
+          return new Response(
+            JSON.stringify({
+              story: {
+                ...BASE_STORIES[0]!,
+                id: "created",
+                title: "First story",
+                iterationId: CURRENT_ITERATION_ID,
+              },
+            }),
+            { status: 201 },
+          );
+        }
+        if (posted && String(input).endsWith("/iterations")) {
+          iterationRequestsAfterPost += 1;
+        }
+        return baseFetch(input);
+      }),
+    );
+    renderStoryMultiPanel();
+    await openAddStory("Current");
+
+    await userEvent.type(
+      screen.getByLabelText("新規ストーリータイトル"),
+      "First story{Enter}",
+    );
+
+    await waitFor(() => expect(iterationRequestsAfterPost).toBe(1));
+  });
+
   it("sends a release from the combined panel to Backlog", async () => {
     localStorage.setItem(
       "tatsumaki:current-backlog-view-mode:user-1",

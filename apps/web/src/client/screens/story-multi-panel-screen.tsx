@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router";
 import { useProjectReadOnly } from "../contexts/project-usage-context";
 
@@ -74,6 +75,7 @@ import { findCurrentIteration } from "../lib/current-iteration";
 import { usePanelStoriesQuery } from "../hooks/use-panel-stories-query";
 import { usePlanningPokerSession } from "../hooks/use-planning-poker-session";
 import { useProjectBootstrap } from "../hooks/use-project-bootstrap";
+import { storyQueryKeys } from "../hooks/story-query-keys";
 import { useStoryDeepLink } from "../hooks/use-story-deep-link";
 import { useStoryMutations } from "../hooks/use-story-mutations";
 import { isAuthError } from "../lib/api-error";
@@ -128,7 +130,6 @@ type InlineCreateError =
       key:
         | "storyMultiPanelScreen.create.requiredTitle"
         | "storyMultiPanelScreen.create.requiredReleaseName"
-        | "storyMultiPanelScreen.create.currentUnavailable"
         | "storyMultiPanelScreen.create.invalidResponse"
         | "storyMultiPanelScreen.create.requestFailed";
     }
@@ -457,6 +458,7 @@ function ProjectStoryPanels() {
         .filter(Boolean)
     : [];
 
+  const queryClient = useQueryClient();
   const bootstrapQuery = useProjectBootstrap(projectId);
   const projectData = bootstrapQuery.data;
   const iterations: Iteration[] = projectData?.iterations ?? [];
@@ -1561,13 +1563,6 @@ function ProjectStoryPanels() {
       }
       // Release marker は Backlog にだけ置くので、結合表示の Add Story が Current 宛てでも Backlog に作る。
       const targetPanel = isRelease ? "Backlog" : createTargetPanel;
-      if (targetPanel === "Current" && !currentIteration?.id) {
-        setCreateError({
-          type: "translation",
-          key: "storyMultiPanelScreen.create.currentUnavailable",
-        });
-        return;
-      }
       createSubmittingRef.current = true;
       setCreateSubmitting(true);
       setCreateError(null);
@@ -1611,7 +1606,21 @@ function ProjectStoryPanels() {
           });
           return;
         }
-        panelQueries.applyStoryUpdate(createdStory);
+        if (
+          createdStory.iterationId &&
+          createdStory.iterationId !== currentIteration?.id
+        ) {
+          // The server created the current iteration, so the loaded one is stale.
+          await queryClient.invalidateQueries({
+            queryKey: storyQueryKeys.projectBootstrap(projectId),
+          });
+          void panelQueries.invalidatePanels({
+            panels: ["Current", "Backlog"],
+            refetchType: "active",
+          });
+        } else {
+          panelQueries.applyStoryUpdate(createdStory);
+        }
         setExpandedStoryIds((current) => new Set(current).add(createdStory.id));
         setActiveStoryId(createdStory.id);
         showToast(
@@ -1640,6 +1649,7 @@ function ProjectStoryPanels() {
       notifySessionExpired,
       panelQueries,
       projectId,
+      queryClient,
       readOnly,
       showToast,
       t,
