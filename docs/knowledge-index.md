@@ -20,6 +20,7 @@
 - `docs/adr/adr-0018-hosted-project-trial.md` | [link](adr/adr-0018-hosted-project-trial.md) | 責務: 公式ホスト版の無料試用条件 | Load when: 試用・継続条件を変更するとき | 更新責任: Architecture オーナー | 最終更新日: 2026-12-13
 - `docs/adr/adr-0019-regional-pricing.md` | [link](adr/adr-0019-regional-pricing.md) | 責務: 公式ホスト版の地域別料金 | Load when: 料金・通貨・税の扱いを変更するとき | 更新責任: Architecture オーナー | 最終更新日: 2026-12-19
 - `docs/adr/adr-0020-retire-legacy-host.md` | [link](adr/adr-0020-retire-legacy-host.md) | 責務: 旧ホストの廃止 | Load when: 公式ホスト版のドメインや旧ホストの互換処理を変更するとき | 更新責任: Architecture オーナー | 最終更新日: 2026-12-24
+- `docs/adr/adr-0022-agent-dashboard-and-decisions.md` | [link](adr/adr-0022-agent-dashboard-and-decisions.md) | 責務: エージェント向けダッシュボード、要判断、accept を人だけに限る設定の判断 | Load when: `/agent-dashboard`・要判断・accept の制限を変更するとき | 更新責任: Architecture オーナー | 最終更新日: 2026-12-27
 - `docs/config-guard.md` | [link](config-guard.md) | 責務: config-guard の目的と例外手順 | Load when: hook や保護対象ファイルを変更するとき | 更新責任: リポジトリメンテナ
 - `docs/completion-gate.md` | [link](completion-gate.md) | 責務: pre-push 完了ゲート | Load when: push 前チェックを変更するとき | 更新責任: リポジトリメンテナ
 - `docs/agent-custom-linter-strategy.md` | [link](agent-custom-linter-strategy.md) | 責務: project custom lint の運用 | Load when: custom lint ルールを変更するとき | 更新責任: Web ドメイン実装者
