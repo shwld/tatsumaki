@@ -71,6 +71,7 @@ import {
 } from "./presentation/programmatic-api-key";
 import { D1ProjectApiKeyRepository } from "./infrastructure/db/repositories/d1-project-api-key-repository";
 import { devAuth } from "./presentation/middleware/dev-auth";
+import { rejectCrossOriginWrites } from "./presentation/middleware/same-origin";
 import {
   handleConsentDecision,
   renderConsentPage,
@@ -143,6 +144,7 @@ const api = new Hono<Env>();
 api.route("/", healthRoute);
 
 const protectedApi = new Hono<Env>();
+protectedApi.use("*", rejectCrossOriginWrites());
 protectedApi.use("*", devAuth());
 protectedApi.use("*", requireAccessAuth());
 protectedApi.use("/onboarding", rejectBlockedUser());
@@ -186,6 +188,7 @@ app.route("/api", api);
 app.route("/api-key", apiKeyRoute);
 
 const programmaticApi = new Hono<Env>();
+programmaticApi.use("*", rejectCrossOriginWrites());
 programmaticApi.use("*", devAuth());
 programmaticApi.use("*", requireAccessAuth());
 programmaticApi.use("*", requireAppEntitlement());
