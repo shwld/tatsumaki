@@ -329,8 +329,10 @@ export async function updateStory(
     }
   }
 
+  const agentAccepts = !input.viaWebApp && statusPath.includes("Accepted");
   // Checked before the first step, so a refused change leaves nothing behind.
-  if (!input.viaWebApp && statusPath.includes("Accepted")) {
+  // The write that reaches Accepted checks again.
+  if (agentAccepts) {
     const policy = await repository.findAcceptancePolicy(input.projectId);
     if (policy.isErr()) {
       return err(policy.error);
@@ -446,6 +448,7 @@ export async function updateStory(
           expectedStatus: currentResult.value.status,
         }
       : {}),
+    ...(agentAccepts ? { requireOpenAcceptance: true } : {}),
     ...(input.expected
       ? { expectedStatusRevision: input.expected.statusRevision }
       : {}),

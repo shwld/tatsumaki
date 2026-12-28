@@ -1,5 +1,9 @@
 import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
+import { updateStory } from "../src/application/usecases/update-story";
+import { D1StoryActivityRepository } from "../src/infrastructure/db/repositories/d1-story-activity-repository";
+import { D1StoryRepository } from "../src/infrastructure/db/repositories/d1-story-repository";
+import { d1EnsureCurrentIteration } from "../src/presentation/lib/ensure-current-iteration";
 import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
 import { issueAccessToken } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
@@ -129,6 +133,46 @@ describe("accept limited to people", () => {
       expect(mcp.text).toBe(`ACCEPTANCE_REQUIRES_HUMAN: ${MESSAGE}`);
       expect(await stored()).toEqual(before);
     }
+  });
+
+  it("refuses an accept when the setting is turned on just before the write", async () => {
+    await setStatus("Delivered");
+    const before = await stored();
+    class SettingTurnsOnAfterTheCheck extends D1StoryRepository {
+      override async findAcceptancePolicy(id: string) {
+        const seen = await super.findAcceptancePolicy(id);
+        await setPolicy("humans_only");
+        return seen;
+      }
+    }
+
+    const result = await updateStory(
+      new SettingTurnsOnAfterTheCheck(env.DB),
+      new D1StoryActivityRepository(env.DB, {
+        channel: "mcp",
+        agentName: null,
+        apiKeyName: null,
+      }),
+      {
+        projectId,
+        id: storyId,
+        status: "Accepted",
+        title: "Renamed",
+        ownerIds: [userId],
+        actor: { id: userId, name: "agent" },
+      },
+      { ensureCurrentIteration: d1EnsureCurrentIteration(env.DB) },
+    );
+
+    expect(result._unsafeUnwrapErr()).toBe("ACCEPTANCE_REQUIRES_HUMAN");
+    expect(await stored()).toEqual(before);
+    expect(
+      await env.DB.prepare(
+        "SELECT title, (SELECT COUNT(*) FROM story_owners WHERE story_id = stories.id) AS owners FROM stories WHERE id = ?",
+      )
+        .bind(storyId)
+        .first(),
+    ).toEqual({ title: "Story", owners: 0 });
   });
 
   it("keeps reject and the other statuses open to agents", async () => {

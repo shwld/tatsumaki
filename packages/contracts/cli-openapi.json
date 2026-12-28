@@ -368,7 +368,7 @@
             "example": "anyone"
           }
         },
-        "required": ["id", "name", "acceptancePolicy"]
+        "required": ["id", "name"]
       },
       "CliVersionCompatibilityResponse": {
         "type": "object",

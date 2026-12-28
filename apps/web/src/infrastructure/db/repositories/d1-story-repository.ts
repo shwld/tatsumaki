@@ -50,6 +50,7 @@ import type {
 import {
   STORY_OWNER_NOT_PROJECT_MEMBER_ERROR,
   STORY_REPOSITORY_ERROR,
+  ACCEPTANCE_REQUIRES_HUMAN_ERROR,
   STORY_STATUS_CHANGED_CONCURRENTLY_ERROR,
   STORY_ARCHIVED_ERROR,
   STORY_LABEL_NOT_IN_PROJECT_ERROR,
@@ -187,6 +188,8 @@ type StoryGuardState = {
   iterationId: string | null;
   /** Set when the write is computed from the story's position. */
   position?: number;
+  /** Set when the write is only allowed while the project lets agents accept. */
+  acceptance?: SQL;
 };
 
 function storyUnchangedGuard(storyId: string, current: StoryGuardState): SQL {
@@ -198,7 +201,7 @@ function storyUnchangedGuard(storyId: string, current: StoryGuardState): SQL {
     current.position === undefined
       ? sql`1 = 1`
       : sql`target.position = ${current.position}`
-  } and target.archived_at is null)`;
+  } and target.archived_at is null) and ${current.acceptance ?? sql`1 = 1`}`;
 }
 
 /** Old position of a story that is not among the non-Icebox stories yet. */
@@ -1404,6 +1407,11 @@ export class D1StoryRepository implements StoryRepository {
     }
 
     const placement = nextIsIcebox ? undefined : input.placement;
+    // Read inside each statement of the batch, so an owner turning the setting
+    // on after the use case looked at it still stops the write.
+    const acceptanceOpen = input.requireOpenAcceptance
+      ? sql`exists (select 1 from ${projectsTable} where ${projectsTable.id} = ${input.projectId} and ${projectsTable.acceptancePolicy} = 'anyone')`
+      : sql`1 = 1`;
     // A placement is computed from the position read above, so a concurrent
     // reorder of this story must fail the write instead of corrupting the order.
     const guardState: StoryGuardState = {
@@ -1411,6 +1419,7 @@ export class D1StoryRepository implements StoryRepository {
       isIcebox: current.isIcebox,
       iterationId: current.iterationId,
       ...(placement ? { position: current.position } : {}),
+      acceptance: acceptanceOpen,
     };
     const ownerStatements =
       input.ownerIds === undefined
@@ -1493,6 +1502,7 @@ export class D1StoryRepository implements StoryRepository {
           // Owners are replaced before this statement in the same batch; the
           // story only updates when that replacement took effect.
           ownerIdsAreAllCurrentOwners,
+          acceptanceOpen,
         ),
       )
       .returning({ id: storiesTable.id });
@@ -1514,6 +1524,7 @@ export class D1StoryRepository implements StoryRepository {
                 ne(storiesTable.id, input.id),
                 sql`exists (select 1 from ${storiesTable} as target where target.id = ${input.id} and target.status = ${current.status} and target.is_icebox = ${current.isIcebox} and target.archived_at is null)`,
                 ownerIdsAreAllCurrentOwners,
+                acceptanceOpen,
               ),
             ),
         ]
@@ -1574,6 +1585,12 @@ export class D1StoryRepository implements StoryRepository {
     }
 
     if (updatedRows.length === 0) {
+      if (input.requireOpenAcceptance) {
+        const policy = await this.findAcceptancePolicy(input.projectId);
+        if (policy.isOk() && policy.value === "humans_only") {
+          return err(ACCEPTANCE_REQUIRES_HUMAN_ERROR);
+        }
+      }
       if (input.ownerIds !== undefined) {
         const ownerRecheck = await this.assertOwnerIdsAreProjectMembers(
           input.projectId,
