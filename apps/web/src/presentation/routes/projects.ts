@@ -54,7 +54,7 @@ import {
   createEntitlementProvider,
 } from "./usage";
 import { requireProjectMembership } from "./project-membership";
-import { computeGravatarHash } from "../lib/gravatar";
+import { toMemberProfile } from "../lib/member-profile";
 
 export const projectsRoute = new Hono<Env>();
 
@@ -215,15 +215,12 @@ projectsRoute.get("/projects/:projectId/members", async (c) => {
   const membersWithProfile = await Promise.all(
     membersResult.value.map(async (member) => {
       const user = userMap.get(member.userId);
-      const gravatarUrl = user
-        ? `https://gravatar.com/avatar/${await computeGravatarHash(user.email)}?d=404`
-        : null;
       return {
         ...member,
-        displayName: user?.displayName ?? null,
         profileResolved: Boolean(user),
-        avatarUrl: user ? `/api/auth/users/${user.id}/avatar` : null,
-        gravatarUrl,
+        ...(user
+          ? await toMemberProfile(user)
+          : { displayName: null, avatarUrl: null, gravatarUrl: null }),
       };
     }),
   );

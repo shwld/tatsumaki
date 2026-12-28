@@ -3,6 +3,7 @@ export const layoutJa = {
     name: "tatsumaki",
   },
   layout: {
+    agentDashboard: "エージェント",
     notifications: {
       label: "通知",
       close: "閉じる",
@@ -44,6 +45,7 @@ export const layoutEn = {
     name: "tatsumaki",
   },
   layout: {
+    agentDashboard: "Agents",
     notifications: {
       label: "Notifications",
       close: "Close",

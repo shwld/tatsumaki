@@ -1,6 +1,6 @@
 import { Button } from "./ui/button";
 import { useEffect, useState, useRef, type ReactNode } from "react";
-import { Bell } from "lucide-react";
+import { Bell, Bot } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 import { HeaderToolbarContext } from "./header-toolbar";
@@ -207,6 +207,19 @@ function LayoutContent({ children }: LayoutProps) {
                 aria-label={t("app.name")}
               >
                 <TatsumakiLogo className="size-5" />
+              </Link>
+              <Link
+                to="/agent-dashboard"
+                aria-current={
+                  pathname === "/agent-dashboard" ? "page" : undefined
+                }
+                title={t("layout.agentDashboard")}
+                className="ui-link ui-nav-link ui-focus ui-hit-target inline-flex shrink-0 items-center justify-center rounded-sm px-1 text-sm outline-offset-[-2px]"
+              >
+                <Bot className="size-4 xl:hidden" aria-hidden="true" />
+                <span className="sr-only xl:not-sr-only">
+                  {t("layout.agentDashboard")}
+                </span>
               </Link>
               <ProjectNav />
               <div ref={setToolbarHost} className="min-w-max flex-1" />

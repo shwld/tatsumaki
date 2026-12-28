@@ -47,6 +47,8 @@ export type UpdateStoryInput = {
   status?: StoryStatus;
   /** The status the transition was validated against; the write fails if the stored status differs. */
   expectedStatus?: StoryStatus;
+  /** Also fails the write if the status changed and came back since it was seen. */
+  expectedStatusRevision?: number;
   storyPoint?: StoryPoint | null;
   /** Replaces the whole label set. */
   labelIds?: string[];

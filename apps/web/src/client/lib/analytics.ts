@@ -6,6 +6,7 @@ export const TRACKED_ROUTE_PATTERNS = [
   "/gift",
   "/account",
   "/install",
+  "/agent-dashboard",
   "/projects",
   "/projects/new",
   "/projects/new/complete",
