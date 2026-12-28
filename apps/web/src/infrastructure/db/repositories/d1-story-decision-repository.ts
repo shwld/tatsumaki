@@ -82,12 +82,20 @@ export class D1StoryDecisionRepository implements StoryDecisionRepository {
   ): Promise<Result<number | null, StoryDecisionRepositoryError>> {
     const now = new Date().toISOString();
     try {
-      // The number is taken inside the insert so concurrent requests cannot share it.
+      // The batch is one transaction, so concurrent requests cannot share a
+      // number. The counter outlives deleted decisions, so none is reused.
+      const count = this.db
+        .prepare(
+          `INSERT INTO story_decision_counters (project_id, last_number)
+           SELECT project_id, 1 FROM stories WHERE id = ? AND project_id = ? AND archived_at IS NULL
+           ON CONFLICT (project_id) DO UPDATE SET last_number = last_number + 1`,
+        )
+        .bind(input.storyId, input.projectId);
       const insert = this.db
         .prepare(
           `INSERT INTO story_decisions (id, project_id, story_id, number, question, context, form_json, requested_by_user_id, agent_name, actor_channel, created_at, updated_at)
            SELECT ?, project_id, id,
-             (SELECT COALESCE(MAX(number), 0) + 1 FROM story_decisions WHERE project_id = ?),
+             (SELECT last_number FROM story_decision_counters WHERE project_id = ?),
              ?, ?, ?, ?, ?, ?, ?, ?
            FROM stories WHERE id = ? AND project_id = ? AND archived_at IS NULL
            RETURNING number`,
@@ -137,7 +145,8 @@ export class D1StoryDecisionRepository implements StoryDecisionRepository {
             input.id,
           ),
       );
-      const [inserted] = await this.db.batch<{ number: number }>([
+      const [, inserted] = await this.db.batch<{ number: number }>([
+        count,
         insert,
         activity,
         ...notifications,

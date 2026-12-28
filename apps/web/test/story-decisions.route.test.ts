@@ -31,7 +31,7 @@ describe("story decisions for agents", () => {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     expect(response.ok).toBe(true);
-    return response.json();
+    return response.status === 204 ? null : response.json();
   };
 
   const createProject = async () =>
@@ -196,6 +196,22 @@ describe("story decisions for agents", () => {
       (await actions()).filter((a) => a === "decision_cancelled"),
     ).toHaveLength(3);
     expect((await request()).status).toBe(409);
+  });
+
+  it("never gives a number to a second decision", async () => {
+    await request();
+    await web(`/projects/${projectId}/stories/1`, "DELETE");
+    const { story } = (await createStory(projectId)) as {
+      story: { storyNumber: number };
+    };
+
+    const path = `/${projectId}/stories/${story.storyNumber}/decisions`;
+    const next = await api(path, {
+      question: "Which size?",
+      components: FORM,
+    });
+    expect(next.body.decision.number).toBe(2);
+    expect((await api(`/${projectId}/decisions/1`)).status).toBe(404);
   });
 
   it("refuses invalid input", async () => {

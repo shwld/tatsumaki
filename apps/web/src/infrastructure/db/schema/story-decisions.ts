@@ -25,3 +25,14 @@ export const storyDecisionsTable = sqliteTable("story_decisions", {
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
+
+/** The last decision number of each project; numbers are never reused. */
+export const storyDecisionCountersTable = sqliteTable(
+  "story_decision_counters",
+  {
+    projectId: text("project_id")
+      .primaryKey()
+      .references(() => projectsTable.id, { onDelete: "cascade" }),
+    lastNumber: integer("last_number").notNull(),
+  },
+);

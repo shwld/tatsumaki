@@ -176,8 +176,25 @@ async fn wait<T: TokenProvider + Sync>(
         None => client.url("/decisions?status=answered"),
     };
     let deadline = Instant::now() + timeout;
+    let timed_out = || {
+        (
+            CliError::Message("timed out waiting for an answer".to_string()),
+            EXIT_GENERAL,
+        )
+    };
     loop {
-        let body: Value = client.send(reqwest::Method::GET, url.clone(), None).await?;
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(timed_out());
+        }
+        let response = client
+            .send_within::<Value>(reqwest::Method::GET, url.clone(), None, Some(remaining))
+            .await;
+        // An answer that arrives late, or not at all, is a timeout.
+        if Instant::now() >= deadline {
+            return Err(timed_out());
+        }
+        let body = response?;
         if number.is_some() {
             match settled(body) {
                 Some(Ok(body)) => return print_json(&body),
@@ -193,12 +210,6 @@ async fn wait<T: TokenProvider + Sync>(
             return print_json(&body);
         }
         let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            return Err((
-                CliError::Message("timed out waiting for an answer".to_string()),
-                EXIT_GENERAL,
-            ));
-        }
         tokio::time::sleep(remaining.min(POLL_INTERVAL)).await;
     }
 }
@@ -282,6 +293,8 @@ pub async fn run_decision<T: TokenProvider + Sync>(
 
 #[cfg(test)]
 mod tests {
+    use std::{io::Write, net::TcpListener};
+
     use super::*;
 
     #[test]
@@ -301,6 +314,59 @@ mod tests {
         assert!(matches!(settled(body("answered")), Some(Ok(_))));
         assert!(matches!(settled(body("acknowledged")), Some(Ok(_))));
         assert!(matches!(settled(body("cancelled")), Some(Err(_))));
+    }
+
+    struct FixedToken;
+
+    #[async_trait::async_trait]
+    impl TokenProvider for FixedToken {
+        async fn access_token(&self, _: &str) -> Result<String, FlowError> {
+            Ok("token".to_string())
+        }
+        async fn refresh_access_token(&self, _: &str) -> Result<String, FlowError> {
+            Ok("token".to_string())
+        }
+    }
+
+    /// Waits on a server that answers "answered" after `delay`.
+    async fn wait_for_server(delay: Duration, timeout: Duration) -> Result<(), FlowError> {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let base_url = format!("http://{}", listener.local_addr().expect("address"));
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let mut buffer = [0; 4096];
+            let _ = stream.read(&mut buffer);
+            std::thread::sleep(delay);
+            let body = r#"{"decision":{"status":"answered"}}"#;
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        });
+        let client = EpicClient {
+            base_url: &base_url,
+            project: "p".to_string(),
+            tokens: &FixedToken,
+            client: crate::infrastructure::user_agent::client(),
+        };
+        wait(&client, Some(1), timeout).await
+    }
+
+    #[tokio::test]
+    async fn wait_succeeds_when_the_answer_arrives_in_time() {
+        let result = wait_for_server(Duration::ZERO, Duration::from_secs(10)).await;
+        assert!(result.is_ok());
+    }
+
+    #[tokio::test]
+    async fn wait_gives_up_while_the_server_is_still_answering() {
+        let started = Instant::now();
+        let result = wait_for_server(Duration::from_secs(3), Duration::from_millis(200)).await;
+        let (error, code) = result.expect_err("the deadline passed");
+        assert_eq!(code, EXIT_GENERAL);
+        assert!(error.to_string().contains("timed out"), "{error}");
+        assert!(started.elapsed() < Duration::from_secs(2));
     }
 
     #[test]

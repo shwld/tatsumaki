@@ -470,8 +470,22 @@ impl<T: TokenProvider + Sync> EpicClient<'_, T> {
         url: String,
         body: Option<&Value>,
     ) -> Result<R, FlowError> {
+        self.send_within(method, url, body, None).await
+    }
+
+    /// Like `send`, giving up on an HTTP request after `timeout`.
+    pub(crate) async fn send_within<R: serde::de::DeserializeOwned>(
+        &self,
+        method: reqwest::Method,
+        url: String,
+        body: Option<&Value>,
+        timeout: Option<std::time::Duration>,
+    ) -> Result<R, FlowError> {
         self.with_token(|token| {
             let mut request = self.client.request(method.clone(), &url).bearer_auth(token);
+            if let Some(timeout) = timeout {
+                request = request.timeout(timeout);
+            }
             if let Some(body) = body {
                 request = request.json(body);
             }
