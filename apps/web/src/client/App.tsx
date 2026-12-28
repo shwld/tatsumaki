@@ -32,6 +32,7 @@ import { ProjectVelocityScreen } from "./screens/project-velocity-screen";
 import { NavigateToProjectStories } from "./components/navigate-to-project-stories";
 import { StoryDetailScreen } from "./screens/story-detail-screen";
 import { StoryMultiPanelScreen } from "./screens/story-multi-panel-screen";
+import { AgentDashboardScreen } from "./screens/agent-dashboard-screen";
 import { AccountScreen } from "./screens/account-screen";
 import { InstallScreen } from "./screens/install-screen";
 import { ProjectHistoryScreen } from "./screens/project-history-screen";
@@ -103,6 +104,14 @@ function AppRoutes() {
                         element={
                           <PageTitle titleKey="giftScreen.title">
                             <GiftScreen />
+                          </PageTitle>
+                        }
+                      />
+                      <Route
+                        path="/agent-dashboard"
+                        element={
+                          <PageTitle titleKey="agentDashboardScreen.title">
+                            <AgentDashboardScreen />
                           </PageTitle>
                         }
                       />

@@ -1,0 +1,72 @@
+import { expect, test } from "@playwright/test";
+import {
+  mockAuthMe,
+  resolveSnapshotName,
+  setThemeMode,
+  themeVariants,
+} from "./helpers";
+
+const story = (
+  storyNumber: number,
+  title: string,
+  status: string,
+  agentName: string | null,
+) => ({
+  id: `story-${storyNumber}`,
+  projectId: "project-1",
+  storyNumber,
+  title,
+  status,
+  statusChangedAt: "2026-06-04 00:00:00",
+  isAssignedToMe: false,
+  lastActivity: {
+    actorName: "user",
+    agentName,
+    apiKeyName: null,
+    actorChannel: "web",
+    createdAt: "2026-06-04T00:00:00.000Z",
+    member: null,
+  },
+});
+
+const mockDashboard = {
+  projects: [
+    {
+      id: "project-1",
+      name: "Alpha Project",
+      role: "owner",
+      counts: { Started: 1, Finished: 0, Delivered: 1, Rejected: 1 },
+    },
+  ],
+  stories: [
+    story(3, "Export the list as CSV", "Delivered", "claude-code"),
+    story(2, "Set up authentication", "Started", "codex"),
+    story(1, "Fix backlog reordering bug", "Rejected", null),
+  ],
+};
+
+for (const theme of themeVariants) {
+  test(`agent dashboard screen (${theme})`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-06-05T00:00:00.000Z"));
+    await setThemeMode(page, theme);
+    await mockAuthMe(page);
+    await page.route("**/api/agent-dashboard", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockDashboard),
+      });
+    });
+
+    await page.goto("/agent-dashboard");
+    await expect(
+      page.getByRole("heading", { name: "エージェントダッシュボード" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "#3 Export the list as CSV" }),
+    ).toBeVisible();
+    await expect(page).toHaveScreenshot(
+      resolveSnapshotName("agent-dashboard.png", theme),
+    );
+  });
+}

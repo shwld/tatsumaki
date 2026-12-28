@@ -1,5 +1,9 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import {
+  agentDashboardScreenEn,
+  agentDashboardScreenJa,
+} from "../screens/agent-dashboard-screen.i18n";
 import { actorLabelEn, actorLabelJa } from "../components/actor-label.i18n";
 import {
   epicCreateDialogEn,
@@ -137,6 +141,7 @@ i18n.use(initReactI18next).init({
         ...permissionDeniedJa,
         ...errorRetryJa,
         ...actorLabelJa,
+        ...agentDashboardScreenJa,
         ...projectNavJa,
         ...loginScreenJa,
         ...installScreenJa,
@@ -175,6 +180,7 @@ i18n.use(initReactI18next).init({
         ...permissionDeniedEn,
         ...errorRetryEn,
         ...actorLabelEn,
+        ...agentDashboardScreenEn,
         ...projectNavEn,
         ...loginScreenEn,
         ...installScreenEn,

@@ -29,6 +29,10 @@ const CHANNELS: Record<ActorChannel, { label: string; Icon: LucideIcon }> = {
   mcp: { label: "MCP", Icon: Plug },
 };
 
+export function agentLabel(agentName: string): string {
+  return KNOWN_AGENTS.get(agentName)?.label ?? agentName;
+}
+
 /**
  * Marks how an operation was made, on top of the actor avatar: the AI agent,
  * else the API key, else the channel. The whole avatar opens the name, so touch
