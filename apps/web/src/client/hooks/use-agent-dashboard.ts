@@ -35,7 +35,10 @@ export function useAgentDashboard() {
   return query;
 }
 
-export function useDecideAcceptance(onError: (message: string) => void) {
+export function useDecideAcceptance(
+  onError: (message: string) => void,
+  conflictMessage: string,
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
@@ -50,9 +53,19 @@ export function useDecideAcceptance(onError: (message: string) => void) {
         {
           method: "PATCH",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ status }),
+          // Refused if the story moved on since it was shown.
+          body: JSON.stringify({
+            status,
+            expected: {
+              status: story.status,
+              statusChangedAt: story.statusChangedAt,
+            },
+          }),
         },
       );
+      if (response.status === 409) {
+        throw new Error(conflictMessage);
+      }
       if (!response.ok) {
         throw new Error(await parseErrorMessage(response));
       }

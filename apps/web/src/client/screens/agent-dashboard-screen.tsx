@@ -192,7 +192,10 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const decide = useDecideAcceptance((message) => showToast("error", message));
+  const decide = useDecideAcceptance(
+    (message) => showToast("error", message),
+    t("agentDashboardScreen.decideConflict"),
+  );
 
   const agents = [
     ...new Set(

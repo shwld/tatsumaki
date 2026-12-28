@@ -143,7 +143,13 @@ describe("AgentDashboardScreen", () => {
         "/api/projects/own/stories/1",
         expect.objectContaining({
           method: "PATCH",
-          body: JSON.stringify({ status: "Accepted" }),
+          body: JSON.stringify({
+            status: "Accepted",
+            expected: {
+              status: "Delivered",
+              statusChangedAt: DASHBOARD.stories[0]?.statusChangedAt,
+            },
+          }),
         }),
       );
     });

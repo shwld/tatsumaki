@@ -130,6 +130,56 @@ describe("GET /api/agent-dashboard", () => {
     expect(listed?.isAssignedToMe).toBe(false);
   });
 
+  it("refuses a decision on a story that changed after it was shown", async () => {
+    const project = await createProject("Alpha");
+    const story = await createStory(project, "Story");
+    await setStatus(story.id, "Delivered", "2026-01-01 00:00:00");
+    const decide = async (status: string) =>
+      (
+        await SELF.fetch(
+          `https://localhost/api/projects/${project}/stories/${story.storyNumber}`,
+          {
+            method: "PATCH",
+            headers: {
+              ...(await createAuthHeaders()),
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              status,
+              expected: {
+                status: "Delivered",
+                statusChangedAt: "2026-01-01 00:00:00",
+              },
+            }),
+          },
+        )
+      ).status;
+    const stored = () =>
+      env.DB.prepare(
+        "SELECT status, (SELECT COUNT(*) FROM story_timeline_entries WHERE story_id = stories.id) AS entries FROM stories WHERE id = ?",
+      )
+        .bind(story.id)
+        .first();
+
+    // Sent back to work, accepted by someone else, then delivered again.
+    for (const [status, changedAt] of [
+      ["Started", "2026-01-02 00:00:00"],
+      ["Accepted", "2026-01-03 00:00:00"],
+      ["Delivered", "2026-01-04 00:00:00"],
+    ] as const) {
+      await setStatus(story.id, status, changedAt);
+      const before = await stored();
+      for (const decision of ["Accepted", "Rejected"]) {
+        expect(await decide(decision), `${status} ${decision}`).toBe(409);
+      }
+      expect(await stored()).toEqual(before);
+    }
+
+    await setStatus(story.id, "Delivered", "2026-01-01 00:00:00");
+    expect(await decide("Accepted")).toBe(200);
+    expect(await stored()).toMatchObject({ status: "Accepted" });
+  });
+
   it("leaves out projects the person is not a member of", async () => {
     const mine = await createProject("Mine");
     const story = await createStory(mine, "Mine");

@@ -46,6 +46,7 @@ export type UpdateStoryRequest = {
   ownerIds?: string[];
   requesterId?: string | null;
   releaseDate?: string | null;
+  expected?: { status: string; statusChangedAt: string };
 };
 
 type MoveStoryNextToRequest = {
@@ -301,9 +302,27 @@ export function parseUpdateStoryRequest(
     return { ok: false, message: RELEASE_DATE_INVALID_MESSAGE };
   }
 
+  const { expected } = body;
+  if (
+    expected !== undefined &&
+    (!isRecord(expected) ||
+      typeof expected.status !== "string" ||
+      typeof expected.statusChangedAt !== "string")
+  ) {
+    return {
+      ok: false,
+      message: "expected must have a status and statusChangedAt",
+    };
+  }
+
   return {
     ok: true,
     value: {
+      ...(expected !== undefined
+        ? {
+            expected: expected as { status: string; statusChangedAt: string },
+          }
+        : {}),
       ...(body.title !== undefined ? { title: body.title as string } : {}),
       ...(body.description !== undefined
         ? { description: body.description as string }
