@@ -135,13 +135,21 @@ describe("accept limited to people", () => {
     }
   });
 
-  it("refuses an accept when the setting is turned on just before the write", async () => {
-    await setStatus("Delivered");
+  // From Finished the change has two steps; neither may be written. The second
+  // read of the policy belongs to the first step, just before its write.
+  it.each([
+    ["Delivered", 1],
+    ["Finished", 1],
+    ["Finished", 2],
+  ])("refuses an accept from %s when the setting is turned on after read %i", async (from, turnsOnAfter) => {
+    await setStatus(from);
+    let reads = 0;
     const before = await stored();
     class SettingTurnsOnAfterTheCheck extends D1StoryRepository {
       override async findAcceptancePolicy(id: string) {
         const seen = await super.findAcceptancePolicy(id);
-        await setPolicy("humans_only");
+        reads += 1;
+        if (reads === turnsOnAfter) await setPolicy("humans_only");
         return seen;
       }
     }

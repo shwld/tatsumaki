@@ -234,6 +234,8 @@ export async function updateStory(
      * agent's, which a `humans_only` project does not let accept (ADR-0022).
      */
     viaWebApp?: boolean;
+    /** Set on the steps of a longer change that ends in an agent accepting. */
+    stepOfAgentAccept?: boolean;
     actor: StoryUpdateActor;
   },
   options: {
@@ -329,9 +331,11 @@ export async function updateStory(
     }
   }
 
-  const agentAccepts = !input.viaWebApp && statusPath.includes("Accepted");
+  const agentAccepts =
+    !input.viaWebApp &&
+    (input.stepOfAgentAccept === true || statusPath.includes("Accepted"));
   // Checked before the first step, so a refused change leaves nothing behind.
-  // The write that reaches Accepted checks again.
+  // Every write of that change checks again.
   if (agentAccepts) {
     const policy = await repository.findAcceptancePolicy(input.projectId);
     if (policy.isErr()) {
@@ -350,7 +354,7 @@ export async function updateStory(
     let stepResult = await updateStory(
       repository,
       activityRepository,
-      { ...input, status: firstStatus },
+      { ...input, status: firstStatus, stepOfAgentAccept: agentAccepts },
       options,
     );
     for (const nextStatus of restStatuses) {
@@ -366,6 +370,7 @@ export async function updateStory(
           status: nextStatus,
           actor: input.actor,
           viaWebApp: input.viaWebApp,
+          stepOfAgentAccept: agentAccepts,
         },
         options,
       );
