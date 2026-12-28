@@ -225,7 +225,7 @@ export async function updateStory(
     requesterId?: string | null;
     releaseDate?: string | null;
     /** What the person saw when deciding; a change since then rejects the write. */
-    expected?: { status: string; statusChangedAt: string };
+    expected?: { status: string; statusRevision: number };
     allowedStoryPoints?: number[];
     actor: StoryUpdateActor;
   },
@@ -260,11 +260,8 @@ export async function updateStory(
   if (!currentResult.value) {
     return err(STORY_NOT_FOUND_ERROR);
   }
-  if (
-    input.expected &&
-    (currentResult.value.status !== input.expected.status ||
-      currentResult.value.statusChangedAt !== input.expected.statusChangedAt)
-  ) {
+  // The revision is compared by the write itself.
+  if (input.expected && currentResult.value.status !== input.expected.status) {
     return err(STORY_STATUS_CHANGED_CONCURRENTLY_ERROR);
   }
 
@@ -428,10 +425,10 @@ export async function updateStory(
       ? {
           status: normalizedStatus.value,
           expectedStatus: currentResult.value.status,
-          ...(input.expected
-            ? { expectedStatusChangedAt: input.expected.statusChangedAt }
-            : {}),
         }
+      : {}),
+    ...(input.expected
+      ? { expectedStatusRevision: input.expected.statusRevision }
       : {}),
     ...(normalizedStoryPoint?.isOk()
       ? { storyPoint: normalizedStoryPoint.value }

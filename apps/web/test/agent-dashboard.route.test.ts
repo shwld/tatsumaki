@@ -14,6 +14,7 @@ type Dashboard = {
     projectId: string;
     title: string;
     status: string;
+    statusRevision: number;
     isAssignedToMe: boolean;
     lastActivity: {
       agentName: string | null;
@@ -134,6 +135,15 @@ describe("GET /api/agent-dashboard", () => {
     const project = await createProject("Alpha");
     const story = await createStory(project, "Story");
     await setStatus(story.id, "Delivered", "2026-01-01 00:00:00");
+    const revision = async () =>
+      (
+        await env.DB.prepare(
+          "SELECT status_revision AS value FROM stories WHERE id = ?",
+        )
+          .bind(story.id)
+          .first<{ value: number }>()
+      )?.value;
+    let seen = await revision();
     const decide = async (status: string) =>
       (
         await SELF.fetch(
@@ -148,7 +158,7 @@ describe("GET /api/agent-dashboard", () => {
               status,
               expected: {
                 status: "Delivered",
-                statusChangedAt: "2026-01-01 00:00:00",
+                statusRevision: seen,
               },
             }),
           },
@@ -161,13 +171,10 @@ describe("GET /api/agent-dashboard", () => {
         .bind(story.id)
         .first();
 
-    // Sent back to work, accepted by someone else, then delivered again.
-    for (const [status, changedAt] of [
-      ["Started", "2026-01-02 00:00:00"],
-      ["Accepted", "2026-01-03 00:00:00"],
-      ["Delivered", "2026-01-04 00:00:00"],
-    ] as const) {
-      await setStatus(story.id, status, changedAt);
+    // Sent back to work, accepted by someone else, then delivered again, all
+    // within one second so the timestamp alone cannot tell them apart.
+    for (const status of ["Started", "Accepted", "Delivered"]) {
+      await setStatus(story.id, status, "2026-01-01 00:00:00");
       const before = await stored();
       for (const decision of ["Accepted", "Rejected"]) {
         expect(await decide(decision), `${status} ${decision}`).toBe(409);
@@ -175,9 +182,11 @@ describe("GET /api/agent-dashboard", () => {
       expect(await stored()).toEqual(before);
     }
 
-    await setStatus(story.id, "Delivered", "2026-01-01 00:00:00");
+    seen = await revision();
+    expect((await dashboard()).stories[0]?.statusRevision).toBe(seen);
     expect(await decide("Accepted")).toBe(200);
     expect(await stored()).toMatchObject({ status: "Accepted" });
+    expect(await revision()).toBe((seen ?? 0) + 1);
   });
 
   it("leaves out projects the person is not a member of", async () => {

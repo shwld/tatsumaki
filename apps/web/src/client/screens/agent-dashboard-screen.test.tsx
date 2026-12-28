@@ -21,6 +21,7 @@ const story = (
   title: `Story ${storyNumber}`,
   status,
   statusChangedAt: "2026-01-01 00:00:00",
+  statusRevision: 3,
   isAssignedToMe: false,
   lastActivity: null,
   ...over,
@@ -147,7 +148,7 @@ describe("AgentDashboardScreen", () => {
             status: "Accepted",
             expected: {
               status: "Delivered",
-              statusChangedAt: DASHBOARD.stories[0]?.statusChangedAt,
+              statusRevision: DASHBOARD.stories[0]?.statusRevision,
             },
           }),
         }),

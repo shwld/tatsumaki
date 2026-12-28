@@ -46,7 +46,7 @@ export type UpdateStoryRequest = {
   ownerIds?: string[];
   requesterId?: string | null;
   releaseDate?: string | null;
-  expected?: { status: string; statusChangedAt: string };
+  expected?: { status: string; statusRevision: number };
 };
 
 type MoveStoryNextToRequest = {
@@ -307,11 +307,11 @@ export function parseUpdateStoryRequest(
     expected !== undefined &&
     (!isRecord(expected) ||
       typeof expected.status !== "string" ||
-      typeof expected.statusChangedAt !== "string")
+      !Number.isInteger(expected.statusRevision))
   ) {
     return {
       ok: false,
-      message: "expected must have a status and statusChangedAt",
+      message: "expected must have a status and statusRevision",
     };
   }
 
@@ -320,7 +320,7 @@ export function parseUpdateStoryRequest(
     value: {
       ...(expected !== undefined
         ? {
-            expected: expected as { status: string; statusChangedAt: string },
+            expected: expected as { status: string; statusRevision: number },
           }
         : {}),
       ...(body.title !== undefined ? { title: body.title as string } : {}),

@@ -12,6 +12,7 @@ export type AgentDashboardStory = {
   title: string;
   status: AgentDashboardStatus;
   statusChangedAt: string;
+  statusRevision: number;
   isAssignedToMe: boolean;
   lastActivity: {
     actorName: string;

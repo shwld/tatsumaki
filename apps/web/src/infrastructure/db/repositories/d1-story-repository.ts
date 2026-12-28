@@ -1307,8 +1307,8 @@ export class D1StoryRepository implements StoryRepository {
     if (
       (input.expectedStatus !== undefined &&
         input.expectedStatus !== current.status) ||
-      (input.expectedStatusChangedAt !== undefined &&
-        input.expectedStatusChangedAt !== current.statusChangedAt)
+      (input.expectedStatusRevision !== undefined &&
+        input.expectedStatusRevision !== current.statusRevision)
     ) {
       return err(STORY_STATUS_CHANGED_CONCURRENTLY_ERROR);
     }
@@ -1466,8 +1466,8 @@ export class D1StoryRepository implements StoryRepository {
           isNull(storiesTable.archivedAt),
           // Optimistic guard on the columns the Icebox invariant depends on.
           eq(storiesTable.status, current.status),
-          ...(input.expectedStatusChangedAt !== undefined
-            ? [eq(storiesTable.statusChangedAt, input.expectedStatusChangedAt)]
+          ...(input.expectedStatusRevision !== undefined
+            ? [eq(storiesTable.statusRevision, input.expectedStatusRevision)]
             : []),
           eq(storiesTable.isIcebox, current.isIcebox),
           current.iterationId === null

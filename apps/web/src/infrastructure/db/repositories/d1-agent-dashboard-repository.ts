@@ -18,6 +18,7 @@ type StoryRow = {
   title: string;
   status: AgentDashboardStatus;
   status_changed_at: string;
+  status_revision: number;
   is_assigned_to_me: number;
   actor_name: string | null;
   agent_name: string | null;
@@ -30,7 +31,7 @@ type StoryRow = {
 };
 
 // The user is bound once per use; membership is joined, so no ID list is needed.
-const STORIES = `SELECT s.id, s.project_id, s.story_number, s.title, s.status, s.status_changed_at,
+const STORIES = `SELECT s.id, s.project_id, s.story_number, s.title, s.status, s.status_changed_at, s.status_revision,
   EXISTS (SELECT 1 FROM story_owners o WHERE o.story_id = s.id AND o.user_id = ?1) AS is_assigned_to_me,
   t.actor_name, t.agent_name, t.api_key_name, t.actor_channel, t.created_at AS activity_at,
   u.id AS member_user_id, u.display_name AS member_display_name, u.email AS member_email
@@ -57,6 +58,7 @@ function toStory(row: StoryRow): AgentDashboardStory {
     title: row.title,
     status: row.status,
     statusChangedAt: row.status_changed_at,
+    statusRevision: row.status_revision,
     isAssignedToMe: row.is_assigned_to_me === 1,
     lastActivity:
       row.activity_at === null

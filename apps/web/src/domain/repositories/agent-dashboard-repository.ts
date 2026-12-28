@@ -28,6 +28,7 @@ export type AgentDashboardStory = {
   title: string;
   status: AgentDashboardStatus;
   statusChangedAt: string;
+  statusRevision: number;
   isAssignedToMe: boolean;
   /** The newest history entry; null for a story without any. */
   lastActivity: {

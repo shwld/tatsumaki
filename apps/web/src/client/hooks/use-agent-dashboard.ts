@@ -58,7 +58,7 @@ export function useDecideAcceptance(
             status,
             expected: {
               status: story.status,
-              statusChangedAt: story.statusChangedAt,
+              statusRevision: story.statusRevision,
             },
           }),
         },

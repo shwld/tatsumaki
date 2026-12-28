@@ -16,6 +16,8 @@ export const storiesTable = sqliteTable("stories", {
   statusChangedAt: text("status_changed_at")
     .notNull()
     .default(sql`CURRENT_TIMESTAMP`),
+  /** Bumped by a database trigger on every status change. */
+  statusRevision: integer("status_revision").notNull().default(0),
   completedAt: text("completed_at"),
   archivedAt: text("archived_at"),
   storyPoint: integer("story_point"),
