@@ -473,23 +473,29 @@ impl<T: TokenProvider + Sync> EpicClient<'_, T> {
         self.send_within(method, url, body, None).await
     }
 
-    /// Like `send`, giving up on an HTTP request after `timeout`.
+    /// Like `send`, with no HTTP request running past `deadline`.
     pub(crate) async fn send_within<R: serde::de::DeserializeOwned>(
         &self,
         method: reqwest::Method,
         url: String,
         body: Option<&Value>,
-        timeout: Option<std::time::Duration>,
+        deadline: Option<std::time::Instant>,
     ) -> Result<R, FlowError> {
         self.with_token(|token| {
             let mut request = self.client.request(method.clone(), &url).bearer_auth(token);
-            if let Some(timeout) = timeout {
-                request = request.timeout(timeout);
+            // Read on each attempt: refreshing a rejected token takes time too.
+            let remaining =
+                deadline.map(|at| at.saturating_duration_since(std::time::Instant::now()));
+            if let Some(remaining) = remaining {
+                request = request.timeout(remaining);
             }
             if let Some(body) = body {
                 request = request.json(body);
             }
             async move {
+                if remaining.is_some_and(|left| left.is_zero()) {
+                    return Err(CliError::Message("the deadline passed".to_string()));
+                }
                 let response = request.send().await?;
                 let status = response.status();
                 if status.is_success() {

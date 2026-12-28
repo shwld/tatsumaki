@@ -183,12 +183,11 @@ async fn wait<T: TokenProvider + Sync>(
         )
     };
     loop {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
+        if Instant::now() >= deadline {
             return Err(timed_out());
         }
         let response = client
-            .send_within::<Value>(reqwest::Method::GET, url.clone(), None, Some(remaining))
+            .send_within::<Value>(reqwest::Method::GET, url.clone(), None, Some(deadline))
             .await;
         // An answer that arrives late, or not at all, is a timeout.
         if Instant::now() >= deadline {
@@ -293,7 +292,14 @@ pub async fn run_decision<T: TokenProvider + Sync>(
 
 #[cfg(test)]
 mod tests {
-    use std::{io::Write, net::TcpListener};
+    use std::{
+        io::Write,
+        net::TcpListener,
+        sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        },
+    };
 
     use super::*;
 
@@ -316,57 +322,107 @@ mod tests {
         assert!(matches!(settled(body("cancelled")), Some(Err(_))));
     }
 
-    struct FixedToken;
+    /// A token whose refresh takes `refresh`.
+    struct SlowRefresh {
+        refresh: Duration,
+    }
 
     #[async_trait::async_trait]
-    impl TokenProvider for FixedToken {
+    impl TokenProvider for SlowRefresh {
         async fn access_token(&self, _: &str) -> Result<String, FlowError> {
             Ok("token".to_string())
         }
         async fn refresh_access_token(&self, _: &str) -> Result<String, FlowError> {
+            tokio::time::sleep(self.refresh).await;
             Ok("token".to_string())
         }
     }
 
-    /// Waits on a server that answers "answered" after `delay`.
-    async fn wait_for_server(delay: Duration, timeout: Duration) -> Result<(), FlowError> {
+    /// Waits on a server that gives the listed answers, each after its delay.
+    /// Returns the result and how many requests arrived.
+    async fn wait_for_server(
+        answers: &[(u16, Duration)],
+        refresh: Duration,
+        timeout: Duration,
+    ) -> (Result<(), FlowError>, usize) {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
         let base_url = format!("http://{}", listener.local_addr().expect("address"));
+        let requests = Arc::new(AtomicUsize::new(0));
+        let (answers, count) = (answers.to_vec(), Arc::clone(&requests));
         std::thread::spawn(move || {
-            let (mut stream, _) = listener.accept().expect("accept");
-            let mut buffer = [0; 4096];
-            let _ = stream.read(&mut buffer);
-            std::thread::sleep(delay);
-            let body = r#"{"decision":{"status":"answered"}}"#;
-            let _ = write!(
-                stream,
-                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
-                body.len()
-            );
+            for (status, delay) in answers {
+                let (mut stream, _) = listener.accept().expect("accept");
+                count.fetch_add(1, Ordering::SeqCst);
+                let mut buffer = [0; 4096];
+                let _ = stream.read(&mut buffer);
+                std::thread::sleep(delay);
+                let body = r#"{"decision":{"status":"answered"}}"#;
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status} Status\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
         });
         let client = EpicClient {
             base_url: &base_url,
             project: "p".to_string(),
-            tokens: &FixedToken,
+            tokens: &SlowRefresh { refresh },
             client: crate::infrastructure::user_agent::client(),
         };
-        wait(&client, Some(1), timeout).await
+        let result = wait(&client, Some(1), timeout).await;
+        (result, requests.load(Ordering::SeqCst))
     }
+
+    fn assert_timed_out(result: Result<(), FlowError>) {
+        let (error, code) = result.expect_err("the deadline passed");
+        assert_eq!(code, EXIT_GENERAL);
+        assert!(error.to_string().contains("timed out"), "{error}");
+    }
+
+    const NOW: Duration = Duration::ZERO;
 
     #[tokio::test]
     async fn wait_succeeds_when_the_answer_arrives_in_time() {
-        let result = wait_for_server(Duration::ZERO, Duration::from_secs(10)).await;
+        let (result, _) = wait_for_server(&[(200, NOW)], NOW, Duration::from_secs(10)).await;
         assert!(result.is_ok());
     }
 
     #[tokio::test]
     async fn wait_gives_up_while_the_server_is_still_answering() {
         let started = Instant::now();
-        let result = wait_for_server(Duration::from_secs(3), Duration::from_millis(200)).await;
-        let (error, code) = result.expect_err("the deadline passed");
-        assert_eq!(code, EXIT_GENERAL);
-        assert!(error.to_string().contains("timed out"), "{error}");
+        let answers = [(200, Duration::from_secs(3))];
+        let (result, _) = wait_for_server(&answers, NOW, Duration::from_millis(200)).await;
+        assert_timed_out(result);
         assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[tokio::test]
+    async fn wait_retries_after_a_refresh_only_until_the_same_deadline() {
+        let started = Instant::now();
+        let answers = [(401, NOW), (200, Duration::from_secs(10))];
+        let (result, requests) = wait_for_server(
+            &answers,
+            Duration::from_millis(1500),
+            Duration::from_secs(2),
+        )
+        .await;
+        assert_timed_out(result);
+        assert_eq!(requests, 2);
+        assert!(started.elapsed() < Duration::from_secs(3));
+    }
+
+    #[tokio::test]
+    async fn wait_does_not_retry_when_the_refresh_used_up_the_time() {
+        let answers = [(401, NOW), (200, NOW)];
+        let (result, requests) = wait_for_server(
+            &answers,
+            Duration::from_millis(600),
+            Duration::from_millis(300),
+        )
+        .await;
+        assert_timed_out(result);
+        assert_eq!(requests, 1);
     }
 
     #[test]
