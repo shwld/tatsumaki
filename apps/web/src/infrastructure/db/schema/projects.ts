@@ -13,6 +13,7 @@ export const projectsTable = sqliteTable("projects", {
   estimateBugs: integer("estimate_bugs").notNull().default(1),
   estimateChores: integer("estimate_chores").notNull().default(1),
   iterationStartDay: integer("iteration_start_day").notNull().default(1),
+  acceptancePolicy: text("acceptance_policy").notNull().default("anyone"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });

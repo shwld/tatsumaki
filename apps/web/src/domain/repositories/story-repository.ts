@@ -1,3 +1,4 @@
+import type { AcceptancePolicy } from "../entities/project";
 import type { Result } from "neverthrow";
 import type {
   INVALID_STORY_IS_ICEBOX_ERROR,
@@ -138,6 +139,9 @@ export const STORY_OWNER_NOT_PROJECT_MEMBER_ERROR =
   "STORY_OWNER_NOT_PROJECT_MEMBER_ERROR" as const;
 export const STORY_REQUESTER_NOT_PROJECT_MEMBER_ERROR =
   "STORY_REQUESTER_NOT_PROJECT_MEMBER_ERROR" as const;
+export const ACCEPTANCE_REQUIRES_HUMAN_ERROR =
+  "ACCEPTANCE_REQUIRES_HUMAN" as const;
+
 export const STORY_STATUS_CHANGED_CONCURRENTLY_ERROR =
   "STORY_STATUS_CHANGED_CONCURRENTLY_ERROR" as const;
 export const STORY_ARCHIVED_ERROR = "STORY_ARCHIVED_ERROR" as const;
@@ -162,6 +166,9 @@ export type StoryRepositoryError =
   | typeof INVALID_STORY_IS_ICEBOX_ERROR;
 
 export interface StoryRepository {
+  findAcceptancePolicy(
+    projectId: string,
+  ): Promise<Result<AcceptancePolicy, StoryRepositoryError>>;
   create(input: CreateStoryInput): Promise<Result<Story, StoryRepositoryError>>;
   findById(
     projectId: string,

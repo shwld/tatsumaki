@@ -1,3 +1,5 @@
+import { projectsTable } from "../schema/projects";
+import type { AcceptancePolicy } from "../../../domain/entities/project";
 import {
   and,
   asc,
@@ -1075,6 +1077,20 @@ export class D1StoryRepository implements StoryRepository {
     if (anchor.isIcebox === 1)
       return STORY_PLACEMENT_ANCHOR_NOT_IN_BACKLOG_ERROR;
     throw cause;
+  }
+
+  async findAcceptancePolicy(
+    projectId: string,
+  ): Promise<Result<AcceptancePolicy, StoryRepositoryError>> {
+    const row = await this.db
+      .select({ acceptancePolicy: projectsTable.acceptancePolicy })
+      .from(projectsTable)
+      .where(eq(projectsTable.id, projectId))
+      .get();
+    // An unknown value keeps the stricter rule.
+    return ok(
+      row && row.acceptancePolicy !== "anyone" ? "humans_only" : "anyone",
+    );
   }
 
   async create(

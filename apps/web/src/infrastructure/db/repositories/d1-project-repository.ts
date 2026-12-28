@@ -97,6 +97,9 @@ function toProject(
     iterationStartDay: isValidIterationStartDay(row.iterationStartDay)
       ? row.iterationStartDay
       : (1 as IterationStartDay),
+    // An unknown value keeps the stricter rule.
+    acceptancePolicy:
+      row.acceptancePolicy === "anyone" ? "anyone" : "humans_only",
     ...(currentUserRole ? { currentUserRole } : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -240,6 +243,7 @@ export class D1ProjectRepository implements ProjectRepository {
         estimateBugs: projectsTable.estimateBugs,
         estimateChores: projectsTable.estimateChores,
         iterationStartDay: projectsTable.iterationStartDay,
+        acceptancePolicy: projectsTable.acceptancePolicy,
         createdAt: projectsTable.createdAt,
         updatedAt: projectsTable.updatedAt,
         currentUserRole: projectMembersTable.role,
@@ -272,6 +276,7 @@ export class D1ProjectRepository implements ProjectRepository {
             estimateBugs: row.estimateBugs,
             estimateChores: row.estimateChores,
             iterationStartDay: row.iterationStartDay,
+            acceptancePolicy: row.acceptancePolicy,
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
           },
@@ -675,6 +680,9 @@ export class D1ProjectRepository implements ProjectRepository {
     }
     if (input.estimateBugs !== undefined) {
       setValues.estimateBugs = input.estimateBugs ? 1 : 0;
+    }
+    if (input.acceptancePolicy !== undefined) {
+      setValues.acceptancePolicy = input.acceptancePolicy;
     }
     if (input.estimateChores !== undefined) {
       setValues.estimateChores = input.estimateChores ? 1 : 0;

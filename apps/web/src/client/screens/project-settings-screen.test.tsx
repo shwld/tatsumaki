@@ -24,6 +24,7 @@ const mockProject = {
   customPointScale: null,
   estimateBugs: false,
   estimateChores: false,
+  acceptancePolicy: "anyone",
   iterationStartDay: 1,
   currentUserRole: "owner",
   createdAt: "2024-01-01",
@@ -121,6 +122,33 @@ describe("ProjectSettingsScreen", () => {
         screen.getByRole("link", { name: "APIキー管理を開く" }),
       ).toHaveAttribute("href", "/projects/p1/api-keys");
     });
+  });
+
+  it("saves who may accept", async () => {
+    vi.mocked(fetch).mockImplementation(async (_input, init) =>
+      Response.json({
+        project:
+          init?.method === "PATCH"
+            ? { ...mockProject, acceptancePolicy: "humans_only" }
+            : mockProject,
+      }),
+    );
+    renderScreen();
+    const checkbox = await screen.findByRole("checkbox", {
+      name: i18n.t("projectSettingsScreen.acceptance.humansOnly"),
+    });
+    expect(checkbox).not.toBeChecked();
+
+    fireEvent.click(checkbox);
+
+    await waitFor(() => expect(checkbox).toBeChecked());
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/projects/p1/settings",
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({ acceptancePolicy: "humans_only" }),
+      }),
+    );
   });
 
   it("hides API key management link for non-owner", async () => {
@@ -569,6 +597,7 @@ describe("ProjectSettingsScreen", () => {
       label("projectSettingsScreen.general.timezone"),
       label("projectSettingsScreen.estimate.bugs"),
       label("projectSettingsScreen.estimate.chores"),
+      label("projectSettingsScreen.acceptance.humansOnly"),
       label("projectSettingsScreen.iteration.length"),
       label("projectSettingsScreen.iteration.startDay"),
     ];
@@ -731,6 +760,7 @@ describe("ProjectSettingsScreen", () => {
           "general",
           "point-scale",
           "estimate",
+          "acceptance",
           "iteration",
           "labels",
           "api-keys",
@@ -747,6 +777,7 @@ describe("ProjectSettingsScreen", () => {
           "general",
           "point-scale",
           "estimate",
+          "acceptance",
           "iteration",
           "labels",
           "api-keys",
@@ -757,7 +788,14 @@ describe("ProjectSettingsScreen", () => {
         language: "ja",
         role: "member",
         mode: "control-plane",
-        ids: ["general", "point-scale", "estimate", "iteration", "labels"],
+        ids: [
+          "general",
+          "point-scale",
+          "estimate",
+          "acceptance",
+          "iteration",
+          "labels",
+        ],
       },
     ] as const)("links to exactly the sections shown to a $role ($mode, $language)", async ({
       language,

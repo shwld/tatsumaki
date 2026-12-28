@@ -460,6 +460,11 @@ const ProjectSchema = z
   .object({
     id: z.string().openapi({ example: "01KN9P32R248P2PK1413DKQQG5" }),
     name: z.string().openapi({ example: "tatsumaki" }),
+    acceptancePolicy: z.enum(["anyone", "humans_only"]).openapi({
+      description:
+        "humans_only: only a person in the web app can move a story to Accepted.",
+      example: "anyone",
+    }),
   })
   .openapi("Project");
 

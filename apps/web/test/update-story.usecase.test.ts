@@ -463,6 +463,7 @@ describe("updateStory usecase", () => {
         [];
       const repository = {
         findById: vi.fn().mockImplementation(async () => ok(current)),
+        findAcceptancePolicy: vi.fn().mockResolvedValue(ok("anyone")),
         update: vi.fn().mockImplementation(async (input) => {
           if (failAt && input.status === failAt) {
             return err(STORY_REPOSITORY_ERROR);
@@ -594,6 +595,7 @@ describe("updateStory without a current iteration", () => {
   it("saves nothing when the current iteration cannot be created", async () => {
     const repository = {
       findById: vi.fn().mockResolvedValue(ok(buildStory({ storyPoint: 1 }))),
+      findAcceptancePolicy: vi.fn().mockResolvedValue(ok("anyone")),
       update: vi.fn(),
     } as const;
     const activityRepository = { recordMany: vi.fn() } as const;

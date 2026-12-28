@@ -46,6 +46,7 @@ function createStoryRepository() {
   const create = vi.fn(async (input) => ok(makeStory({ ...input })));
   const repository: StoryRepository = {
     create,
+    findAcceptancePolicy: vi.fn(async () => ok("anyone" as const)),
     findById: vi.fn(async () => ok(null)),
     findByStoryNumber: vi.fn(async () => ok(null)),
     update: vi.fn(async () => ok(null)),

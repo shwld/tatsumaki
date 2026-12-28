@@ -102,6 +102,7 @@ describe("updateStory status transition matrix", () => {
     const applied: StoryStatus[] = [];
     const repository = {
       findById: vi.fn().mockImplementation(async () => ok(current)),
+      findAcceptancePolicy: vi.fn().mockResolvedValue(ok("anyone")),
       update: vi
         .fn()
         .mockImplementation(async (input: { status?: StoryStatus }) => {

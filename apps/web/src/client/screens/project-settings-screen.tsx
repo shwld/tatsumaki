@@ -42,6 +42,7 @@ const SECTION_ANCHOR = {
   general: "settings-general",
   pointScale: "settings-point-scale",
   estimate: "settings-estimate",
+  acceptance: "settings-acceptance",
   iteration: "settings-iteration",
   labels: "settings-labels",
   apiKeys: "settings-api-keys",
@@ -88,7 +89,7 @@ export function ProjectSettingsScreen() {
     useState<PointScaleType>("fibonacci");
   const [customScaleInput, setCustomScaleInput] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const [isSavingEstimate, setIsSavingEstimate] = useState(false);
+  const [isSavingToggle, setIsSavingToggle] = useState(false);
   const [isSavingIteration, setIsSavingIteration] = useState(false);
   const [isDeletingProject, setIsDeletingProject] = useState(false);
   const [confirmProjectName, setConfirmProjectName] = useState("");
@@ -267,19 +268,21 @@ export function ProjectSettingsScreen() {
     }
   };
 
-  const handleEstimateToggle = async (
-    field: "estimateBugs" | "estimateChores",
-    value: boolean,
+  const handleSettingToggle = async (
+    change:
+      | { estimateBugs: boolean }
+      | { estimateChores: boolean }
+      | { acceptancePolicy: Project["acceptancePolicy"] },
   ) => {
-    if (!projectId || isSavingEstimate || readOnly) return;
+    if (!projectId || isSavingToggle || readOnly) return;
 
-    setIsSavingEstimate(true);
+    setIsSavingToggle(true);
 
     try {
       const response = await fetch(projectSettingsApiPath(projectId), {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ [field]: value }),
+        body: JSON.stringify(change),
       });
 
       if (isAuthError(response.status)) {
@@ -305,7 +308,7 @@ export function ProjectSettingsScreen() {
     } catch {
       showToast("error", t("projectSettingsScreen.toast.updateFailed"));
     } finally {
-      setIsSavingEstimate(false);
+      setIsSavingToggle(false);
     }
   };
 
@@ -629,9 +632,9 @@ export function ProjectSettingsScreen() {
                     type="checkbox"
                     className="ui-field ui-focus size-4"
                     checked={project.estimateBugs}
-                    disabled={isSavingEstimate || !isOwner || readOnly}
+                    disabled={isSavingToggle || !isOwner || readOnly}
                     onChange={(e) =>
-                      handleEstimateToggle("estimateBugs", e.target.checked)
+                      handleSettingToggle({ estimateBugs: e.target.checked })
                     }
                   />
                   <span className="text-sm text-gray-700">
@@ -644,15 +647,55 @@ export function ProjectSettingsScreen() {
                     type="checkbox"
                     className="ui-field ui-focus size-4"
                     checked={project.estimateChores}
-                    disabled={isSavingEstimate || !isOwner || readOnly}
+                    disabled={isSavingToggle || !isOwner || readOnly}
                     onChange={(e) =>
-                      handleEstimateToggle("estimateChores", e.target.checked)
+                      handleSettingToggle({ estimateChores: e.target.checked })
                     }
                   />
                   <span className="text-sm text-gray-700">
                     {t("projectSettingsScreen.estimate.chores")}
                   </span>
                 </label>
+              </div>
+
+              {!isOwner && (
+                <p className="mt-3 text-xs text-gray-500">
+                  {t("projectSettingsScreen.ownerRequired")}
+                </p>
+              )}
+            </ProjectSection>
+          ) : null}
+
+          {project ? (
+            <ProjectSection
+              anchorId={SECTION_ANCHOR.acceptance}
+              title={t("projectSettingsScreen.acceptance.title")}
+            >
+              <label className="ui-hit-target flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="ui-field ui-focus size-4"
+                  checked={project.acceptancePolicy === "humans_only"}
+                  disabled={isSavingToggle || !isOwner || readOnly}
+                  aria-describedby="acceptance-description"
+                  onChange={(e) =>
+                    handleSettingToggle({
+                      acceptancePolicy: e.target.checked
+                        ? "humans_only"
+                        : "anyone",
+                    })
+                  }
+                />
+                <span className="text-sm text-gray-700">
+                  {t("projectSettingsScreen.acceptance.humansOnly")}
+                </span>
+              </label>
+              <div
+                id="acceptance-description"
+                className="mt-3 space-y-1 text-sm text-gray-600"
+              >
+                <p>{t("projectSettingsScreen.acceptance.description")}</p>
+                <p>{t("projectSettingsScreen.acceptance.limits")}</p>
               </div>
 
               {!isOwner && (

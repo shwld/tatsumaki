@@ -1,6 +1,7 @@
 import type { Result } from "neverthrow";
 import type {
   IterationStartDay,
+  AcceptancePolicy,
   PointScaleType,
   Project,
   SprintDuration,
@@ -27,6 +28,7 @@ export type UpdateProjectSettingsInput = {
   estimateChores?: boolean;
   sprintDurationDays?: SprintDuration;
   iterationStartDay?: IterationStartDay;
+  acceptancePolicy?: AcceptancePolicy;
 };
 
 export type CreateProjectInvitationInput = {

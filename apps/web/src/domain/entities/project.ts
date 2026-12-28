@@ -76,6 +76,13 @@ export function isValidTimezone(value: string): value is Timezone {
   return (TIMEZONE_OPTIONS as readonly string[]).includes(value);
 }
 
+export const ACCEPTANCE_POLICIES = ["anyone", "humans_only"] as const;
+export type AcceptancePolicy = (typeof ACCEPTANCE_POLICIES)[number];
+
+export function isAcceptancePolicy(value: unknown): value is AcceptancePolicy {
+  return ACCEPTANCE_POLICIES.includes(value as AcceptancePolicy);
+}
+
 export type Project = {
   __typename: "Project";
   id: string;
@@ -89,6 +96,8 @@ export type Project = {
   estimateBugs: boolean;
   estimateChores: boolean;
   iterationStartDay: IterationStartDay;
+  /** Who may move a story to Accepted. */
+  acceptancePolicy: AcceptancePolicy;
   currentUserRole?: "owner" | "member" | "viewer";
   createdAt: string;
   updatedAt: string;

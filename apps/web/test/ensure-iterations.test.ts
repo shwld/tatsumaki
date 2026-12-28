@@ -261,6 +261,7 @@ describe("backfillIncompleteStoriesIntoCurrentIteration", () => {
     }> = [];
     return {
       calls,
+      findAcceptancePolicy: async () => ok("anyone" as const),
       create: async () => {
         throw new Error("not implemented");
       },
