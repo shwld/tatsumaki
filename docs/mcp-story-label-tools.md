@@ -27,6 +27,10 @@ MCP server（`/programmatic-api/mcp`）のツールと `tm` コマンドの対�
 | `label deletion-impact` | `get_label_deletion_impact` | |
 | `epic list` / `get` / `progress` | `list_epics` / `get_label_epic` / `list_epic_progress`、`get_label_epic_progress` | |
 | `epic enable` / `disable` / `update` | `enable_label_epic` / `disable_label_epic` / `update_label_epic_plan` | |
+| `decision request` | `request_decision` | フォームは `components`（`choice` と `text`、最大10個）。`context` だけが Markdown |
+| `decision list` / `get` | `list_decisions` / `get_decision` | `status: "answered"` で未受信の回答を取る。`hasMore` の間は最後の番号を `after` に渡す |
+| `decision ack` / `cancel` | `acknowledge_decision` / `cancel_decision` | ack は回答済みのみ。cancel は未回答と回答済みのみ。同じ操作の繰り返しは成功する |
+| `decision wait` | なし | `tm` が API をポーリングする。MCP では次の実行で `list_decisions` を呼ぶ |
 
 `placement` は Icebox 外での位置で、CLI の位置指定と次のように対応する。
 

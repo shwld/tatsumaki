@@ -13,6 +13,7 @@ const TIMELINE_FIELD_LABELS: Record<StoryTimelineField, string> = {
   storyPoint: "ポイント",
   labels: "ラベル",
   story: "ストーリー",
+  decision: "要判断",
 };
 
 const TIMELINE_FIELD_LABELS_EN: Record<StoryTimelineField, string> = {
@@ -23,6 +24,7 @@ const TIMELINE_FIELD_LABELS_EN: Record<StoryTimelineField, string> = {
   storyPoint: "Points",
   labels: "Labels",
   story: "Story",
+  decision: "Decision",
 };
 
 const STORY_STATUS_LABELS_EN: Record<StoryStatus, string> = {
@@ -86,6 +88,22 @@ export function formatStoryTimelineSummary(
     return english ? "Archived the story" : "ストーリーをアーカイブ";
   if (entry.action === "unarchived")
     return english ? "Restored the story" : "ストーリーのアーカイブを解除";
+
+  const decision = entry.newValue ?? "";
+  if (entry.action === "decision_requested")
+    return english
+      ? `Asked for a decision: ${decision}`
+      : `判断を依頼: ${decision}`;
+  if (entry.action === "decision_answered")
+    return english ? `Answered: ${decision}` : `要判断に回答: ${decision}`;
+  if (entry.action === "decision_acknowledged")
+    return english
+      ? `Received the answer: ${decision}`
+      : `回答を受信: ${decision}`;
+  if (entry.action === "decision_cancelled")
+    return english
+      ? `Withdrew the decision: ${decision}`
+      : `要判断を取り下げ: ${decision}`;
 
   const fieldLabel = english
     ? TIMELINE_FIELD_LABELS_EN[entry.fieldName]

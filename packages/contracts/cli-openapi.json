@@ -749,6 +749,195 @@
         },
         "required": ["noop", "artifactId", "version"]
       },
+      "Decision": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "storyId": {
+            "type": "string"
+          },
+          "storyNumber": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["open", "answered", "acknowledged", "cancelled"]
+          },
+          "question": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionComponent"
+            }
+          },
+          "answer": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "selected": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "other": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": ["selected", "other"]
+                    }
+                  ]
+                }
+              },
+              "answeredBy": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "name": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "required": ["userId", "name"]
+              },
+              "answeredAt": {
+                "type": "string"
+              }
+            },
+            "required": ["values", "answeredBy", "answeredAt"],
+            "nullable": true
+          },
+          "agentName": {
+            "type": "string",
+            "nullable": true
+          },
+          "acknowledgedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "storyId",
+          "storyNumber",
+          "status",
+          "question",
+          "context",
+          "components",
+          "answer",
+          "agentName",
+          "acknowledgedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "DecisionComponent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["choice"]
+              },
+              "id": {
+                "type": "string",
+                "example": "color"
+              },
+              "label": {
+                "type": "string"
+              },
+              "multiple": {
+                "type": "boolean"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "allowOther": {
+                "type": "boolean"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "example": "color"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "recommended": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "label"]
+                },
+                "minItems": 1,
+                "maxItems": 10
+              }
+            },
+            "required": ["type", "id", "label", "options"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["text"]
+              },
+              "id": {
+                "type": "string",
+                "example": "color"
+              },
+              "label": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "multiline": {
+                "type": "boolean"
+              },
+              "maxLength": {
+                "type": "integer"
+              }
+            },
+            "required": ["type", "id", "label"]
+          }
+        ]
+      },
       "LabelListResponse": {
         "type": "object",
         "properties": {
@@ -3463,6 +3652,343 @@
           },
           "410": {
             "description": "Upload session expired. Body: ArtifactError"
+          }
+        }
+      }
+    },
+    "/programmatic-api/v1/projects/{projectId}/stories/{storyNumber}/decisions": {
+      "post": {
+        "operationId": "requestDecision",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "project-123"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "95"
+            },
+            "required": true,
+            "name": "storyNumber",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "context": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "description": "Markdown"
+                  },
+                  "components": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/DecisionComponent"
+                    },
+                    "minItems": 1,
+                    "maxItems": 10
+                  }
+                },
+                "required": ["question", "components"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Decision requested",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "decision": {
+                      "$ref": "#/components/schemas/Decision"
+                    }
+                  },
+                  "required": ["decision"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid form"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Story not found"
+          },
+          "409": {
+            "description": "Story is archived"
+          }
+        }
+      }
+    },
+    "/programmatic-api/v1/projects/{projectId}/decisions": {
+      "get": {
+        "operationId": "listDecisions",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "project-123"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["open", "answered", "acknowledged", "cancelled"]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Show the decisions after this number"
+            },
+            "required": false,
+            "description": "Show the decisions after this number",
+            "name": "after",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Default 50, at most 100"
+            },
+            "required": false,
+            "description": "Default 50, at most 100",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of decisions, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "decisions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Decision"
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["decisions", "hasMore"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/programmatic-api/v1/projects/{projectId}/decisions/{number}": {
+      "get": {
+        "operationId": "getDecision",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "project-123"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "1"
+            },
+            "required": true,
+            "name": "number",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Decision found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "decision": {
+                      "$ref": "#/components/schemas/Decision"
+                    }
+                  },
+                  "required": ["decision"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Decision not found"
+          }
+        }
+      }
+    },
+    "/programmatic-api/v1/projects/{projectId}/decisions/{number}/ack": {
+      "post": {
+        "operationId": "acknowledgeDecision",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "project-123"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "1"
+            },
+            "required": true,
+            "name": "number",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Answer received",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "decision": {
+                      "$ref": "#/components/schemas/Decision"
+                    }
+                  },
+                  "required": ["decision"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Decision not found"
+          },
+          "409": {
+            "description": "The status does not allow this change"
+          }
+        }
+      }
+    },
+    "/programmatic-api/v1/projects/{projectId}/decisions/{number}/cancel": {
+      "post": {
+        "operationId": "cancelDecision",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "project-123"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "1"
+            },
+            "required": true,
+            "name": "number",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Decision withdrawn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "decision": {
+                      "$ref": "#/components/schemas/Decision"
+                    }
+                  },
+                  "required": ["decision"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Decision not found"
+          },
+          "409": {
+            "description": "The status does not allow this change"
           }
         }
       }

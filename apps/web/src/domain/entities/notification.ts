@@ -5,6 +5,7 @@ export const NOTIFICATION_KINDS = [
   "mention",
   "member_invitation",
   "story_activity",
+  "decision_requested",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

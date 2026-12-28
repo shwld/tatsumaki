@@ -22,6 +22,7 @@ import {
   projectInvitationsTable,
 } from "../schema";
 import { storiesTable, storyOwnersTable } from "../schema/stories";
+import { storyDecisionsTable } from "../schema/story-decisions";
 import { storyTimelineEntriesTable } from "../schema/story-timeline";
 
 type UserRow = typeof usersTable.$inferSelect;
@@ -133,7 +134,15 @@ export class D1UserRepository implements UserRepository {
       // Execute all cleanup and the user delete atomically via D1 batch.
       // Order: children first, then project_members, then users (FK cascade handles
       // notification_settings and saved_filters automatically).
-      const [, , , , , , , , voidedRows] = await this.db.batch([
+      const [, , , , , , , , , , voidedRows] = await this.db.batch([
+        this.db
+          .update(storyDecisionsTable)
+          .set({ requestedByUserId: null })
+          .where(eq(storyDecisionsTable.requestedByUserId, id)),
+        this.db
+          .update(storyDecisionsTable)
+          .set({ answeredByUserId: null })
+          .where(eq(storyDecisionsTable.answeredByUserId, id)),
         this.db
           .update(storiesTable)
           .set({ requesterId: null })

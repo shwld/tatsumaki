@@ -76,14 +76,19 @@ export type StoryTimelineField =
   | "status"
   | "storyPoint"
   | "labels"
-  | "story";
+  | "story"
+  | "decision";
 
 export type ProjectHistoryAction =
   | "field_changed"
   | "created"
   | "deleted"
   | "archived"
-  | "unarchived";
+  | "unarchived"
+  | "decision_requested"
+  | "decision_answered"
+  | "decision_acknowledged"
+  | "decision_cancelled";
 
 export type ProjectHistoryEntry = {
   __typename: "ProjectHistoryEntry";
@@ -113,7 +118,11 @@ export type StoryTimelineActivityAction =
   | "created"
   | "deleted"
   | "archived"
-  | "unarchived";
+  | "unarchived"
+  | "decision_requested"
+  | "decision_answered"
+  | "decision_acknowledged"
+  | "decision_cancelled";
 
 export type StoryTimelineActivityEntry = {
   __typename: "StoryTimelineActivityEntry";

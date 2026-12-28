@@ -322,6 +322,40 @@ describe("ProjectHistoryScreen", () => {
     expect(screen.queryByTestId("skeleton-shape")).not.toBeInTheDocument();
   });
 
+  it("names each change of a decision with its question", async () => {
+    const actions = ["requested", "answered", "acknowledged", "cancelled"];
+    const history = actions.map((action) => ({
+      __typename: "ProjectHistoryEntry",
+      id: action,
+      storyId: "story-1",
+      storyTitle: "Story",
+      actorUserId: "user-1",
+      actorName: "Alice",
+      action: `decision_${action}`,
+      fieldName: "decision",
+      oldValue: null,
+      newValue: `#1 ${action}?`,
+      createdAt: "2026-01-03T10:00:00.000Z",
+    }));
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : (input as Request).url;
+      const body = url.includes("/history")
+        ? { history, hasMore: false, nextCursor: null }
+        : { projects: [] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+
+    renderScreen();
+
+    expect(await screen.findByText("判断を依頼")).toBeInTheDocument();
+    expect(screen.getByText("要判断に回答")).toBeInTheDocument();
+    expect(screen.getByText("回答を受信")).toBeInTheDocument();
+    expect(screen.getByText("要判断を取り下げ")).toBeInTheDocument();
+    for (const action of actions) {
+      expect(screen.getByText(`#1 ${action}?`)).toBeInTheDocument();
+    }
+  });
+
   it("marks only the entries made through an agent, on the same actor", async () => {
     const base = {
       __typename: "ProjectHistoryEntry",

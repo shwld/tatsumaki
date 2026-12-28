@@ -2,6 +2,7 @@ mod adapters;
 mod application;
 mod artifact;
 mod artifact_cli;
+mod decision_cli;
 mod desktop_ipc_client;
 mod desktop_ipc_command;
 mod epic_cli;
@@ -94,6 +95,8 @@ enum Commands {
     Artifact(artifact_cli::ArtifactCommand),
     Label(epic_cli::LabelCommand),
     Epic(epic_cli::EpicCommand),
+    /// Ask a person to decide something and receive the answer
+    Decision(decision_cli::DecisionCommand),
     /// Read and edit story maps
     StoryMap(story_map_cli::StoryMapCommand),
     Project(ProjectCommand),
@@ -859,6 +862,19 @@ async fn run() -> Result<(), (CliError, i32)> {
                 eprintln!("{warning}");
             }
             epic_cli::run_epic(epic_cmd, &base_url, &service, cli.json).await
+        }
+        Commands::Decision(mut decision_cmd) => {
+            let slot = decision_cmd.command.project_slot();
+            *slot = Some(require_project(slot.take())?);
+            let base_url = resolve_base_url(&config_store, cli.base_url.clone())?;
+            let service = build_service(base_url.clone());
+            if let Some(warning) = service
+                .check_version_compatibility(&base_url, env!("CARGO_PKG_VERSION"))
+                .await
+            {
+                eprintln!("{warning}");
+            }
+            decision_cli::run_decision(decision_cmd, &base_url, &service).await
         }
         Commands::StoryMap(mut story_map_cmd) => {
             story_map_cmd.project = Some(require_project(story_map_cmd.project.take())?);
@@ -1826,6 +1842,15 @@ mod tests {
         assert_eq!(rows[0].iteration, "4");
         assert_eq!(rows[1].iteration, "-");
         assert_eq!(rows[0].section, "Current");
+    }
+
+    #[test]
+    fn decision_request_needs_exactly_one_form_source() {
+        let base = ["tm", "decision", "request", "--project", "p", "1", "--question", "q"];
+        assert!(Cli::try_parse_from(base).is_err());
+        assert!(Cli::try_parse_from(base.iter().chain(&["--components", "[]"])).is_ok());
+        let both = ["--components", "[]", "--components-file", "-"];
+        assert!(Cli::try_parse_from(base.iter().chain(&both)).is_err());
     }
 
     #[test]

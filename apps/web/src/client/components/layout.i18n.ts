@@ -18,6 +18,7 @@ export const layoutJa = {
         mention: "メンション",
         memberInvitation: "招待",
         storyActivity: "ストーリー更新",
+        decisionRequested: "要判断",
       },
     },
     menu: {
@@ -58,6 +59,7 @@ export const layoutEn = {
         mention: "Mention",
         memberInvitation: "Invitation",
         storyActivity: "Story update",
+        decisionRequested: "Decision request",
       },
     },
     menu: {

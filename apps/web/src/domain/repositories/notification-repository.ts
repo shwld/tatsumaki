@@ -5,7 +5,8 @@ export type NotificationSourceType =
   | "comment"
   | "story_description"
   | "invitation"
-  | "story_activity";
+  | "story_activity"
+  | "story_decision";
 
 export type CreateNotificationInput = {
   id: string;

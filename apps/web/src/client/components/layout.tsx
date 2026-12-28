@@ -71,6 +71,8 @@ function notificationKindLabel(
       return t("layout.notifications.kind.memberInvitation");
     case "story_activity":
       return t("layout.notifications.kind.storyActivity");
+    case "decision_requested":
+      return t("layout.notifications.kind.decisionRequested");
   }
 }
 
