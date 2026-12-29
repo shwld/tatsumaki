@@ -584,39 +584,34 @@ export async function backfillIncompleteStoriesIntoCurrentIteration(
   });
 }
 
-const VELOCITY_LOOKBACK_DAYS = 21;
 const DEFAULT_INITIAL_VELOCITY = 10;
-
-function addDaysIso(dateIso: string, days: number): string {
-  const date = new Date(`${dateIso}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
+const VELOCITY_ITERATION_COUNT = 3;
 
 type CalculateVelocityOptions = {
   todayIso?: string;
 };
 
+/**
+ * Average accepted points of the last completed iterations. It only changes
+ * when an iteration ends: `endDate` is exclusive, so an iteration ending today
+ * is complete.
+ */
 export function calculateVelocity(
   iterations: Iteration[],
   options?: CalculateVelocityOptions,
 ): number {
-  const todayIso = options?.todayIso ?? new Date().toISOString().slice(0, 10);
-  const windowStartIso = addDaysIso(todayIso, -VELOCITY_LOOKBACK_DAYS);
-  const completed = iterations.filter((it) => {
-    return (
-      it.endDate < todayIso &&
-      it.endDate >= windowStartIso &&
-      it.totalPoints > 0
-    );
-  });
+  const today = options?.todayIso ?? todayIso();
+  const recent = iterations
+    .filter((it) => it.endDate <= today)
+    .sort((a, b) => b.endDate.localeCompare(a.endDate))
+    .slice(0, VELOCITY_ITERATION_COUNT);
+  const totalPoints = recent.reduce((sum, it) => sum + it.totalPoints, 0);
 
-  if (completed.length === 0) {
-    // Keep bootstrap behavior for brand-new projects and empty recent window.
+  // Also covers a project with no completed iteration. Without it, a project
+  // back from a long pause would get nothing into Current.
+  if (totalPoints === 0) {
     return DEFAULT_INITIAL_VELOCITY;
   }
 
-  const totalPoints = completed.reduce((sum, it) => sum + it.totalPoints, 0);
-
-  return Math.round(totalPoints / completed.length);
+  return Math.max(1, Math.round(totalPoints / recent.length));
 }

@@ -39,80 +39,75 @@ describe("calculateVelocity", () => {
     expect(calculateVelocity(iterations, { todayIso })).toBe(10);
   });
 
-  it("averages total points of completed iterations inside last 21 days", () => {
-    const iterations = [
-      makeIteration({
-        id: "i1",
-        startDate: "2026-03-20",
-        endDate: "2026-03-25",
-        totalPoints: 10,
-      }),
-      makeIteration({
-        id: "i2",
-        startDate: "2026-03-28",
-        endDate: "2026-04-07",
-        totalPoints: 20,
-      }),
-      makeIteration({
-        id: "i3",
-        startDate: "2026-02-10",
-        endDate: "2026-03-01",
-        totalPoints: 99,
-      }),
-    ];
-    // Only i1 and i2 are in [today-21days, today)
-    expect(calculateVelocity(iterations, { todayIso })).toBe(15);
+  /** Completed iterations ending on `todayIso` and before, newest first. */
+  function completedIterations(points: number[], lengthDays = 14) {
+    return points.map((totalPoints, index) => {
+      const day = (offset: number) =>
+        new Date(Date.parse(todayIso) - offset * 86_400_000)
+          .toISOString()
+          .slice(0, 10);
+      return makeIteration({
+        id: `i${index}`,
+        startDate: day((index + 1) * lengthDays),
+        endDate: day(index * lengthDays),
+        totalPoints,
+      });
+    });
+  }
+
+  it.each([
+    { points: [], velocity: 10 },
+    { points: [12], velocity: 12 },
+    { points: [12, 18], velocity: 15 },
+    { points: [12, 18, 9], velocity: 13 },
+    { points: [12, 18, 9, 30], velocity: 13 },
+    { points: [0, 12, 18], velocity: 10 },
+    { points: [0, 0, 12], velocity: 4 },
+    { points: [0, 0, 0], velocity: 10 },
+    { points: [0, 0, 0, 30], velocity: 10 },
+    { points: [1, 0, 0], velocity: 1 },
+  ])("gives $velocity for $points at any length", ({ points, velocity }) => {
+    for (const lengthDays of [7, 14, 21, 28]) {
+      // Oldest first, so the result cannot depend on the input order.
+      const iterations = completedIterations(points, lengthDays).reverse();
+      expect(calculateVelocity(iterations, { todayIso })).toBe(velocity);
+    }
   });
 
-  it("includes the 21-day boundary and excludes out-of-window iterations", () => {
-    const iterations = [
-      makeIteration({
-        id: "i0",
-        startDate: "2026-03-18",
-        endDate: "2026-03-23",
-        totalPoints: 50,
-      }),
-      makeIteration({
-        id: "i1",
-        startDate: "2026-03-20",
-        endDate: "2026-03-24",
-        totalPoints: 6,
-      }),
-      makeIteration({
-        id: "i2",
-        startDate: "2026-03-24",
-        endDate: "2026-03-25",
-        totalPoints: 9,
-      }),
-      makeIteration({
-        id: "i3",
-        startDate: "2026-03-25",
-        endDate: "2026-03-26",
-        totalPoints: 12,
-      }),
-      makeIteration({
-        id: "i4",
-        startDate: "2026-04-01",
-        endDate: "2026-04-15",
-        totalPoints: 20,
-      }),
-    ];
-    // today=2026-04-14 => window starts at 2026-03-24
-    // i0 is out-of-window; i4 is not completed yet.
-    expect(calculateVelocity(iterations, { todayIso })).toBe(9);
+  it("takes today in Japan time by default", () => {
+    vi.useFakeTimers();
+    // 00:00 on 2026-04-14 in Japan, still the 13th in UTC.
+    vi.setSystemTime(new Date("2026-04-13T15:00:00Z"));
+    try {
+      const iterations = [
+        makeIteration({ endDate: "2026-04-14", totalPoints: 12 }),
+      ];
+      expect(calculateVelocity(iterations)).toBe(12);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("falls back to initial velocity when completed iterations exist only outside the window", () => {
+  it("does not change while the current iteration runs", () => {
     const iterations = [
       makeIteration({
-        id: "i1",
-        startDate: "2026-01-01",
-        endDate: "2026-02-01",
-        totalPoints: 30,
+        id: "previous",
+        startDate: "2026-02-17",
+        endDate: "2026-03-17",
+        totalPoints: 21,
+      }),
+      makeIteration({
+        id: "current",
+        startDate: "2026-03-17",
+        endDate: "2026-04-14",
+        totalPoints: 8,
       }),
     ];
-
-    expect(calculateVelocity(iterations, { todayIso })).toBe(10);
+    // Days 0, 22 and 27 of a 28-day iteration.
+    for (const day of ["2026-03-17", "2026-04-08", "2026-04-13"]) {
+      expect(calculateVelocity(iterations, { todayIso: day })).toBe(21);
+    }
+    expect(calculateVelocity(iterations, { todayIso: "2026-04-14" })).toBe(15);
   });
 });
 
