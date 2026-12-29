@@ -24,8 +24,8 @@ export const agentDashboardScreenJa = {
     reject: "Reject",
     decideConflict:
       "表示後にストーリーの状態が変わったため反映していません。一覧を更新しました。",
-    acceptStory: "#{{number}} {{title}} を Accept",
-    rejectStory: "#{{number}} {{title}} を Reject",
+    acceptStory: "{{project}} #{{number}} {{title}} を Accept",
+    rejectStory: "{{project}} #{{number}} {{title}} を Reject",
   },
 } as const;
 
@@ -55,7 +55,7 @@ export const agentDashboardScreenEn = {
     reject: "Reject",
     decideConflict:
       "The story changed after it was shown, so nothing was applied. The list was reloaded.",
-    acceptStory: "Accept #{{number}} {{title}}",
-    rejectStory: "Reject #{{number}} {{title}}",
+    acceptStory: "Accept {{project}} #{{number}} {{title}}",
+    rejectStory: "Reject {{project}} #{{number}} {{title}}",
   },
 } as const;

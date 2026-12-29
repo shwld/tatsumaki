@@ -100,6 +100,23 @@ function LastActivity({ story }: { story: AgentDashboardStory }) {
 
 const ROW_LINK_CLASS = "ui-link ui-focus ui-hit-target flex items-center";
 
+// Names of sibling projects often share their start, so a narrow column cuts
+// the middle and keeps the end.
+function ProjectName({ name }: { name: string }) {
+  const chars = Array.from(name);
+  if (chars.length <= 12) return <span className="truncate">{name}</span>;
+  return (
+    <>
+      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">
+        {chars.slice(0, -6).join("")}
+      </span>
+      <span className="shrink-0 whitespace-pre">
+        {chars.slice(-6).join("")}
+      </span>
+    </>
+  );
+}
+
 function StorySection({
   title,
   stories,
@@ -124,7 +141,11 @@ function StorySection({
         <ul className={DASHBOARD_LIST_CLASS}>
           {stories.map((story) => {
             const project = projects.find((p) => p.id === story.projectId);
-            const named = { number: story.storyNumber, title: story.title };
+            const named = {
+              project: project?.name,
+              number: story.storyNumber,
+              title: story.title,
+            };
             const label = `#${story.storyNumber} ${story.title}`;
             return (
               <li key={story.id} className={DASHBOARD_ROW_CLASS}>
@@ -144,12 +165,13 @@ function StorySection({
                 >
                   <span className="truncate">{label}</span>
                 </Link>
+                {/* Numbers repeat across projects, so this stays on a phone. */}
                 <Link
                   to={projectStoriesPath(story.projectId)}
                   title={project?.name}
-                  className={`${ROW_LINK_CLASS} hidden w-40 shrink-0 text-xs md:flex`}
+                  className={`${ROW_LINK_CLASS} w-28 shrink-0 text-xs md:w-40`}
                 >
-                  <span className="truncate">{project?.name}</span>
+                  <ProjectName name={project?.name ?? ""} />
                 </Link>
                 <span className="hidden w-64 shrink-0 text-xs whitespace-nowrap text-gray-600 lg:flex">
                   <LastActivity story={story} />

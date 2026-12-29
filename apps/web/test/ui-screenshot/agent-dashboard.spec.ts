@@ -38,11 +38,23 @@ const mockDashboard = {
       role: "owner",
       counts: { Started: 1, Finished: 0, Delivered: 1, Rejected: 1 },
     },
+    {
+      id: "project-2",
+      name: "Alpha Project Mobile",
+      role: "owner",
+      counts: { Started: 0, Finished: 0, Delivered: 1, Rejected: 0 },
+    },
   ],
   stories: [
     story(3, "Export the list as CSV", "Delivered", "claude-code"),
     story(2, "Set up authentication", "Started", "codex"),
     story(1, "Fix backlog reordering bug", "Rejected", null),
+    // Same number and title as above, in another project.
+    {
+      ...story(3, "Export the list as CSV", "Delivered", "codex"),
+      id: "story-3-mobile",
+      projectId: "project-2",
+    },
   ],
 };
 
@@ -64,7 +76,7 @@ async function openDashboard(page: Page, theme: ThemeVariant) {
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "#3 Export the list as CSV" }),
-  ).toBeVisible();
+  ).toHaveCount(2);
 }
 
 for (const theme of themeVariants) {
