@@ -63,7 +63,10 @@ import { D1StoryRepository } from "../../infrastructure/db/repositories/d1-story
 import { InMemoryStoryAttachmentObjectStore } from "../../infrastructure/storage/in-memory-story-attachment-object-store";
 import { R2StoryAttachmentObjectStore } from "../../infrastructure/storage/r2-story-attachment-object-store";
 import type { Env } from "../../index";
-import { requireProjectMembership } from "./project-membership";
+import {
+  requireProjectEditor,
+  requireProjectMembership,
+} from "./project-membership";
 import { changeStoryBlocker } from "./stories/blocker-handlers";
 import { handleStoryArchive } from "./stories/archive-handler";
 import {
@@ -381,7 +384,7 @@ storiesRoute.get("/projects/:projectId/stories", async (c) => {
 
 storiesRoute.post("/projects/:projectId/stories", async (c) => {
   const projectId = c.req.param("projectId");
-  const membership = await requireProjectMembership(c, projectId);
+  const membership = await requireProjectEditor(c, projectId);
   if (!membership.ok) {
     return membership.response;
   }
@@ -454,7 +457,7 @@ storiesRoute.post("/projects/:projectId/stories", async (c) => {
 
 storiesRoute.patch("/projects/:projectId/stories/bulk-status", async (c) => {
   const projectId = c.req.param("projectId");
-  const membership = await requireProjectMembership(c, projectId);
+  const membership = await requireProjectEditor(c, projectId);
   if (!membership.ok) {
     return membership.response;
   }
@@ -516,7 +519,7 @@ storiesRoute.patch("/projects/:projectId/stories/bulk-status", async (c) => {
 
 storiesRoute.patch("/projects/:projectId/stories/bulk-labels", async (c) => {
   const projectId = c.req.param("projectId");
-  const membership = await requireProjectMembership(c, projectId);
+  const membership = await requireProjectEditor(c, projectId);
   if (!membership.ok) {
     return membership.response;
   }
@@ -580,7 +583,7 @@ storiesRoute.patch("/projects/:projectId/stories/bulk-labels", async (c) => {
 
 storiesRoute.patch("/projects/:projectId/stories/:storyNumber", async (c) => {
   const projectId = c.req.param("projectId");
-  const membership = await requireProjectMembership(c, projectId);
+  const membership = await requireProjectEditor(c, projectId);
   if (!membership.ok) {
     return membership.response;
   }
@@ -667,7 +670,7 @@ storiesRoute.patch("/projects/:projectId/stories/:storyNumber", async (c) => {
 
 storiesRoute.delete("/projects/:projectId/stories/:storyNumber", async (c) => {
   const projectId = c.req.param("projectId");
-  const membership = await requireProjectMembership(c, projectId);
+  const membership = await requireProjectEditor(c, projectId);
   if (!membership.ok) {
     return membership.response;
   }
@@ -719,7 +722,7 @@ storiesRoute.delete("/projects/:projectId/stories/:storyNumber", async (c) => {
 
 storiesRoute.put("/projects/:projectId/stories/reorder", async (c) => {
   const projectId = c.req.param("projectId");
-  const membership = await requireProjectMembership(c, projectId);
+  const membership = await requireProjectEditor(c, projectId);
   if (!membership.ok) {
     return membership.response;
   }
@@ -888,7 +891,7 @@ for (const [method, action] of [
     "/projects/:projectId/stories/:storyNumber/blockers",
     async (c) => {
       const projectId = c.req.param("projectId");
-      const membership = await requireProjectMembership(c, projectId);
+      const membership = await requireProjectEditor(c, projectId);
       if (!membership.ok) {
         return membership.response;
       }
@@ -952,7 +955,7 @@ storiesRoute.post(
   "/projects/:projectId/stories/:storyNumber/attachments",
   async (c) => {
     const projectId = c.req.param("projectId");
-    const membership = await requireProjectMembership(c, projectId);
+    const membership = await requireProjectEditor(c, projectId);
     if (!membership.ok) {
       return membership.response;
     }
@@ -1106,7 +1109,7 @@ storiesRoute.delete(
   async (c) => {
     const projectId = c.req.param("projectId");
     const attachmentId = c.req.param("attachmentId");
-    const membership = await requireProjectMembership(c, projectId);
+    const membership = await requireProjectEditor(c, projectId);
     if (!membership.ok) {
       return membership.response;
     }
@@ -1159,7 +1162,7 @@ storiesRoute.post(
   "/projects/:projectId/stories/:storyNumber/comments",
   async (c) => {
     const projectId = c.req.param("projectId");
-    const membership = await requireProjectMembership(c, projectId);
+    const membership = await requireProjectEditor(c, projectId);
     if (!membership.ok) {
       return membership.response;
     }
@@ -1238,7 +1241,7 @@ storiesRoute.patch(
   async (c) => {
     const projectId = c.req.param("projectId");
     const commentId = c.req.param("commentId");
-    const membership = await requireProjectMembership(c, projectId);
+    const membership = await requireProjectEditor(c, projectId);
     if (!membership.ok) {
       return membership.response;
     }
@@ -1323,7 +1326,7 @@ storiesRoute.delete(
   async (c) => {
     const projectId = c.req.param("projectId");
     const commentId = c.req.param("commentId");
-    const membership = await requireProjectMembership(c, projectId);
+    const membership = await requireProjectEditor(c, projectId);
     if (!membership.ok) {
       return membership.response;
     }

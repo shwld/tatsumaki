@@ -10,6 +10,8 @@ export async function requireProjectAccess(
   projectId: string,
   userId: string,
   writeGuard?: ProjectWriteGuardBindings,
+  /** Set on tools that change data: viewers are then refused with this text. */
+  viewerMessage?: string,
 ) {
   const memberResult = await projectRepository.findMember(projectId, userId);
 
@@ -61,6 +63,16 @@ export async function requireProjectAccess(
         },
       };
     }
+  }
+
+  if (viewerMessage && memberResult.value.role === "viewer") {
+    return {
+      ok: false as const,
+      response: {
+        content: [{ type: "text" as const, text: viewerMessage }],
+        isError: true,
+      },
+    };
   }
 
   return { ok: true as const, member: memberResult.value };

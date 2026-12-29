@@ -36,7 +36,10 @@ import type { Env } from "../../../../index";
 import { resolveActorName } from "../../../lib/actor-name";
 import { withStoryUrl, withStoryUrls } from "../../../lib/story-url";
 import { parseStoryNumberReference } from "../../../lib/story-number-reference";
-import { requireProjectMembership } from "../../project-membership";
+import {
+  requireProjectEditor,
+  requireProjectMembership,
+} from "../../project-membership";
 import {
   toCreateStoryAtPlacementErrorResponse,
   toMoveStoryErrorResponse,
@@ -195,7 +198,7 @@ cliV1StoriesRoute.get("/:projectId/stories", async (c) => {
 
 cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
   const projectId = c.req.param("projectId");
-  const membership = await requireProjectMembership(c, projectId);
+  const membership = await requireProjectEditor(c, projectId);
   if (!membership.ok) {
     return membership.response;
   }
@@ -286,7 +289,7 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
 
 cliV1StoriesRoute.post("/:projectId/stories/reorder", async (c) => {
   const projectId = c.req.param("projectId");
-  const membership = await requireProjectMembership(c, projectId);
+  const membership = await requireProjectEditor(c, projectId);
   if (!membership.ok) {
     return membership.response;
   }
@@ -375,7 +378,7 @@ cliV1StoriesRoute.delete(
 
 cliV1StoriesRoute.patch("/:projectId/stories/:storyNumber", async (c) => {
   const projectId = c.req.param("projectId");
-  const membership = await requireProjectMembership(c, projectId);
+  const membership = await requireProjectEditor(c, projectId);
   if (!membership.ok) {
     return membership.response;
   }
@@ -440,7 +443,7 @@ cliV1StoriesRoute.post(
   "/:projectId/stories/:storyNumber/comments",
   async (c) => {
     const projectId = c.req.param("projectId");
-    const membership = await requireProjectMembership(c, projectId);
+    const membership = await requireProjectEditor(c, projectId);
     if (!membership.ok) {
       return membership.response;
     }
@@ -488,7 +491,7 @@ for (const [method, action] of [
     "/:projectId/stories/:storyNumber/blockers",
     async (c) => {
       const projectId = c.req.param("projectId");
-      const membership = await requireProjectMembership(c, projectId);
+      const membership = await requireProjectEditor(c, projectId);
       if (!membership.ok) {
         return membership.response;
       }

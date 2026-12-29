@@ -1,6 +1,9 @@
 import { Hono } from "hono";
 import type { Env } from "../../index";
-import { requireProjectMembership } from "./project-membership";
+import {
+  requireProjectEditor,
+  requireProjectMembership,
+} from "./project-membership";
 import type { Context } from "hono";
 
 export const planningPokerRoute = new Hono<Env>();
@@ -25,7 +28,14 @@ async function proxy(c: Context<Env>, path: string, init?: RequestInit) {
   if (!projectId) {
     return c.json({ error: "Project not found" }, 404);
   }
-  const membership = await requireProjectMembership(c, projectId);
+  const membership =
+    c.req.method === "GET"
+      ? await requireProjectMembership(c, projectId)
+      : await requireProjectEditor(
+          c,
+          projectId,
+          "Viewers cannot take part in planning poker",
+        );
   if (!membership.ok) return membership.response;
 
   const currentUser = c.get("currentUser");
