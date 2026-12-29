@@ -193,9 +193,6 @@ export function ProjectLabelsScreen() {
 
   return (
     <ProjectPage title={t("projectLabelsScreen.title")}>
-      <p className="mb-6 text-sm text-gray-600">
-        {t("projectLabelsScreen.description")}
-      </p>
       {loadError ? (
         <div role="alert" className="text-sm text-red-700 dark:text-red-300">
           <p>{t("projectLabelsScreen.loadError")}</p>
@@ -216,7 +213,7 @@ export function ProjectLabelsScreen() {
           {t("projectLabelsScreen.empty")}
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-gray-200 border-y border-gray-200">
           {data.labels.map((label) => (
             <LabelPlanRow
               key={label.id}

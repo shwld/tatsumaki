@@ -9,8 +9,6 @@ export const agentDashboardScreenJa = {
       status: "状態",
       all: "すべて",
       mine: "自分が担当のみ",
-      open: "絞り込み",
-      active: "絞り込み中 {{total}}",
     },
     sections: {
       delivered: "accept 待ち（Delivered）",
@@ -40,8 +38,6 @@ export const agentDashboardScreenEn = {
       status: "Status",
       all: "All",
       mine: "Assigned to me",
-      open: "Filter",
-      active: "Filtered {{total}}",
     },
     sections: {
       delivered: "Waiting for acceptance (Delivered)",

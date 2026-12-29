@@ -165,7 +165,7 @@ describe("StoryEditScreen", () => {
     expect(main.className).not.toContain("bg-gray-100");
     expect(main.className).not.toContain("min-h-screen");
     expect(screen.getByRole("heading", { level: 1 }).className).toContain(
-      "text-xl font-semibold",
+      "sr-only",
     );
   });
 

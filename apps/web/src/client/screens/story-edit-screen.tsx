@@ -264,10 +264,6 @@ export function StoryEditScreen() {
 
   return (
     <ProjectPage title={t("storyEditScreen.title")}>
-      <p className="mb-6 text-sm text-gray-600">
-        {t("storyEditScreen.description")}
-      </p>
-
       {isLoading ? (
         <LoadingSkeleton label={t("storyEditScreen.loading")}>
           <SkeletonForm />

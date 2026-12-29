@@ -1,4 +1,4 @@
-import { ChevronLeft, ListFilter } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -14,15 +14,11 @@ import {
   DashboardSection,
 } from "../components/dashboard-section";
 import { DecisionCard } from "../components/decision-card";
+import { FilterPopover } from "../components/filter-popover";
 import { LoadingSkeleton, SkeletonTable } from "../components/loading-skeleton";
 import { agentLabel } from "../components/origin-badge";
 import { ProjectPage } from "../components/project-page";
 import { Button } from "../components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "../components/ui/popover";
 import { useToast } from "../contexts/toast-context";
 import {
   useAgentDashboard,
@@ -333,84 +329,63 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
           <ChevronLeft className="size-3.5" aria-hidden="true" />
           {t("agentDashboardScreen.backToProjects")}
         </Link>
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              size="compact"
-              variant={activeFilters > 0 ? "primary" : "secondary"}
+        <FilterPopover activeCount={activeFilters}>
+          <label className="flex items-center justify-between gap-2">
+            {t("agentDashboardScreen.filters.project")}
+            <select
+              className={SELECT_CLASS}
+              value={filters.projectId}
+              onChange={(event) => set({ projectId: event.target.value })}
             >
-              <ListFilter className="size-3.5" aria-hidden="true" />
-              {activeFilters > 0
-                ? t("agentDashboardScreen.filters.active", {
-                    total: activeFilters,
-                  })
-                : t("agentDashboardScreen.filters.open")}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            collisionPadding={8}
-            aria-label={t("agentDashboardScreen.filters.open")}
-            className="flex max-w-[var(--radix-popover-content-available-width)] flex-col gap-2 text-sm"
-          >
-            <label className="flex items-center justify-between gap-2">
-              {t("agentDashboardScreen.filters.project")}
-              <select
-                className={SELECT_CLASS}
-                value={filters.projectId}
-                onChange={(event) => set({ projectId: event.target.value })}
-              >
-                {all}
-                {data.projects.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center justify-between gap-2">
-              {t("agentDashboardScreen.filters.agent")}
-              <select
-                className={SELECT_CLASS}
-                value={filters.agent}
-                onChange={(event) => set({ agent: event.target.value })}
-              >
-                {all}
-                {agents.map((agent) => (
-                  <option key={agent} value={agent}>
-                    {agentLabel(agent)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center justify-between gap-2">
-              {t("agentDashboardScreen.filters.status")}
-              <select
-                className={SELECT_CLASS}
-                value={filters.status}
-                onChange={(event) =>
-                  set({ status: event.target.value as Filters["status"] })
-                }
-              >
-                {all}
-                {AGENT_DASHBOARD_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="ui-hit-target flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={filters.mine}
-                onChange={(event) => set({ mine: event.target.checked })}
-              />
-              {t("agentDashboardScreen.filters.mine")}
-            </label>
-          </PopoverContent>
-        </Popover>
+              {all}
+              {data.projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center justify-between gap-2">
+            {t("agentDashboardScreen.filters.agent")}
+            <select
+              className={SELECT_CLASS}
+              value={filters.agent}
+              onChange={(event) => set({ agent: event.target.value })}
+            >
+              {all}
+              {agents.map((agent) => (
+                <option key={agent} value={agent}>
+                  {agentLabel(agent)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center justify-between gap-2">
+            {t("agentDashboardScreen.filters.status")}
+            <select
+              className={SELECT_CLASS}
+              value={filters.status}
+              onChange={(event) =>
+                set({ status: event.target.value as Filters["status"] })
+              }
+            >
+              {all}
+              {AGENT_DASHBOARD_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="ui-hit-target flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={filters.mine}
+              onChange={(event) => set({ mine: event.target.checked })}
+            />
+            {t("agentDashboardScreen.filters.mine")}
+          </label>
+        </FilterPopover>
       </div>
 
       <DecisionSection
@@ -476,7 +451,7 @@ export function AgentDashboardScreen() {
   const { data, error } = useAgentDashboard();
 
   return (
-    <ProjectPage title={t("agentDashboardScreen.title")} width="full" hideTitle>
+    <ProjectPage title={t("agentDashboardScreen.title")} width="full">
       {error ? (
         <p
           role="alert"

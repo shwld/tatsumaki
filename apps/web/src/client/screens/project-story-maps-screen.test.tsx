@@ -195,6 +195,7 @@ describe("Story Map screens", () => {
 
     renderAt("/projects/p1/story-maps/map-1/edit");
     expect(await screen.findByText("閲覧のみできます")).toBeTruthy();
+    expect(screen.getByText("Onboarding", { selector: "p" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
     expect(screen.queryByRole("button", { name: "アーカイブ" })).toBeNull();
   });
@@ -255,6 +256,8 @@ describe("Story Map screens", () => {
         "このマップはアーカイブ済みです。復元すると編集できます",
       ),
     ).toBeTruthy();
+    // The map's name is shown in the page body, not only in the hidden heading.
+    expect(screen.getByText("Onboarding", { selector: "p" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
     expect(screen.getByRole("button", { name: "復元" })).toBeTruthy();
   });

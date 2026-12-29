@@ -61,7 +61,7 @@ export function ProjectListContent({
   }
 
   return (
-    <ul className="space-y-3">
+    <ul className="divide-y divide-gray-200 border-y border-gray-200">
       {projects.map((project) => (
         <ProjectListItem key={project.id} project={project} />
       ))}

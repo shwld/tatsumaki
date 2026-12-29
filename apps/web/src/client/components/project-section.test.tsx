@@ -12,7 +12,7 @@ describe("ProjectSection", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Keys" })).toHaveClass(
-      "text-base",
+      "text-xs",
       "font-semibold",
     );
     expect(screen.getByRole("region", { name: "Keys" })).toHaveClass(

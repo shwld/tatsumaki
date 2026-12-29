@@ -10,7 +10,7 @@ export function UsageStatusSection() {
 
   return (
     <ProjectSection title={t("projectUsage.title")}>
-      <div className="mt-3">
+      <div>
         {mode === "loading" ? (
           <LoadingSkeleton label={t("projectUsage.loading")}>
             <SkeletonText lines={2} />

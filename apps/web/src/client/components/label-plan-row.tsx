@@ -225,11 +225,8 @@ export function LabelPlanRow({
   );
 
   return (
-    <li
-      className="rounded-md border border-gray-200 bg-white p-4"
-      data-testid={`label-row-${label.id}`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <li className="px-2 py-1" data-testid={`label-row-${label.id}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden
@@ -240,7 +237,7 @@ export function LabelPlanRow({
             {label.name}
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {canEdit ? (
             <button
               type="button"
@@ -270,6 +267,7 @@ export function LabelPlanRow({
           {canEdit ? (
             <Button
               variant="danger"
+              size="compact"
               onClick={onDelete}
               aria-label={t("projectLabelsScreen.delete.actionFor", {
                 name: label.name,
@@ -288,7 +286,7 @@ export function LabelPlanRow({
       ) : null}
 
       {enabled && epic && canEdit ? (
-        <form className="mt-4 space-y-3" onSubmit={handleSave} noValidate>
+        <form className="my-2 space-y-2" onSubmit={handleSave} noValidate>
           {epic.description === "" && epic.plannedStart === null ? (
             <p className="text-xs text-gray-600">
               {t("projectLabelsScreen.planning.setupHint")}
@@ -444,7 +442,7 @@ export function LabelPlanRow({
       ) : null}
 
       {enabled && epic && !canEdit ? (
-        <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+        <dl className="my-2 grid gap-2 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs text-gray-600">
               {t("projectLabelsScreen.form.description")}

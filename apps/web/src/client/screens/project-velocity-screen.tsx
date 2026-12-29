@@ -208,12 +208,8 @@ export function ProjectVelocityScreen() {
       }
     >
       <div>
-        <p className="text-sm text-gray-600">
-          {t("projectVelocityScreen.description")}
-        </p>
-
         {error ? (
-          <div className="mt-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+          <div className="rounded-md border border-red-200 bg-red-50 px-2 py-1 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
             {t(`projectVelocityScreen.${error}`)}
           </div>
         ) : null}
@@ -221,7 +217,7 @@ export function ProjectVelocityScreen() {
         {isLoading ? (
           <LoadingSkeleton
             label={t("projectVelocityScreen.loading")}
-            className="mt-6 gap-6"
+            className="gap-2"
           >
             <SkeletonStats />
             <SkeletonBlock className="h-64 w-full" />
@@ -230,33 +226,33 @@ export function ProjectVelocityScreen() {
 
         {!isLoading && !error ? (
           <>
-            <section className="mt-6 grid gap-4 md:grid-cols-3">
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-600">
+            <section className="grid grid-cols-3 gap-2">
+              <div className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1">
+                <p className="text-xs text-gray-600">
                   {t("projectVelocityScreen.stats.recentAverage")}
                 </p>
-                <p className="mt-2 text-3xl font-bold text-gray-900">
+                <p className="text-lg font-bold text-gray-900">
                   {velocity}
-                  <span className="ml-1 text-base font-medium text-gray-500">
+                  <span className="ml-1 text-xs font-medium text-gray-500">
                     pt
                   </span>
                 </p>
               </div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-600">
+              <div className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1">
+                <p className="text-xs text-gray-600">
                   {t("projectVelocityScreen.stats.completedSprints")}
                 </p>
-                <p className="mt-2 text-3xl font-bold text-gray-900">
+                <p className="text-lg font-bold text-gray-900">
                   {completedIterations.length}
                 </p>
               </div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-600">
+              <div className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1">
+                <p className="text-xs text-gray-600">
                   {t("projectVelocityScreen.stats.totalCompletedPoints")}
                 </p>
-                <p className="mt-2 text-3xl font-bold text-gray-900">
+                <p className="text-lg font-bold text-gray-900">
                   {totalCompletedPoints}
-                  <span className="ml-1 text-base font-medium text-gray-500">
+                  <span className="ml-1 text-xs font-medium text-gray-500">
                     pt
                   </span>
                 </p>
@@ -265,13 +261,13 @@ export function ProjectVelocityScreen() {
 
             {currentIterationSummary ? (
               <section
-                className="mt-6 rounded-md border border-gray-200 bg-gray-50 p-4"
+                className="mt-2 rounded-md border border-gray-200 bg-gray-50 p-2"
                 aria-label={t("projectVelocityScreen.summary.title")}
               >
-                <h2 className="text-base font-semibold text-gray-900">
+                <h2 className="text-xs font-semibold text-gray-900">
                   {t("projectVelocityScreen.summary.title")}
                 </h2>
-                <div className="mt-2 grid grid-cols-1 gap-2 text-xs text-gray-700 sm:grid-cols-3">
+                <div className="mt-1 grid grid-cols-1 gap-2 text-xs text-gray-700 sm:grid-cols-3">
                   <div className="rounded border border-gray-200 bg-white px-2 py-1.5">
                     {t("projectVelocityScreen.summary.completedPoints")}:{" "}
                     <span className="font-semibold text-gray-900">
@@ -297,7 +293,7 @@ export function ProjectVelocityScreen() {
             ) : null}
 
             {burndownPayload && currentIteration ? (
-              <div className="mt-6">
+              <div>
                 <ProjectSection
                   title={t("projectVelocityScreen.progressChartTitle")}
                   width="full"
@@ -310,24 +306,24 @@ export function ProjectVelocityScreen() {
               </div>
             ) : null}
 
-            <section className="grid gap-x-6 lg:grid-cols-[1.1fr_0.9fr]">
+            <section className="grid gap-x-2 lg:grid-cols-[1.1fr_0.9fr]">
               <ProjectSection
                 title={t("projectVelocityScreen.history.title")}
                 width="full"
               >
                 {completedIterations.length === 0 ? (
-                  <p className="mt-4 text-sm text-gray-600">
+                  <p className="text-sm text-gray-600">
                     {t("projectVelocityScreen.history.empty")}
                   </p>
                 ) : (
-                  <div className="mt-4 overflow-x-auto">
+                  <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
                       <thead>
                         <tr className="text-left text-gray-500">
-                          <th className="px-2 py-2 font-medium">
+                          <th className="px-2 py-1 font-medium">
                             {t("projectVelocityScreen.history.period")}
                           </th>
-                          <th className="px-2 py-2 font-medium">
+                          <th className="px-2 py-1 font-medium">
                             {t("projectVelocityScreen.history.completedPoints")}
                           </th>
                         </tr>
@@ -335,10 +331,10 @@ export function ProjectVelocityScreen() {
                       <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                         {completedIterations.map((iteration) => (
                           <tr key={iteration.id}>
-                            <td className="px-2 py-2 text-gray-700">
+                            <td className="px-2 py-1 text-gray-700">
                               {formatIterationRange(iteration, t)}
                             </td>
-                            <td className="px-2 py-2 font-medium text-gray-900">
+                            <td className="px-2 py-1 font-medium text-gray-900">
                               {iteration.totalPoints} pt
                             </td>
                           </tr>
@@ -354,13 +350,13 @@ export function ProjectVelocityScreen() {
                 width="full"
               >
                 {completedIterations.length === 0 ? (
-                  <p className="mt-4 text-sm text-gray-600">
+                  <p className="text-sm text-gray-600">
                     {t("projectVelocityScreen.trend.empty")}
                   </p>
                 ) : (
                   <div
                     aria-label={t("projectVelocityScreen.trend.chartLabel")}
-                    className="mt-4 space-y-3"
+                    className="space-y-1"
                   >
                     {completedIterations.map((iteration) => (
                       <div key={iteration.id}>

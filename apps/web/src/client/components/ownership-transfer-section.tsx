@@ -279,7 +279,7 @@ export function OwnershipTransferSection({
       anchorId={anchorId}
       title={t("ownershipTransferSection.title")}
     >
-      <div className="space-y-3 text-sm text-gray-700">
+      <div className="space-y-2 text-sm text-gray-700">
         {state.status === "loading" ? (
           <LoadingSkeleton label={t("ownershipTransferSection.loading")}>
             <SkeletonForm fields={1} />
@@ -356,7 +356,7 @@ export function OwnershipTransferSection({
             </Button>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {state.transfer ? (
               <div className="space-y-2">
                 <p className="font-semibold text-gray-900">
@@ -388,7 +388,7 @@ export function OwnershipTransferSection({
               <p>{t("ownershipTransferSection.noCandidates")}</p>
             ) : (
               <form
-                className="space-y-3"
+                className="space-y-2"
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (recipient) void send("", { toUserId: recipient });

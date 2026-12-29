@@ -134,9 +134,13 @@ test("story map: create, edit, archive and restore", async ({ page }) => {
 
   await page.goto("/projects/project-1/story-maps");
   await expect(page.getByText("ストーリーマップがありません。")).toBeVisible();
+  await page.getByRole("button", { name: "絞り込み" }).click();
   await page.getByLabel("アーカイブ済みも表示").check();
   await expect(page.getByText("アーカイブ済み", { exact: true })).toBeVisible();
+  // The open filter covers the rows, so close it first.
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "復元" }).click();
+  await page.getByRole("button", { name: "絞り込み中 1" }).click();
   await page.getByLabel("アーカイブ済みも表示").uncheck();
   await expect(
     page.getByRole("link", { name: "オンボーディング改善" }),

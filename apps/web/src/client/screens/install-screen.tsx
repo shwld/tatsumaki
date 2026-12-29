@@ -29,18 +29,11 @@ export function InstallScreen() {
   const { t } = useTranslation();
 
   return (
-    <main className="px-4 py-6">
-      <div className={`space-y-6 ${CONTENT_WIDTH_CLASS.readable}`}>
-        <header>
-          <h1 className="text-xl font-semibold text-gray-900">
-            {t("installScreen.title")}
-          </h1>
-          <p className="mt-1 text-sm text-gray-600">
-            {t("installScreen.intro")}
-          </p>
-        </header>
+    <main className="px-2 py-2">
+      <div className={`space-y-2 ${CONTENT_WIDTH_CLASS.readable}`}>
+        <h1 className="sr-only">{t("installScreen.title")}</h1>
 
-        <section aria-labelledby="install-cli" className="space-y-3">
+        <section aria-labelledby="install-cli" className="space-y-1">
           <h2
             id="install-cli"
             className="text-base font-semibold text-gray-900"
@@ -83,7 +76,7 @@ tm --version`}</Code>
           </div>
         </section>
 
-        <section aria-labelledby="install-agent" className="space-y-3">
+        <section aria-labelledby="install-agent" className="space-y-1">
           <h2
             id="install-agent"
             className="text-base font-semibold text-gray-900"
