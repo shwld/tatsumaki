@@ -72,6 +72,9 @@ const titles = () =>
     .queryAllByRole("link", { name: /^#\d/ })
     .map((link) => link.textContent);
 
+const openFilters = () =>
+  fireEvent.click(screen.getByRole("button", { name: /^絞り込み/ }));
+
 const choose = (label: string, value: string) =>
   fireEvent.change(screen.getByRole("combobox", { name: label }), {
     target: { value },
@@ -95,7 +98,7 @@ describe("AgentDashboardScreen", () => {
     await screen.findByRole("link", { name: "#1 Story 1" });
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
-    ).toEqual(["accept 待ち（Delivered） 2", "進行中 2", "プロジェクト"]);
+    ).toEqual(["accept 待ち（Delivered）2", "進行中2", "プロジェクト"]);
     expect(titles()).toEqual([
       "#1 Story 1",
       "#2 Story 2",
@@ -113,9 +116,22 @@ describe("AgentDashboardScreen", () => {
     expect(screen.getByRole("button", { name: "Codex 経由" })).toBeVisible();
   });
 
+  it("keeps the filters folded until they are opened", async () => {
+    renderScreen();
+    await screen.findByRole("link", { name: "#1 Story 1" });
+
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    openFilters();
+    choose("状態", "Rejected");
+    expect(
+      screen.getByRole("button", { name: "絞り込み中 1" }),
+    ).toBeInTheDocument();
+  });
+
   it("filters by project, agent, status and assignment", async () => {
     renderScreen();
     await screen.findByRole("link", { name: "#1 Story 1" });
+    openFilters();
 
     choose("プロジェクト", "read");
     expect(titles()).toEqual(["#2 Story 2", "#4 Story 4"]);
@@ -136,7 +152,7 @@ describe("AgentDashboardScreen", () => {
 
     expect(screen.getAllByRole("button", { name: /Accept$/ })).toHaveLength(1);
     fireEvent.click(
-      screen.getByRole("button", { name: "#1 Story 1 を Accept" }),
+      screen.getByRole("button", { name: "Alpha #1 Story 1 を Accept" }),
     );
 
     await waitFor(() => {
@@ -154,6 +170,40 @@ describe("AgentDashboardScreen", () => {
         }),
       );
     });
+  });
+
+  it("tells apart the same story number and title of two projects", async () => {
+    const twin = { ...story(1, "Delivered", "own"), title: "Setup" };
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({
+        projects: [
+          { id: "own", name: "tatsumaki-blog", role: "owner", counts },
+          {
+            id: "other",
+            name: "tatsumaki-control-plane",
+            role: "owner",
+            counts,
+          },
+        ],
+        stories: [twin, { ...twin, id: "twin", projectId: "other" }],
+      }),
+    );
+    renderScreen();
+
+    expect(
+      await screen.findByRole("button", {
+        name: "tatsumaki-blog #1 Setup を Accept",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "tatsumaki-control-plane #1 Setup を Accept",
+      }),
+    ).toBeInTheDocument();
+    for (const name of ["tatsumaki-blog", "tatsumaki-control-plane"]) {
+      // The link of the row, then the one of the project list.
+      expect(screen.getAllByTitle(name)[0]).toHaveTextContent(name);
+    }
   });
 
   it("loads again when the person comes back", async () => {

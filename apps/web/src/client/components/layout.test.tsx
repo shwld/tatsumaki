@@ -40,6 +40,9 @@ describe("Layout", () => {
       "/projects",
     );
     expect(screen.queryByText("tatsumaki")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "エージェント" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("content")).toBeInTheDocument();
   });
 

@@ -1,5 +1,6 @@
 export const projectListScreenJa = {
   projectListScreen: {
+    agentDashboard: "エージェント",
     loadError: "プロジェクト一覧の読み込みに失敗しました",
     permission: {
       nextAction:
@@ -15,6 +16,7 @@ export const projectListScreenJa = {
 
 export const projectListScreenEn = {
   projectListScreen: {
+    agentDashboard: "Agents",
     loadError: "Failed to load projects",
     permission: {
       nextAction:

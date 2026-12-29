@@ -1,3 +1,4 @@
+import { ChevronLeft, ListFilter } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -6,10 +7,20 @@ import {
   type AgentDashboardStatus,
 } from "../../domain/repositories/agent-dashboard-repository";
 import { ActorLabel } from "../components/actor-label";
+import {
+  DASHBOARD_LIST_CLASS,
+  DASHBOARD_ROW_CLASS,
+  DashboardSection,
+} from "../components/dashboard-section";
 import { LoadingSkeleton, SkeletonTable } from "../components/loading-skeleton";
 import { agentLabel } from "../components/origin-badge";
 import { ProjectPage } from "../components/project-page";
 import { Button } from "../components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "../components/ui/popover";
 import { useToast } from "../contexts/toast-context";
 import {
   useAgentDashboard,
@@ -87,6 +98,25 @@ function LastActivity({ story }: { story: AgentDashboardStory }) {
   );
 }
 
+const ROW_LINK_CLASS = "ui-link ui-focus ui-hit-target flex items-center";
+
+// Names of sibling projects often share their start, so a narrow column cuts
+// the middle and keeps the end.
+function ProjectName({ name }: { name: string }) {
+  const chars = Array.from(name);
+  if (chars.length <= 12) return <span className="truncate">{name}</span>;
+  return (
+    <>
+      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">
+        {chars.slice(0, -6).join("")}
+      </span>
+      <span className="shrink-0 whitespace-pre">
+        {chars.slice(-6).join("")}
+      </span>
+    </>
+  );
+}
+
 function StorySection({
   title,
   stories,
@@ -106,26 +136,23 @@ function StorySection({
 }) {
   const { t } = useTranslation();
   return (
-    <section className="mt-6" aria-label={title}>
-      <h2 className="mb-2 text-base font-semibold text-gray-900">
-        {title}{" "}
-        <span className="font-normal text-gray-500">{stories.length}</span>
-      </h2>
-      {stories.length === 0 ? (
-        <p className="text-sm text-gray-600">
-          {t("agentDashboardScreen.empty")}
-        </p>
-      ) : (
-        <ul className="divide-y divide-gray-200 rounded-md border border-gray-200">
+    <DashboardSection title={title} count={stories.length}>
+      {stories.length === 0 ? null : (
+        <ul className={DASHBOARD_LIST_CLASS}>
           {stories.map((story) => {
             const project = projects.find((p) => p.id === story.projectId);
-            const named = { number: story.storyNumber, title: story.title };
+            const named = {
+              project: project?.name,
+              number: story.storyNumber,
+              title: story.title,
+            };
+            const label = `#${story.storyNumber} ${story.title}`;
             return (
-              <li
-                key={story.id}
-                className="flex flex-col gap-2 px-3 py-2 text-sm md:flex-row md:items-center md:gap-4"
-              >
-                <span className="w-20 shrink-0 text-xs font-medium text-gray-700">
+              <li key={story.id} className={DASHBOARD_ROW_CLASS}>
+                {/* On a phone the heading of this section already says it. */}
+                <span
+                  className={`w-16 shrink-0 text-xs font-medium text-gray-700 ${onDecide ? "hidden md:block" : ""}`}
+                >
                   {story.status}
                 </span>
                 <Link
@@ -133,21 +160,24 @@ function StorySection({
                     story.projectId,
                     String(story.storyNumber),
                   )}
-                  className="ui-link ui-focus ui-hit-target min-w-0 flex-1 wrap-anywhere"
+                  title={label}
+                  className={`${ROW_LINK_CLASS} min-w-0 flex-1`}
                 >
-                  #{story.storyNumber} {story.title}
+                  <span className="truncate">{label}</span>
                 </Link>
+                {/* Numbers repeat across projects, so this stays on a phone. */}
                 <Link
                   to={projectStoriesPath(story.projectId)}
-                  className="ui-link ui-focus ui-hit-target shrink-0 wrap-anywhere md:w-40"
+                  title={project?.name}
+                  className={`${ROW_LINK_CLASS} w-28 shrink-0 text-xs md:w-40`}
                 >
-                  {project?.name}
+                  <ProjectName name={project?.name ?? ""} />
                 </Link>
-                <span className="min-w-0 shrink-0 text-gray-600 md:w-64">
+                <span className="hidden w-64 shrink-0 text-xs whitespace-nowrap text-gray-600 lg:flex">
                   <LastActivity story={story} />
                 </span>
-                {/* Kept when empty, so the columns of the sections line up. */}
-                <span className="flex shrink-0 gap-2 empty:hidden md:w-32 md:empty:block">
+                {/* Kept when empty on wide screens, so the columns line up. */}
+                <span className="flex shrink-0 justify-end gap-1 empty:hidden md:w-36 md:empty:flex">
                   {onDecide && project && project.role !== "viewer" ? (
                     <>
                       <Button
@@ -181,7 +211,7 @@ function StorySection({
           })}
         </ul>
       )}
-    </section>
+    </DashboardSection>
   );
 }
 
@@ -209,70 +239,96 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
     setFilters((current) => ({ ...current, ...change }));
   const all = <option value="">{t("agentDashboardScreen.filters.all")}</option>;
 
+  const activeFilters = Object.values(filters).filter(Boolean).length;
+
   return (
     <>
-      <p className="text-sm text-gray-600">
-        {t("agentDashboardScreen.summary", {
-          delivered: delivered.length,
-          inProgress: inProgress.length,
-        })}
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-gray-700">
-        <label className="flex max-w-full items-center gap-2">
-          {t("agentDashboardScreen.filters.project")}
-          <select
-            className={SELECT_CLASS}
-            value={filters.projectId}
-            onChange={(event) => set({ projectId: event.target.value })}
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          to="/projects"
+          className="ui-link ui-focus ui-hit-target inline-flex items-center gap-1 text-xs"
+        >
+          <ChevronLeft className="size-3.5" aria-hidden="true" />
+          {t("agentDashboardScreen.backToProjects")}
+        </Link>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              size="compact"
+              variant={activeFilters > 0 ? "primary" : "secondary"}
+            >
+              <ListFilter className="size-3.5" aria-hidden="true" />
+              {activeFilters > 0
+                ? t("agentDashboardScreen.filters.active", {
+                    total: activeFilters,
+                  })
+                : t("agentDashboardScreen.filters.open")}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            collisionPadding={8}
+            aria-label={t("agentDashboardScreen.filters.open")}
+            className="flex max-w-[var(--radix-popover-content-available-width)] flex-col gap-2 text-sm"
           >
-            {all}
-            {data.projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-2">
-          {t("agentDashboardScreen.filters.agent")}
-          <select
-            className={SELECT_CLASS}
-            value={filters.agent}
-            onChange={(event) => set({ agent: event.target.value })}
-          >
-            {all}
-            {agents.map((agent) => (
-              <option key={agent} value={agent}>
-                {agentLabel(agent)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-2">
-          {t("agentDashboardScreen.filters.status")}
-          <select
-            className={SELECT_CLASS}
-            value={filters.status}
-            onChange={(event) =>
-              set({ status: event.target.value as Filters["status"] })
-            }
-          >
-            {all}
-            {AGENT_DASHBOARD_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="ui-hit-target flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={filters.mine}
-            onChange={(event) => set({ mine: event.target.checked })}
-          />
-          {t("agentDashboardScreen.filters.mine")}
-        </label>
+            <label className="flex items-center justify-between gap-2">
+              {t("agentDashboardScreen.filters.project")}
+              <select
+                className={SELECT_CLASS}
+                value={filters.projectId}
+                onChange={(event) => set({ projectId: event.target.value })}
+              >
+                {all}
+                {data.projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center justify-between gap-2">
+              {t("agentDashboardScreen.filters.agent")}
+              <select
+                className={SELECT_CLASS}
+                value={filters.agent}
+                onChange={(event) => set({ agent: event.target.value })}
+              >
+                {all}
+                {agents.map((agent) => (
+                  <option key={agent} value={agent}>
+                    {agentLabel(agent)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center justify-between gap-2">
+              {t("agentDashboardScreen.filters.status")}
+              <select
+                className={SELECT_CLASS}
+                value={filters.status}
+                onChange={(event) =>
+                  set({ status: event.target.value as Filters["status"] })
+                }
+              >
+                {all}
+                {AGENT_DASHBOARD_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="ui-hit-target flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={filters.mine}
+                onChange={(event) => set({ mine: event.target.checked })}
+              />
+              {t("agentDashboardScreen.filters.mine")}
+            </label>
+          </PopoverContent>
+        </Popover>
       </div>
 
       <StorySection
@@ -288,42 +344,34 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
         projects={data.projects}
       />
 
-      <section
-        className="mt-6"
-        aria-label={t("agentDashboardScreen.sections.projects")}
-      >
-        <h2 className="mb-2 text-base font-semibold text-gray-900">
-          {t("agentDashboardScreen.sections.projects")}
-        </h2>
+      <DashboardSection title={t("agentDashboardScreen.sections.projects")}>
         {data.projects.length === 0 ? (
-          <p className="text-sm text-gray-600">
+          <p className="px-2 py-1 text-sm text-gray-600">
             {t("agentDashboardScreen.noProjects")}
           </p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className={DASHBOARD_LIST_CLASS}>
             {data.projects.map((project) => (
-              <li
-                key={project.id}
-                className="rounded-md border border-gray-200 p-3 text-sm"
-              >
+              <li key={project.id} className={DASHBOARD_ROW_CLASS}>
                 <Link
                   to={projectStoriesPath(project.id)}
-                  className="ui-link ui-focus ui-hit-target font-medium wrap-anywhere"
+                  title={project.name}
+                  className={`${ROW_LINK_CLASS} min-w-0 flex-1`}
                 >
-                  {project.name}
+                  <span className="truncate">{project.name}</span>
                 </Link>
-                <p className="mt-1 text-xs text-gray-600">
+                <span className="shrink-0 text-xs text-gray-600">
                   {AGENT_DASHBOARD_STATUSES.filter(
                     (status) => project.counts[status] > 0,
                   )
                     .map((status) => `${status} ${project.counts[status]}`)
                     .join(" · ") || "—"}
-                </p>
+                </span>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </DashboardSection>
     </>
   );
 }
@@ -333,7 +381,7 @@ export function AgentDashboardScreen() {
   const { data, error } = useAgentDashboard();
 
   return (
-    <ProjectPage title={t("agentDashboardScreen.title")} width="full">
+    <ProjectPage title={t("agentDashboardScreen.title")} width="full" hideTitle>
       {error ? (
         <p
           role="alert"
