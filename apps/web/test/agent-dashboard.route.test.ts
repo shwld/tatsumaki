@@ -199,6 +199,6 @@ describe("GET /api/agent-dashboard", () => {
       email: "outsider@example.com",
     });
 
-    expect(outsider).toEqual({ projects: [], stories: [] });
+    expect(outsider).toEqual({ decisions: [], projects: [], stories: [] });
   });
 });

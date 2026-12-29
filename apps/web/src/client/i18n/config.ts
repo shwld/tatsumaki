@@ -1,4 +1,8 @@
 import i18n from "i18next";
+import {
+  decisionCardEn,
+  decisionCardJa,
+} from "../components/decision-card.i18n";
 import { initReactI18next } from "react-i18next";
 import {
   agentDashboardScreenEn,
@@ -142,6 +146,7 @@ i18n.use(initReactI18next).init({
         ...errorRetryJa,
         ...actorLabelJa,
         ...agentDashboardScreenJa,
+        ...decisionCardJa,
         ...projectNavJa,
         ...loginScreenJa,
         ...installScreenJa,
@@ -181,6 +186,7 @@ i18n.use(initReactI18next).init({
         ...errorRetryEn,
         ...actorLabelEn,
         ...agentDashboardScreenEn,
+        ...decisionCardEn,
         ...projectNavEn,
         ...loginScreenEn,
         ...installScreenEn,

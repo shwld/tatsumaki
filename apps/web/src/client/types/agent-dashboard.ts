@@ -3,6 +3,7 @@ import type {
   AgentDashboardProject,
   AgentDashboardStatus,
 } from "../../domain/repositories/agent-dashboard-repository";
+import type { PendingDecision } from "../../domain/repositories/story-decision-repository";
 import type { ProjectMemberProfile } from "./project";
 
 export type AgentDashboardStory = {
@@ -32,4 +33,5 @@ export type AgentDashboardResponse = {
     AgentDashboardProject & { counts: Record<AgentDashboardStatus, number> }
   >;
   stories: AgentDashboardStory[];
+  decisions: PendingDecision[];
 };

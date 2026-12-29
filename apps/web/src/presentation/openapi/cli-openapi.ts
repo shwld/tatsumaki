@@ -111,6 +111,7 @@ export const StoryDetailSchema = StorySummarySchema.extend({
   updatedAt: z.string(),
   isBlocked: z.boolean().optional(),
   isBlocking: z.boolean().optional(),
+  isAwaitingDecision: z.boolean().optional(),
   blockingStories: z.array(StoryRelationSchema).optional(),
   blockedStories: z.array(StoryRelationSchema).optional(),
 }).openapi("Story");

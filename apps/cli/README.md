@@ -306,6 +306,7 @@ tm decision cancel --project <project-id> 1
 ```
 
 - The form has 1-10 components: `choice` (1-10 options; `multiple`, `required`, `allowOther`) and `text` (`required`, `multiline`, `maxLength`). `--components-file` reads it from a file, or from stdin with `-`.
+- A person may replace an answer until it is acknowledged. Pass `ack --revision <answer.revision>` with the revision you read; without it, a replaced answer is refused (exit code of a conflict).
 - `wait` polls until the decision leaves `open`; without a number it waits for any answered decision that has not been acknowledged. It fails when the time runs out (default `10m`) or, with exit code 7, when the decision was cancelled.
 - `list` returns 50 decisions (at most 100). While `hasMore` is true, pass the last number to `--after`.
 - Call `ack` after you have read an answer, so that it is not listed as answered again.

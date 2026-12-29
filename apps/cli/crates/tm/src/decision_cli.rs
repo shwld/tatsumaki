@@ -87,6 +87,9 @@ pub enum DecisionSubcommand {
         #[arg(long)]
         project: Option<String>,
         number: u64,
+        /// answer.revision of the answer you read; needed once it was replaced
+        #[arg(long)]
+        revision: Option<u64>,
     },
     /// Withdraw a decision that no longer needs an answer
     Cancel {
@@ -272,10 +275,12 @@ pub async fn run_decision<T: TokenProvider + Sync>(
             client.url(&format!("/decisions/{number}")),
             None,
         ),
-        DecisionSubcommand::Ack { number, .. } => (
+        DecisionSubcommand::Ack {
+            number, revision, ..
+        } => (
             reqwest::Method::POST,
             client.url(&format!("/decisions/{number}/ack")),
-            None,
+            revision.map(|revision| json!({ "revision": revision })),
         ),
         DecisionSubcommand::Cancel { number, .. } => (
             reqwest::Method::POST,

@@ -64,6 +64,8 @@ export type StoryDecision = {
     | (DecisionAnswer & {
         answeredBy: { userId: string | null; name: string | null };
         answeredAt: string;
+        /** Grows with every save; sent back when the answer is received. */
+        revision: number;
       })
     | null;
   agentName: string | null;

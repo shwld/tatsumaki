@@ -56,6 +56,7 @@ import { MarkdownPreview } from "./markdown-preview";
 import { RichTextEditor } from "./rich-text-editor";
 import { StoryAccordionAttachmentsSection } from "./story-accordion-attachments-section";
 import { StoryAccordionBlockersSection } from "./story-accordion-blockers-section";
+import { StoryDecisionsSection } from "./story-decisions-section";
 import type { ProjectMemberProfile } from "../types/project";
 import { useProjectReadOnly } from "../contexts/project-usage-context";
 import { ActorLabel } from "./actor-label";
@@ -875,6 +876,11 @@ function StoryAccordionDetailComponent({
 
   return (
     <div className="space-y-3 px-3 pb-3 pt-2">
+      <StoryDecisionsSection
+        projectId={story.projectId}
+        storyNumber={story.storyNumber}
+      />
+
       <form
         className="space-y-1"
         onSubmit={(event) => {

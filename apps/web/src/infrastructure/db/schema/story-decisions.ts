@@ -16,6 +16,7 @@ export const storyDecisionsTable = sqliteTable("story_decisions", {
   context: text("context").notNull().default(""),
   formJson: text("form_json").notNull(),
   answerJson: text("answer_json"),
+  answerRevision: integer("answer_revision").notNull().default(0),
   answeredByUserId: text("answered_by_user_id"),
   answeredAt: text("answered_at"),
   requestedByUserId: text("requested_by_user_id"),
