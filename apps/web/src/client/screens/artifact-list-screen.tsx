@@ -134,9 +134,9 @@ export function ArtifactListScreen() {
                     {artifact.pinned ? "★" : "☆"}
                   </button>
                 )}
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 wrap-anywhere">
                   <Link
-                    className="ui-link ui-focus ui-hit-target inline-block break-words font-medium"
+                    className="ui-link ui-focus ui-hit-target inline-block min-w-0 font-medium"
                     to={artifactPath(projectId, artifact.id)}
                   >
                     {artifact.title}

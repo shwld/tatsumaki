@@ -168,10 +168,18 @@ export function StoryMapMetaEditScreen() {
     </p>
   ) : null;
 
+  // Which map this is, for the views without a title field.
+  const mapName = (
+    <p className="mb-2 text-sm font-semibold wrap-anywhere text-gray-900">
+      {map.title}
+    </p>
+  );
+
   if (!canEdit) {
     return (
       <ProjectPage title={map.title}>
         {back}
+        {mapName}
         <p className="mb-2 text-sm text-gray-700">
           {t("storyMapEditScreen.viewerNotice")}
         </p>
@@ -189,9 +197,12 @@ export function StoryMapMetaEditScreen() {
       {back}
       {messageEl}
       {archived ? (
-        <p className="mb-2 text-sm text-gray-700">
-          {t("storyMapEditScreen.archivedNotice")}
-        </p>
+        <>
+          {mapName}
+          <p className="mb-2 text-sm text-gray-700">
+            {t("storyMapEditScreen.archivedNotice")}
+          </p>
+        </>
       ) : (
         <MetaForm
           key={map.id}

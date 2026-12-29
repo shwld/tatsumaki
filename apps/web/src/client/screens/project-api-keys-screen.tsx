@@ -411,7 +411,7 @@ export function ProjectApiKeysScreen() {
               {apiKeys.map((key) => (
                 <li key={key.id} className="py-1 text-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 break-words">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 wrap-anywhere">
                       <p className="font-medium text-gray-900">{key.name}</p>
                       <p className="text-xs text-gray-600">
                         prefix: {key.keyPrefix}

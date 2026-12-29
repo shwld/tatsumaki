@@ -318,7 +318,7 @@ function EpicLink({
   return (
     <Link
       to={projectEpicPath(projectId, item.epic.labelId)}
-      className="ui-focus ui-hit-target inline-flex flex-wrap items-center gap-2 rounded-md border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50"
+      className="ui-focus ui-hit-target inline-flex flex-wrap items-center gap-2 rounded-md border border-gray-200 px-3 py-1.5 text-sm wrap-anywhere hover:bg-gray-50"
     >
       <span
         aria-hidden

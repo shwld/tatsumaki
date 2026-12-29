@@ -116,7 +116,7 @@ export function ProjectMembersScreen() {
                     key={member.userId}
                     className="flex items-center gap-2 py-1"
                   >
-                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 wrap-anywhere">
                       <div className="text-sm font-medium text-gray-900">
                         <ActorLabel member={member} actorName={null} />
                       </div>

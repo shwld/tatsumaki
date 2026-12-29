@@ -128,10 +128,10 @@ export function ProjectStoryMapsScreen() {
             return (
               <li key={map.id} className="px-2 py-1 text-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 wrap-anywhere">
                     <Link
                       to={projectStoryMapPath(projectId, map.id)}
-                      className="ui-link ui-focus ui-hit-target inline-block break-words font-medium"
+                      className="ui-link ui-focus ui-hit-target inline-block min-w-0 font-medium"
                     >
                       {map.title}
                     </Link>
@@ -140,7 +140,7 @@ export function ProjectStoryMapsScreen() {
                         {t("projectStoryMapsScreen.archivedBadge")}
                       </span>
                     ) : null}
-                    <p className="min-w-0 truncate text-xs text-gray-600">
+                    <p className="min-w-0 flex-1 basis-40 truncate text-xs text-gray-600">
                       {map.achievementGoal ||
                         t("projectStoryMapsScreen.goalNone")}
                     </p>
