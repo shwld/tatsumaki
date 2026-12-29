@@ -55,7 +55,7 @@ function MetaForm({
   };
 
   return (
-    <form onSubmit={submit} className="mb-6 space-y-3">
+    <form onSubmit={submit} className="mb-2 space-y-2">
       <label className="block text-sm text-gray-700">
         {t("storyMapEditScreen.titleLabel")}
         <input
@@ -115,7 +115,7 @@ export function StoryMapMetaEditScreen() {
   const back = (
     <Link
       to={detailPath}
-      className="ui-link ui-focus ui-hit-target mb-4 inline-flex items-center text-sm"
+      className="ui-link ui-focus ui-hit-target mb-2 inline-flex items-center text-xs"
     >
       {t("storyMapEditScreen.backToMap")}
     </Link>
@@ -126,7 +126,7 @@ export function StoryMapMetaEditScreen() {
       <ProjectPage title={t("projectStoryMapsScreen.title")}>
         <Link
           to={projectStoryMapsPath(projectId)}
-          className="ui-link ui-focus ui-hit-target mb-4 inline-flex items-center text-sm"
+          className="ui-link ui-focus ui-hit-target mb-2 inline-flex items-center text-xs"
         >
           {t("storyMapEditScreen.back")}
         </Link>
@@ -172,7 +172,7 @@ export function StoryMapMetaEditScreen() {
     return (
       <ProjectPage title={map.title}>
         {back}
-        <p className="mb-3 text-sm text-gray-700">
+        <p className="mb-2 text-sm text-gray-700">
           {t("storyMapEditScreen.viewerNotice")}
         </p>
       </ProjectPage>
@@ -189,7 +189,7 @@ export function StoryMapMetaEditScreen() {
       {back}
       {messageEl}
       {archived ? (
-        <p className="mb-3 text-sm text-gray-700">
+        <p className="mb-2 text-sm text-gray-700">
           {t("storyMapEditScreen.archivedNotice")}
         </p>
       ) : (

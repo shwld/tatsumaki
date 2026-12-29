@@ -455,18 +455,18 @@ export function ProjectSettingsScreen() {
         titles={sectionIndex.titles}
       />
       <SectionIndexContext.Provider value={sectionIndex.register}>
-        <div className="space-y-6">
+        <div>
           {project ? (
             <ProjectSection
               anchorId={SECTION_ANCHOR.general}
               title={t("projectSettingsScreen.general.title")}
             >
-              <form onSubmit={handleGeneralSubmit} className="mt-3 space-y-4">
+              <form onSubmit={handleGeneralSubmit} className="space-y-2">
                 <fieldset disabled={readOnly}>
                   <legend className="sr-only">
                     {t("projectSettingsScreen.general.title")}
                   </legend>
-                  <div className="space-y-4">
+                  <div className="space-y-2">
                     <div>
                       <label
                         htmlFor="projectName"
@@ -559,7 +559,7 @@ export function ProjectSettingsScreen() {
             anchorId={SECTION_ANCHOR.pointScale}
             title={t("projectSettingsScreen.pointScale.title")}
           >
-            <form onSubmit={handleSubmit} className="mt-3 space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-2">
               <fieldset disabled={readOnly}>
                 <legend className="sr-only">
                   {t("projectSettingsScreen.pointScale.title")}
@@ -588,7 +588,7 @@ export function ProjectSettingsScreen() {
                 </div>
 
                 {pointScaleType === "custom" ? (
-                  <div className="mt-3">
+                  <div className="mt-2">
                     <label className="block text-sm font-medium text-gray-700">
                       {t("projectSettingsScreen.pointScale.customValues")}
                       <input
@@ -622,11 +622,11 @@ export function ProjectSettingsScreen() {
               anchorId={SECTION_ANCHOR.estimate}
               title={t("projectSettingsScreen.estimate.title")}
             >
-              <p className="mb-4 text-sm text-gray-600">
+              <p className="mb-2 text-sm text-gray-600">
                 {t("projectSettingsScreen.estimate.description")}
               </p>
 
-              <div className="space-y-4">
+              <div className="space-y-2">
                 <label className="ui-hit-target flex items-center gap-3">
                   <input
                     type="checkbox"
@@ -659,7 +659,7 @@ export function ProjectSettingsScreen() {
               </div>
 
               {!isOwner && (
-                <p className="mt-3 text-xs text-gray-500">
+                <p className="mt-2 text-xs text-gray-500">
                   {t("projectSettingsScreen.ownerRequired")}
                 </p>
               )}
@@ -692,14 +692,14 @@ export function ProjectSettingsScreen() {
               </label>
               <div
                 id="acceptance-description"
-                className="mt-3 space-y-1 text-sm text-gray-600"
+                className="mt-2 space-y-1 text-sm text-gray-600"
               >
                 <p>{t("projectSettingsScreen.acceptance.description")}</p>
                 <p>{t("projectSettingsScreen.acceptance.limits")}</p>
               </div>
 
               {!isOwner && (
-                <p className="mt-3 text-xs text-gray-500">
+                <p className="mt-2 text-xs text-gray-500">
                   {t("projectSettingsScreen.ownerRequired")}
                 </p>
               )}
@@ -711,10 +711,10 @@ export function ProjectSettingsScreen() {
               anchorId={SECTION_ANCHOR.iteration}
               title={t("projectSettingsScreen.iteration.title")}
             >
-              <p className="mb-4 text-sm text-gray-600">
+              <p className="mb-2 text-sm text-gray-600">
                 {t("projectSettingsScreen.iteration.description")}
               </p>
-              <form onSubmit={handleIterationSubmit} className="space-y-4">
+              <form onSubmit={handleIterationSubmit} className="space-y-2">
                 <div>
                   <label
                     htmlFor="sprintDuration"
@@ -780,7 +780,7 @@ export function ProjectSettingsScreen() {
               </form>
 
               {!isOwner && (
-                <p className="mt-3 text-xs text-gray-500">
+                <p className="mt-2 text-xs text-gray-500">
                   {t("projectSettingsScreen.ownerRequired")}
                 </p>
               )}
@@ -792,7 +792,7 @@ export function ProjectSettingsScreen() {
               anchorId={SECTION_ANCHOR.labels}
               title={t("projectSettingsScreen.labels.title")}
             >
-              <p className="mb-3 text-sm text-gray-600">
+              <p className="mb-2 text-sm text-gray-600">
                 {t("projectSettingsScreen.labels.description")}
               </p>
               <Link
@@ -809,7 +809,7 @@ export function ProjectSettingsScreen() {
               anchorId={SECTION_ANCHOR.apiKeys}
               title={t("projectSettingsScreen.apiKeys.title")}
             >
-              <p className="mb-3 text-sm text-gray-600">
+              <p className="mb-2 text-sm text-gray-600">
                 {t("projectSettingsScreen.apiKeys.description")}
               </p>
               <Link
@@ -844,10 +844,10 @@ export function ProjectSettingsScreen() {
               title={t("projectSettingsScreen.danger.title")}
               tone="danger"
             >
-              <p className="mb-3 text-sm text-red-800 dark:text-red-200">
+              <p className="mb-2 text-sm text-red-800 dark:text-red-200">
                 {t("projectSettingsScreen.danger.description")}
               </p>
-              <form onSubmit={handleDeleteProject} className="space-y-3">
+              <form onSubmit={handleDeleteProject} className="space-y-2">
                 <label
                   htmlFor="confirmProjectName"
                   className="block text-sm font-medium text-red-900 dark:text-red-200"

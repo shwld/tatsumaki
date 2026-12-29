@@ -193,11 +193,11 @@ export function ProjectInvitationsScreen() {
         ) : null
       }
     >
-      <div className="space-y-6">
+      <div>
         {isLoading ? (
           <LoadingSkeleton
             label={t("projectMembersScreen.loading")}
-            className="gap-6"
+            className="gap-2"
           >
             <SkeletonForm fields={2} />
             <SkeletonList rows={2} />
@@ -219,11 +219,11 @@ export function ProjectInvitationsScreen() {
         {!isLoading ? (
           <>
             <ProjectSection title={t("projectInvitationsScreen.invite.title")}>
-              <p className="mt-1 text-sm text-gray-600">
+              <p className="text-sm text-gray-600">
                 {t("projectInvitationsScreen.invite.description")}
               </p>
 
-              <form className="mt-4 space-y-3" onSubmit={handleInvite}>
+              <form className="mt-2 space-y-2" onSubmit={handleInvite}>
                 <div>
                   <label
                     className="block text-sm font-medium text-gray-700"
@@ -271,13 +271,13 @@ export function ProjectInvitationsScreen() {
                     : t("projectInvitationsScreen.invite.send")}
                 </Button>
               </form>
-              <div className="mt-5 border-t border-gray-200 pt-4">
+              <div className="mt-2 border-t border-gray-200 pt-2">
                 <p className="text-sm text-gray-600">
                   {t("projectInvitationsScreen.invite.linkDescription")}
                 </p>
                 <Button
                   variant="secondary"
-                  className="mt-3"
+                  className="mt-1"
                   disabled={isCreatingLink}
                   onClick={handleCreateLink}
                 >
@@ -286,7 +286,7 @@ export function ProjectInvitationsScreen() {
                     : t("projectInvitationsScreen.invite.createLink")}
                 </Button>
                 {createdLink ? (
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-2 flex flex-wrap gap-2">
                     <input
                       className="ui-field ui-focus ui-hit-target rounded-md border border-gray-300 px-3 py-2 text-sm min-w-0 flex-1"
                       aria-label={t(
@@ -307,11 +307,11 @@ export function ProjectInvitationsScreen() {
 
             <ProjectSection title={t("projectInvitationsScreen.list.title")}>
               {invitations.length === 0 ? (
-                <p className="mt-2 text-sm text-gray-600">
+                <p className="text-sm text-gray-600">
                   {t("projectInvitationsScreen.list.empty")}
                 </p>
               ) : (
-                <ul className="mt-3 space-y-3">
+                <ul className="divide-y divide-gray-200">
                   {invitations.map((invitation) => {
                     const isExpired =
                       invitation.status === "pending" &&
@@ -320,7 +320,7 @@ export function ProjectInvitationsScreen() {
                     return (
                       <li
                         key={invitation.id}
-                        className="rounded-md border border-gray-100 bg-gray-50 p-3 dark:border-gray-800"
+                        className="flex flex-wrap items-center gap-x-3 py-1"
                       >
                         <p className="break-all text-sm text-gray-900">
                           {t("projectInvitationsScreen.list.target", {
@@ -348,7 +348,8 @@ export function ProjectInvitationsScreen() {
                         invitation.status === "pending" ? (
                           <Button
                             variant="danger"
-                            className="mt-2"
+                            size="compact"
+                            className="ml-auto"
                             onClick={() => handleRevokeLink(invitation.id)}
                           >
                             {t("projectInvitationsScreen.list.revoke")}

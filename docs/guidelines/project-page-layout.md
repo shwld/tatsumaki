@@ -6,10 +6,10 @@
 ## 基準レイアウト
 
 - 基準は stories / history（story #325）。共通コンポーネント `ProjectPage`（`apps/web/src/client/components/project-page.tsx`）を使う
-- ヘッダ直下に背景カード・灰背景無しでコンテンツを置く（ページ枠は `px-4 py-6`）
-- ページタイトルは画面に出さず、今いる画面はメニューのハイライトで示す（[画面づくりの方針](web-ui-style.md#画面づくりの方針) 3）。`ProjectPage` に `hideTitle` を指定すると、h1 は支援技術向けに `sr-only` で残り、ページ枠の余白が詰まる。ブラウザのタイトルは `PageTitle` が出す
-- `hideTitle` を指定していない画面は以前の見た目（画面に h1 を出す）のままで、story #584 で切り替える
-- アクション領域（`actions`）は右側に置く。見出しを出す画面では見出しと同じ行になる
+- ヘッダ直下に背景カード・灰背景無しでコンテンツを置く（ページ枠は `px-2 py-2`）
+- ページタイトルは画面に出さず、今いる画面はメニューのハイライトで示す（[画面づくりの方針](web-ui-style.md#画面づくりの方針) 3）。`ProjectPage` の h1 は支援技術向けに `sr-only` で残る。ブラウザのタイトルは `PageTitle` が出す
+- 例外は、メニューのない画面（ログイン、招待の受け入れ、ギフト、オンボーディング、プロジェクト作成とその完了、ページ全体の権限エラー）で、今いる場所が分かるように見出しを出す。Artifact と Story Map の画面の名前は、ページタイトルではなく表示している対象の名前として行と同じ大きさで出す
+- アクション領域（`actions`）は右側に置く
 - ローディング / エラー / 空状態も `ProjectPage` の本文内に置く
 
 ## 本文の幅と配置（story #501）
@@ -24,7 +24,8 @@
 ## セクションと部品（story #388）
 
 - Stories 以外の画面は、共通コンポーネント `ProjectSection`（`apps/web/src/client/components/project-section.tsx`）でセクションを組む
-- 見出しは h2 `text-base font-semibold`、枠は `rounded-md border p-4`、セクション間は親の `space-y-6`
+- 見出しは下線つきの 1 行の h2 `text-xs font-semibold`、枠は `rounded-md border px-2 pb-2`、セクション間は `mt-2`
+- 絞り込みは `FilterPopover`（`apps/web/src/client/components/filter-popover.tsx`）に畳む
 - `width="readable"`（既定）は読み取りと入力が中心のセクションで、上記の readable と同じ列にする。`width="full"` は表・グラフなど広さが要るセクションで使う
 - `tone` は `notice`（一度きりの通知）と `danger`（破壊的操作）のみ。画面ごとに色を複製しない
 

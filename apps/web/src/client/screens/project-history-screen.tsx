@@ -129,10 +129,10 @@ function HistoryEntryRow({ entry, projectId, members }: HistoryEntryRowProps) {
 
   return (
     <tr className="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-800">
-      <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-500">
+      <td className="whitespace-nowrap px-2 py-1 text-sm text-gray-500">
         {formatDate(entry.createdAt, i18n.language)}
       </td>
-      <td className="max-w-[14rem] px-4 py-3 text-sm text-gray-700">
+      <td className="max-w-[14rem] px-2 py-1 text-sm text-gray-700">
         <ActorLabel
           member={member}
           actorName={entry.actorName}
@@ -141,14 +141,14 @@ function HistoryEntryRow({ entry, projectId, members }: HistoryEntryRowProps) {
           actorChannel={entry.actorChannel}
         />
       </td>
-      <td className="whitespace-nowrap px-4 py-3">
+      <td className="whitespace-nowrap px-2 py-1">
         <span
           className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${getActionBadgeColor(entry.action)}`}
         >
           {getActionLabel(entry, t)}
         </span>
       </td>
-      <td className="px-4 py-3 text-sm">
+      <td className="px-2 py-1 text-sm">
         {entry.action !== "deleted" && entry.storyId != null ? (
           <a
             href={projectStoryEditPath(projectId, entry.storyId)}
@@ -160,7 +160,7 @@ function HistoryEntryRow({ entry, projectId, members }: HistoryEntryRowProps) {
           <span className="text-gray-500 line-through">{storyTitle}</span>
         )}
       </td>
-      <td className="px-4 py-3 text-sm text-gray-600">
+      <td className="px-2 py-1 text-sm text-gray-600">
         {getChangeDescription(entry, t)}
       </td>
     </tr>
@@ -178,7 +178,7 @@ export function ProjectHistoryScreen() {
   return (
     <ProjectPage title={t("projectHistoryScreen.title")} width="full">
       {error && (
-        <p className="mb-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
+        <p className="mb-2 rounded-md bg-red-50 px-2 py-1 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
           {error}
         </p>
       )}
@@ -192,24 +192,24 @@ export function ProjectHistoryScreen() {
           {t("projectHistoryScreen.empty")}
         </p>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           <div className="overflow-x-auto rounded-lg border border-gray-200">
             <table className="w-full text-left">
               <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
                 <tr>
-                  <th className="px-4 py-3">
+                  <th className="px-2 py-1">
                     {t("projectHistoryScreen.columns.date")}
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="px-2 py-1">
                     {t("projectHistoryScreen.columns.actor")}
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="px-2 py-1">
                     {t("projectHistoryScreen.columns.action")}
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="px-2 py-1">
                     {t("projectHistoryScreen.columns.story")}
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="px-2 py-1">
                     {t("projectHistoryScreen.columns.change")}
                   </th>
                 </tr>

@@ -132,12 +132,11 @@ export function ProjectEpicsScreen() {
 
   return (
     <ProjectPage title={t("projectEpicsScreen.title")} width="full">
-      <p className="mb-4 max-w-3xl text-sm text-gray-600">
-        {t("projectEpicsScreen.description")}
-      </p>
-      <Button className="mb-4" type="button" onClick={() => setCreating(true)}>
-        {t("projectEpicsScreen.create")}
-      </Button>
+      <div className="mb-2 flex justify-end">
+        <Button type="button" size="compact" onClick={() => setCreating(true)}>
+          {t("projectEpicsScreen.create")}
+        </Button>
+      </div>
       {creating ? (
         <EpicCreateDialog
           projectId={projectId}
@@ -170,9 +169,10 @@ export function ProjectEpicsScreen() {
         </div>
       ) : (
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
+              size="compact"
               type="button"
               onClick={() => setWindowStart((value) => value - 1)}
             >
@@ -180,6 +180,7 @@ export function ProjectEpicsScreen() {
             </Button>
             <Button
               variant="secondary"
+              size="compact"
               type="button"
               onClick={() => setWindowStart((value) => value + 1)}
             >
@@ -187,6 +188,7 @@ export function ProjectEpicsScreen() {
             </Button>
             <Button
               variant="secondary"
+              size="compact"
               type="button"
               onClick={() => setWindowStart(currentMonth() - 1)}
             >
@@ -248,7 +250,7 @@ export function ProjectEpicsScreen() {
                 </div>
               ))}
             </div>
-            <ul className="space-y-2 py-2">
+            <ul className="space-y-1 py-1">
               {layout.visible.map(({ item, bar }) => (
                 <TimelineRow
                   key={item.epic.id}
@@ -260,11 +262,11 @@ export function ProjectEpicsScreen() {
             </ul>
           </section>
 
-          <section className="mt-6">
-            <h2 className="mb-1 text-base font-semibold text-gray-900">
+          <section className="mt-2">
+            <h2 className="mb-1 text-xs font-semibold text-gray-900">
               {t("projectEpicsScreen.unscheduled.title")}
             </h2>
-            <p className="mb-2 text-sm text-gray-600">
+            <p className="mb-1 text-xs text-gray-600">
               {t("projectEpicsScreen.unscheduled.hint")}
             </p>
             {layout.unscheduled.length === 0 ? (
@@ -272,7 +274,7 @@ export function ProjectEpicsScreen() {
                 {t("projectEpicsScreen.unscheduled.empty")}
               </p>
             ) : (
-              <ul className="space-y-2">
+              <ul className="divide-y divide-gray-200 border-y border-gray-200">
                 {layout.unscheduled.map((item) => (
                   <li key={item.epic.id}>
                     <EpicLink projectId={projectId} item={item} />
@@ -478,10 +480,16 @@ export function ProjectEpicDetailScreen() {
     <ProjectPage title={item?.epic.labelName ?? t("projectEpicsScreen.title")}>
       <Link
         to={projectEpicsPath(projectId)}
-        className="ui-link ui-focus ui-hit-target mb-4 inline-flex items-center text-sm"
+        className="ui-link ui-focus ui-hit-target mb-1 inline-flex items-center text-xs"
       >
         {t("projectEpicDetailScreen.back")}
       </Link>
+      {/* Which epic this is, not a page title. */}
+      {item ? (
+        <p className="mb-2 break-words text-sm font-semibold text-gray-900">
+          {item.epic.labelName}
+        </p>
+      ) : null}
       {loadError ? (
         <ErrorRetry
           message={t("projectEpicDetailScreen.loadError")}
@@ -524,9 +532,9 @@ function EpicDetail({
     [t("projectEpicDetailScreen.counts.blocked"), stories.blocked],
   ];
   return (
-    <div className="space-y-6 text-sm text-gray-800">
+    <div className="space-y-2 text-sm text-gray-800">
       <section>
-        <h2 className="mb-2 text-base font-semibold">
+        <h2 className="mb-1 text-xs font-semibold">
           {t("projectEpicDetailScreen.progress")}
         </h2>
         <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -567,7 +575,7 @@ function EpicDetail({
       </section>
 
       <section>
-        <h2 className="mb-2 text-base font-semibold">
+        <h2 className="mb-1 text-xs font-semibold">
           {t("projectEpicDetailScreen.breakdown")}
         </h2>
         <dl className="grid grid-cols-[auto_auto] justify-start gap-x-6 gap-y-0.5">
@@ -581,7 +589,7 @@ function EpicDetail({
       </section>
 
       <section>
-        <h2 className="mb-2 text-base font-semibold">
+        <h2 className="mb-1 text-xs font-semibold">
           {t("projectEpicDetailScreen.points")}
         </h2>
         <p>
@@ -602,9 +610,9 @@ function EpicDetail({
         ) : null}
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-2">
         <div>
-          <h2 className="text-base font-semibold">
+          <h2 className="text-xs font-semibold">
             {t("projectEpicDetailScreen.description")}
           </h2>
           {epic.description.trim() === "" ? (
@@ -614,13 +622,13 @@ function EpicDetail({
           )}
         </div>
         <div>
-          <h2 className="text-base font-semibold">
+          <h2 className="text-xs font-semibold">
             {t("projectEpicDetailScreen.outcome")}
           </h2>
           <p>{t(`projectEpicDetailScreen.outcomes.${epic.outcomeStatus}`)}</p>
         </div>
         <div>
-          <h2 className="text-base font-semibold">
+          <h2 className="text-xs font-semibold">
             {t("projectEpicDetailScreen.owner")}
           </h2>
           <p>
@@ -630,7 +638,7 @@ function EpicDetail({
           </p>
         </div>
         <div>
-          <h2 className="text-base font-semibold">
+          <h2 className="text-xs font-semibold">
             {t("projectEpicDetailScreen.period")}
           </h2>
           <p>
@@ -641,7 +649,7 @@ function EpicDetail({
         </div>
       </section>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2">
         <Link
           to={projectStoriesByLabelPath(projectId, epic.labelId)}
           className={buttonClassName()}

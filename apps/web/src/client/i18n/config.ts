@@ -1,5 +1,9 @@
 import i18n from "i18next";
 import {
+  filterPopoverEn,
+  filterPopoverJa,
+} from "../components/filter-popover.i18n";
+import {
   decisionCardEn,
   decisionCardJa,
 } from "../components/decision-card.i18n";
@@ -147,6 +151,7 @@ i18n.use(initReactI18next).init({
         ...actorLabelJa,
         ...agentDashboardScreenJa,
         ...decisionCardJa,
+        ...filterPopoverJa,
         ...projectNavJa,
         ...loginScreenJa,
         ...installScreenJa,
@@ -187,6 +192,7 @@ i18n.use(initReactI18next).init({
         ...actorLabelEn,
         ...agentDashboardScreenEn,
         ...decisionCardEn,
+        ...filterPopoverEn,
         ...projectNavEn,
         ...loginScreenEn,
         ...installScreenEn,

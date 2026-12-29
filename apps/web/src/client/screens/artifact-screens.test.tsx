@@ -342,7 +342,8 @@ describe("artifact screens", () => {
         ),
       ).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole("tab", { name: "アーカイブ" }));
+      fireEvent.click(screen.getByRole("button", { name: "絞り込み" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "アーカイブ" }));
       fireEvent.click(
         await screen.findByRole("button", {
           name: "Release report を復元する",

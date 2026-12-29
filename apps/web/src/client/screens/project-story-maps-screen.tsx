@@ -14,6 +14,7 @@ import {
 } from "../lib/story-maps-api";
 import { projectStoryMapPath } from "../lib/story-routes";
 import type { StoryMap } from "../types/story-map";
+import { FilterPopover } from "../components/filter-popover";
 import { LoadingSkeleton, SkeletonList } from "../components/loading-skeleton";
 
 export function ProjectStoryMapsScreen() {
@@ -66,24 +67,27 @@ export function ProjectStoryMapsScreen() {
 
   return (
     <ProjectPage title={t("projectStoryMapsScreen.title")}>
-      <p className="mb-4 text-sm text-gray-600">
-        {t("projectStoryMapsScreen.description")}
-      </p>
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
         {canEdit ? (
-          <Button type="button" onClick={() => setCreating(true)}>
+          <Button
+            type="button"
+            size="compact"
+            onClick={() => setCreating(true)}
+          >
             {t("projectStoryMapsScreen.create")}
           </Button>
         ) : null}
-        <label className="ui-hit-target flex items-center gap-2 text-sm text-gray-700">
-          <input
-            type="checkbox"
-            className="ui-field ui-focus"
-            checked={includeArchived}
-            onChange={(event) => setIncludeArchived(event.target.checked)}
-          />
-          {t("projectStoryMapsScreen.showArchived")}
-        </label>
+        <FilterPopover activeCount={includeArchived ? 1 : 0}>
+          <label className="ui-hit-target flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="ui-field ui-focus"
+              checked={includeArchived}
+              onChange={(event) => setIncludeArchived(event.target.checked)}
+            />
+            {t("projectStoryMapsScreen.showArchived")}
+          </label>
+        </FilterPopover>
       </div>
       {creating ? (
         <StoryMapCreateForm
@@ -119,15 +123,12 @@ export function ProjectStoryMapsScreen() {
           {canEdit ? <p>{t("projectStoryMapsScreen.emptyCanCreate")}</p> : null}
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-gray-200 border-y border-gray-200">
           {list.storyMaps.map((map) => {
             return (
-              <li
-                key={map.id}
-                className="rounded-md border border-gray-300 bg-white p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+              <li key={map.id} className="px-2 py-1 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <Link
                       to={projectStoryMapPath(projectId, map.id)}
                       className="ui-link ui-focus ui-hit-target inline-block break-words font-medium"
@@ -135,11 +136,11 @@ export function ProjectStoryMapsScreen() {
                       {map.title}
                     </Link>
                     {map.archivedAt ? (
-                      <span className="ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs text-gray-700">
+                      <span className="shrink-0 rounded bg-gray-200 px-1.5 py-0.5 text-xs text-gray-700">
                         {t("projectStoryMapsScreen.archivedBadge")}
                       </span>
                     ) : null}
-                    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-700">
+                    <p className="min-w-0 truncate text-xs text-gray-600">
                       {map.achievementGoal ||
                         t("projectStoryMapsScreen.goalNone")}
                     </p>
@@ -147,6 +148,7 @@ export function ProjectStoryMapsScreen() {
                   {canEdit ? (
                     <Button
                       variant="secondary"
+                      size="compact"
                       className="shrink-0"
                       type="button"
                       onClick={() => void setArchived(map, !map.archivedAt)}

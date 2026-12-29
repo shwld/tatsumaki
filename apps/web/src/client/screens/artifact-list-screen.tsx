@@ -11,6 +11,7 @@ import {
 } from "../hooks/use-artifact-queries";
 import { isAuthError, isHttpStatusError } from "../lib/api-error";
 import { artifactPath } from "../lib/artifact-routes";
+import { FilterPopover } from "../components/filter-popover";
 import { LoadingSkeleton, SkeletonList } from "../components/loading-skeleton";
 
 export function ArtifactListScreen() {
@@ -33,29 +34,22 @@ export function ArtifactListScreen() {
 
   return (
     <ProjectPage title={t("artifactScreens.list.title")}>
-      <div role="tablist" className="mb-3 flex gap-2">
-        {[false, true].map((archived) => (
-          <button
-            key={String(archived)}
-            type="button"
-            role="tab"
-            aria-selected={showArchived === archived}
-            className={buttonClassName(
-              { variant: "ghost" },
-              "aria-selected:font-semibold aria-selected:underline aria-selected:underline-offset-4",
-            )}
-            onClick={() => {
-              setArchived.reset();
-              setSearchParams(archived ? { archived: "true" } : {});
-            }}
-          >
-            {t(
-              archived
-                ? "artifactScreens.list.archivedTab"
-                : "artifactScreens.list.activeTab",
-            )}
-          </button>
-        ))}
+      <div className="mb-2 flex justify-end">
+        <FilterPopover activeCount={showArchived ? 1 : 0}>
+          <label className="ui-hit-target flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={showArchived}
+              onChange={(event) => {
+                setArchived.reset();
+                setSearchParams(
+                  event.target.checked ? { archived: "true" } : {},
+                );
+              }}
+            />
+            {t("artifactScreens.list.archivedTab")}
+          </label>
+        </FilterPopover>
       </div>
       {query.isPending ? (
         <LoadingSkeleton label={t("artifactScreens.list.loading")}>
@@ -105,11 +99,11 @@ export function ArtifactListScreen() {
               )}
             </p>
           ) : null}
-          <ul className="space-y-2">
+          <ul className="divide-y divide-gray-200 border-y border-gray-200">
             {query.data.artifacts.map((artifact) => (
               <li
                 key={artifact.id}
-                className="flex items-start gap-3 rounded-md border border-gray-200 px-4 py-3"
+                className="flex items-center gap-2 px-2 py-1 text-sm"
               >
                 {showArchived ? null : (
                   <button
@@ -140,14 +134,14 @@ export function ArtifactListScreen() {
                     {artifact.pinned ? "★" : "☆"}
                   </button>
                 )}
-                <div className="min-w-0">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
                   <Link
                     className="ui-link ui-focus ui-hit-target inline-block break-words font-medium"
                     to={artifactPath(projectId, artifact.id)}
                   >
                     {artifact.title}
                   </Link>
-                  <p className="text-sm text-gray-600">
+                  <p className="text-xs text-gray-600">
                     {artifact.latestVersion === null
                       ? t("artifactScreens.list.noVersion")
                       : t("artifactScreens.list.latestVersion", {
@@ -163,7 +157,8 @@ export function ArtifactListScreen() {
                 </div>
                 <Button
                   variant="secondary"
-                  className="ml-auto shrink-0"
+                  size="compact"
+                  className="shrink-0"
                   type="button"
                   aria-label={t(
                     showArchived

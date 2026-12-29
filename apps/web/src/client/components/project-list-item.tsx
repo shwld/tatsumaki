@@ -38,8 +38,8 @@ export function ProjectListItem({ project }: ProjectListItemProps) {
   ];
 
   return (
-    <li className="rounded-md border border-gray-200 px-4 py-3">
-      <h2 className="text-base font-semibold">
+    <li className="flex flex-wrap items-center gap-x-4 px-2 py-1">
+      <h2 className="mr-auto min-w-0 text-sm font-semibold">
         <Link
           className="ui-link ui-focus ui-hit-target inline-flex max-w-full items-center wrap-anywhere"
           to={projectStoriesPath(project.id)}
@@ -64,7 +64,7 @@ export function ProjectListItem({ project }: ProjectListItemProps) {
       <div
         role="group"
         aria-label={t("projectListItem.actionsLabel", { name: project.name })}
-        className="mt-2 flex flex-wrap gap-x-4 gap-y-1"
+        className="flex flex-wrap gap-x-3"
       >
         {actions.map((action) => (
           <Link

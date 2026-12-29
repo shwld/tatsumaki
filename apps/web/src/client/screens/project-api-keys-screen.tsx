@@ -257,7 +257,7 @@ export function ProjectApiKeysScreen() {
 
   return (
     <ProjectPage title={t("projectApiKeysScreen.title")}>
-      <div className="space-y-6">
+      <div>
         {requestError ? (
           <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             {"key" in requestError
@@ -281,7 +281,7 @@ export function ProjectApiKeysScreen() {
         ) : null}
 
         <ProjectSection title={t("projectApiKeysScreen.form.title")}>
-          <form className="mt-3 space-y-4" onSubmit={handleIssueApiKey}>
+          <form className="space-y-2" onSubmit={handleIssueApiKey}>
             <fieldset>
               <legend className="text-sm font-medium text-gray-900">
                 {t("projectApiKeysScreen.form.scopes")}
@@ -396,40 +396,37 @@ export function ProjectApiKeysScreen() {
           {isLoading ? (
             <LoadingSkeleton
               label={t("projectApiKeysScreen.list.loading")}
-              className="mt-4"
+              className="mt-1"
             >
               <SkeletonList rows={2} />
             </LoadingSkeleton>
           ) : apiKeys.length === 0 ? (
-            <p className="mt-3 text-sm text-gray-600">
+            <p className="text-sm text-gray-600">
               {t("projectApiKeysScreen.list.empty")}
             </p>
           ) : null}
 
           {apiKeys.length > 0 ? (
-            <ul className="mt-4 space-y-3">
+            <ul className="divide-y divide-gray-200">
               {apiKeys.map((key) => (
-                <li
-                  key={key.id}
-                  className="rounded-md border border-gray-200 p-3 text-sm"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 break-words">
+                <li key={key.id} className="py-1 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 break-words">
                       <p className="font-medium text-gray-900">{key.name}</p>
-                      <p className="mt-1 text-gray-600">
+                      <p className="text-xs text-gray-600">
                         prefix: {key.keyPrefix}
                       </p>
-                      <p className="mt-1 text-gray-600">
+                      <p className="text-xs text-gray-600">
                         {t("projectApiKeysScreen.list.scopes", {
                           scopes: scopeNames(key.scopes),
                         })}
                       </p>
-                      <p className="mt-1 text-gray-600">
+                      <p className="text-xs text-gray-600">
                         {t("projectApiKeysScreen.list.createdAt", {
                           date: formatDateTime(key.createdAt),
                         })}
                       </p>
-                      <p className="mt-1 text-gray-600">
+                      <p className="text-xs text-gray-600">
                         {t("projectApiKeysScreen.list.expiresAt", {
                           date: key.expiresAt
                             ? formatDateTime(key.expiresAt)
@@ -441,7 +438,7 @@ export function ProjectApiKeysScreen() {
                           </span>
                         ) : null}
                       </p>
-                      <p className="mt-1 text-gray-600">
+                      <p className="text-xs text-gray-600">
                         {t("projectApiKeysScreen.list.lastUsedAt", {
                           date: key.lastUsedAt
                             ? formatDateTime(key.lastUsedAt)
@@ -451,6 +448,7 @@ export function ProjectApiKeysScreen() {
                     </div>
                     <Button
                       variant="danger"
+                      size="compact"
                       className="shrink-0"
                       onClick={() => handleRevokeApiKey(key.id)}
                       disabled={revokingKeyId === key.id}

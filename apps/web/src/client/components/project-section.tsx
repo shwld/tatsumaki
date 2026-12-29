@@ -41,11 +41,11 @@ export function ProjectSection({
       tabIndex={anchorId ? -1 : undefined}
       aria-labelledby={headingId}
       // scroll-mt は、移動直後に畳まれるアプリヘッダーの高さ分だけ見出しが画面外へ出るのを防ぐ。
-      className={`ui-focus mt-6 scroll-mt-16 rounded-md border p-4 ${TONE_CLASS[tone]} ${CONTENT_WIDTH_CLASS[width]}`.trimEnd()}
+      className={`ui-focus mt-2 scroll-mt-16 rounded-md border px-2 pb-2 ${TONE_CLASS[tone]} ${CONTENT_WIDTH_CLASS[width]}`.trimEnd()}
     >
       <h2
         id={headingId}
-        className={`text-base font-semibold ${TITLE_CLASS[tone]}`}
+        className={`-mx-2 mb-1 border-b border-inherit px-2 py-1 text-xs font-semibold ${TITLE_CLASS[tone]}`}
       >
         {title}
       </h2>
