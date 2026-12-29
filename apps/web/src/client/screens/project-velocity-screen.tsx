@@ -174,7 +174,7 @@ export function ProjectVelocityScreen() {
   const completedIterations = useMemo(() => {
     const today = todayIso();
     return iterations
-      .filter((iteration) => iteration.endDate < today)
+      .filter((iteration) => iteration.endDate <= today)
       .sort((a, b) => b.startDate.localeCompare(a.startDate));
   }, [iterations]);
 
