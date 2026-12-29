@@ -6,12 +6,14 @@ import {
   AGENT_DASHBOARD_STATUSES,
   type AgentDashboardStatus,
 } from "../../domain/repositories/agent-dashboard-repository";
+import type { PendingDecision } from "../../domain/repositories/story-decision-repository";
 import { ActorLabel } from "../components/actor-label";
 import {
   DASHBOARD_LIST_CLASS,
   DASHBOARD_ROW_CLASS,
   DashboardSection,
 } from "../components/dashboard-section";
+import { DecisionCard } from "../components/decision-card";
 import { LoadingSkeleton, SkeletonTable } from "../components/loading-skeleton";
 import { agentLabel } from "../components/origin-badge";
 import { ProjectPage } from "../components/project-page";
@@ -117,16 +119,88 @@ function ProjectName({ name }: { name: string }) {
   );
 }
 
+function DecisionSection({
+  decisions,
+  projects,
+  filters,
+}: {
+  decisions: PendingDecision[];
+  projects: AgentDashboardResponse["projects"];
+  filters: Filters;
+}) {
+  const { t, i18n } = useTranslation();
+  // Filtered cards are only hidden, so that what was typed in them stays.
+  const shown = (decision: PendingDecision) =>
+    (!filters.projectId || decision.projectId === filters.projectId) &&
+    (!filters.agent || decision.agentName === filters.agent) &&
+    (!filters.status || decision.storyStatus === filters.status) &&
+    (!filters.mine || decision.isAssignedToMe);
+  if (decisions.length === 0) return null;
+  return (
+    <DashboardSection
+      title={t("decisionCard.title")}
+      count={decisions.filter(shown).length}
+    >
+      <ul className="space-y-2 py-2">
+        {decisions.map((decision) => {
+          const project = projects.find((p) => p.id === decision.projectId);
+          const storyPath = projectStoryDetailPath(
+            decision.projectId,
+            String(decision.storyNumber),
+          );
+          const label = `#${decision.storyNumber} ${decision.storyTitle}`;
+          return (
+            <li
+              key={`${decision.projectId}:${decision.number}`}
+              hidden={!shown(decision)}
+            >
+              <DecisionCard
+                decision={decision}
+                canAnswer={Boolean(project && project.role !== "viewer")}
+                header={
+                  <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-gray-600">
+                    <span className="truncate">{project?.name}</span>
+                    <Link
+                      to={storyPath}
+                      className={`${ROW_LINK_CLASS} min-w-0`}
+                    >
+                      <span className="truncate">{label}</span>
+                    </Link>
+                    {decision.agentName ? (
+                      <span>{agentLabel(decision.agentName)}</span>
+                    ) : null}
+                    <time dateTime={decision.createdAt}>
+                      {timeAgo(decision.createdAt, i18n.language)}
+                    </time>
+                  </p>
+                }
+                actions={
+                  <Link to={storyPath} className={`${ROW_LINK_CLASS} text-xs`}>
+                    {t("decisionCard.openStory")}
+                  </Link>
+                }
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </DashboardSection>
+  );
+}
+
 function StorySection({
   title,
   stories,
   projects,
+  awaiting,
   onDecide,
   isDeciding,
 }: {
   title: string;
   stories: AgentDashboardStory[];
   projects: AgentDashboardResponse["projects"];
+  /** IDs of the stories with a decision that waits for an answer. */
+  awaiting: Set<string>;
   /** Present in the section that waits for acceptance. */
   onDecide?: (
     story: AgentDashboardStory,
@@ -165,6 +239,11 @@ function StorySection({
                 >
                   <span className="truncate">{label}</span>
                 </Link>
+                {awaiting.has(story.id) ? (
+                  <span className="shrink-0 text-xs font-medium text-amber-700">
+                    {t("decisionCard.awaiting")}
+                  </span>
+                ) : null}
                 {/* Numbers repeat across projects, so this stays on a phone. */}
                 <Link
                   to={projectStoriesPath(story.projectId)}
@@ -228,13 +307,16 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
   );
 
   const agents = [
-    ...new Set(
-      data.stories.flatMap((story) => story.lastActivity?.agentName ?? []),
-    ),
+    ...new Set([
+      ...data.stories.flatMap((story) => story.lastActivity?.agentName ?? []),
+      ...data.decisions.flatMap((decision) => decision.agentName ?? []),
+    ]),
   ].sort();
   const stories = data.stories.filter((story) => matches(story, filters));
   const delivered = stories.filter((story) => story.status === "Delivered");
   const inProgress = stories.filter((story) => story.status !== "Delivered");
+  const open = data.decisions.filter((decision) => decision.status === "open");
+  const awaiting = new Set(open.map((decision) => decision.storyId));
   const set = (change: Partial<Filters>) =>
     setFilters((current) => ({ ...current, ...change }));
   const all = <option value="">{t("agentDashboardScreen.filters.all")}</option>;
@@ -331,7 +413,13 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
         </Popover>
       </div>
 
+      <DecisionSection
+        decisions={data.decisions}
+        projects={data.projects}
+        filters={filters}
+      />
       <StorySection
+        awaiting={awaiting}
         title={t("agentDashboardScreen.sections.delivered")}
         stories={delivered}
         projects={data.projects}
@@ -339,6 +427,7 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
         isDeciding={decide.isPending}
       />
       <StorySection
+        awaiting={awaiting}
         title={t("agentDashboardScreen.sections.inProgress")}
         stories={inProgress}
         projects={data.projects}
@@ -360,6 +449,12 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
                 >
                   <span className="truncate">{project.name}</span>
                 </Link>
+                {open.some((d) => d.projectId === project.id) ? (
+                  <span className="shrink-0 text-xs font-medium text-amber-700">
+                    {t("decisionCard.awaiting")}{" "}
+                    {open.filter((d) => d.projectId === project.id).length}
+                  </span>
+                ) : null}
                 <span className="shrink-0 text-xs text-gray-600">
                   {AGENT_DASHBOARD_STATUSES.filter(
                     (status) => project.counts[status] > 0,

@@ -56,6 +56,8 @@ export type Story = {
   updatedAt: string;
   isBlocked?: boolean;
   isBlocking?: boolean;
+  /** Set while a decision of the story waits for a person's answer. */
+  isAwaitingDecision?: boolean;
   blockingStories?: StoryRelation[];
   blockedStories?: StoryRelation[];
 };

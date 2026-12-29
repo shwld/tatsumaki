@@ -182,11 +182,16 @@ const StoryBlockStateBadges = memo(function StoryBlockStateBadges({
   story: Story;
 }) {
   const { t } = useTranslation();
-  if (!story.isBlocked && !story.isBlocking) {
+  if (!story.isBlocked && !story.isBlocking && !story.isAwaitingDecision) {
     return null;
   }
   return (
     <span className="inline-flex items-center gap-1.5">
+      {story.isAwaitingDecision ? (
+        <span className="rounded border border-amber-600 px-1 text-[10px] leading-4 font-medium whitespace-nowrap text-amber-700 dark:text-amber-300">
+          {t("decisionCard.awaiting")}
+        </span>
+      ) : null}
       {story.isBlocked ? (
         <span
           className="inline-flex text-red-500"

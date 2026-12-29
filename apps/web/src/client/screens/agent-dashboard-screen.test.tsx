@@ -50,6 +50,7 @@ const DASHBOARD = {
     }),
     story(4, "Rejected", "read"),
   ],
+  decisions: [],
 };
 
 function renderScreen() {
@@ -186,6 +187,7 @@ describe("AgentDashboardScreen", () => {
           },
         ],
         stories: [twin, { ...twin, id: "twin", projectId: "other" }],
+        decisions: [],
       }),
     );
     renderScreen();
@@ -216,5 +218,45 @@ describe("AgentDashboardScreen", () => {
 
     fireEvent(window, new Event("visibilitychange"));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+  });
+
+  it("puts the decisions that wait first and marks their story", async () => {
+    const decision = {
+      number: 1,
+      projectId: "own",
+      storyId: "story-3",
+      storyNumber: 3,
+      storyTitle: "Story 3",
+      storyStatus: "Started",
+      isAssignedToMe: true,
+      status: "open",
+      question: "Which color?",
+      context: "",
+      components: [],
+      answer: null,
+      agentName: "claude-code",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ ...DASHBOARD, decisions: [decision] }),
+    );
+    renderScreen();
+
+    await screen.findByRole("form", { name: "Which color?" });
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent(
+      "要判断1",
+    );
+    // The row of the story and the row of its project.
+    expect(screen.getByText("要判断", { selector: "li > span" })).toBeVisible();
+    expect(screen.getByText("要判断 1")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "ストーリーを開く" }),
+    ).toHaveAttribute("href", "/projects/own/stories/3");
+
+    openFilters();
+    choose("プロジェクト", "read");
+    expect(
+      screen.queryByRole("form", { name: "Which color?" }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -6,9 +6,11 @@ import type {
   DecisionStatus,
   StoryDecision,
 } from "../../../domain/entities/story-decision";
+import type { CreateNotificationInput } from "../../../domain/repositories/notification-repository";
 import type { ActorOrigin } from "../../../domain/entities/story-timeline";
 import {
   STORY_DECISION_REPOSITORY_ERROR,
+  type PendingDecision,
   type StoryDecisionRepository,
   type StoryDecisionRepositoryError,
 } from "../../../domain/repositories/story-decision-repository";
@@ -37,6 +39,24 @@ const SELECT = `SELECT d.number, d.story_id, s.story_number, d.status, d.questio
   FROM story_decisions d
   JOIN stories s ON s.id = d.story_id
   LEFT JOIN users u ON u.id = d.answered_by_user_id`;
+
+const PENDING = `SELECT d.number, d.story_id, s.story_number, d.status, d.question, d.context,
+  d.form_json, d.answer_json, d.answered_by_user_id, u.display_name AS answered_by_name,
+  d.answered_at, d.agent_name, d.acknowledged_at, d.created_at, d.updated_at,
+  d.project_id, s.title AS story_title, s.status AS story_status,
+  EXISTS (SELECT 1 FROM story_owners o WHERE o.story_id = s.id AND o.user_id = ?1) AS is_assigned_to_me
+  FROM project_members me
+  JOIN story_decisions d ON d.project_id = me.project_id
+  JOIN stories s ON s.id = d.story_id
+  LEFT JOIN users u ON u.id = d.answered_by_user_id
+  WHERE me.user_id = ?1 AND s.archived_at IS NULL AND d.status IN ('open', 'answered')`;
+
+type PendingRow = Row & {
+  project_id: string;
+  story_title: string;
+  story_status: string;
+  is_assigned_to_me: number;
+};
 
 // One activity per change; its value names the decision for the history views.
 const INSERT_ACTIVITY = `INSERT INTO story_timeline_entries
@@ -122,28 +142,11 @@ export class D1StoryDecisionRepository implements StoryDecisionRepository {
         input.id,
       );
       const notifications = input.notifications.map((n) =>
-        this.db
-          .prepare(
-            "INSERT OR IGNORE INTO notifications (id, project_id, recipient_user_id, actor_user_id, actor_name, story_id, story_title_snapshot, invitation_id, kind, message, source_type, source_id, dedupe_key, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM story_decisions WHERE id = ?)",
-          )
-          .bind(
-            n.id,
-            n.projectId,
-            n.recipientUserId,
-            n.actorUserId,
-            n.actorName,
-            n.storyId,
-            n.storyTitleSnapshot,
-            n.invitationId,
-            n.kind,
-            n.message,
-            n.sourceType,
-            n.sourceId,
-            n.dedupeKey,
-            n.createdAt,
-            n.updatedAt,
-            input.id,
-          ),
+        this.notification(
+          n,
+          "SELECT 1 FROM story_decisions WHERE id = ?",
+          input.id,
+        ),
       );
       const [, inserted] = await this.db.batch<{ number: number }>([
         count,
@@ -194,6 +197,104 @@ export class D1StoryDecisionRepository implements StoryDecisionRepository {
     }
   }
 
+  async listPending(input: {
+    userId: string;
+    projectId?: string;
+    storyId?: string;
+  }): Promise<Result<PendingDecision[], StoryDecisionRepositoryError>> {
+    try {
+      const scope =
+        input.projectId && input.storyId
+          ? " AND d.project_id = ?2 AND d.story_id = ?3"
+          : "";
+      const rows = await this.db
+        .prepare(
+          `${PENDING}${scope} ORDER BY datetime(d.created_at), d.project_id, d.number`,
+        )
+        .bind(input.userId, ...(scope ? [input.projectId, input.storyId] : []))
+        .all<PendingRow>();
+      return ok(
+        rows.results.map((row) => ({
+          ...toDecision(row),
+          projectId: row.project_id,
+          storyTitle: row.story_title,
+          storyStatus: row.story_status,
+          isAssignedToMe: row.is_assigned_to_me === 1,
+        })),
+      );
+    } catch {
+      return err(STORY_DECISION_REPOSITORY_ERROR);
+    }
+  }
+
+  async answer(
+    input: Parameters<StoryDecisionRepository["answer"]>[0],
+  ): Promise<Result<boolean, StoryDecisionRepositoryError>> {
+    const { comment, actor } = input;
+    const now = comment.createdAt;
+    try {
+      // One transaction. Each insert runs only when the statement before it
+      // changed a row.
+      const update = this.db
+        .prepare(
+          `UPDATE story_decisions SET status = 'answered', answer_json = ?, answered_by_user_id = ?, answered_at = ?, updated_at = ?
+           WHERE project_id = ? AND number = ? AND status IN ('open', 'answered')
+             AND EXISTS (SELECT 1 FROM stories s WHERE s.id = story_decisions.story_id AND s.archived_at IS NULL)`,
+        )
+        .bind(
+          JSON.stringify(input.answer),
+          actor.userId,
+          now,
+          now,
+          input.projectId,
+          input.number,
+        );
+      const activity = this.activity(
+        "decision_answered",
+        actor,
+        now,
+        "WHERE project_id = ? AND number = ? AND changes() = 1",
+        input.projectId,
+        input.number,
+      );
+      const insertComment = this.db
+        .prepare(
+          `INSERT INTO story_timeline_entries (id, project_id, story_id, entry_type, actor_user_id, actor_name, agent_name, actor_channel, api_key_name, body, created_at, updated_at)
+           SELECT ?, project_id, story_id, 'comment', ?, ?, ?, ?, ?, ?, ?, ?
+           FROM story_decisions WHERE project_id = ? AND number = ? AND changes() = 1`,
+        )
+        .bind(
+          comment.id,
+          actor.userId,
+          actor.name,
+          this.origin.agentName,
+          this.origin.channel,
+          this.origin.apiKeyName,
+          comment.body,
+          now,
+          now,
+          input.projectId,
+          input.number,
+        );
+      const notifications = comment.notifications.map((n) =>
+        this.notification(
+          n,
+          "SELECT 1 FROM story_timeline_entries WHERE id = ?",
+          comment.id,
+        ),
+      );
+      const [updated] = await this.db.batch([
+        update,
+        activity,
+        insertComment,
+        ...notifications,
+      ]);
+      return ok(updated?.meta.changes === 1);
+    } catch {
+      return err(STORY_DECISION_REPOSITORY_ERROR);
+    }
+  }
+
   async transition(
     input: Parameters<StoryDecisionRepository["transition"]>[0],
   ): Promise<Result<boolean, StoryDecisionRepositoryError>> {
@@ -226,6 +327,32 @@ export class D1StoryDecisionRepository implements StoryDecisionRepository {
     } catch {
       return err(STORY_DECISION_REPOSITORY_ERROR);
     }
+  }
+
+  /** Saves the notification only when the row that caused it was saved. */
+  private notification(n: CreateNotificationInput, exists: string, id: string) {
+    return this.db
+      .prepare(
+        `INSERT OR IGNORE INTO notifications (id, project_id, recipient_user_id, actor_user_id, actor_name, story_id, story_title_snapshot, invitation_id, kind, message, source_type, source_id, dedupe_key, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (${exists})`,
+      )
+      .bind(
+        n.id,
+        n.projectId,
+        n.recipientUserId,
+        n.actorUserId,
+        n.actorName,
+        n.storyId,
+        n.storyTitleSnapshot,
+        n.invitationId,
+        n.kind,
+        n.message,
+        n.sourceType,
+        n.sourceId,
+        n.dedupeKey,
+        n.createdAt,
+        n.updatedAt,
+        id,
+      );
   }
 
   private activity(

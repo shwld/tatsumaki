@@ -133,6 +133,9 @@
               "isBlocking": {
                 "type": "boolean"
               },
+              "isAwaitingDecision": {
+                "type": "boolean"
+              },
               "blockingStories": {
                 "type": "array",
                 "items": {

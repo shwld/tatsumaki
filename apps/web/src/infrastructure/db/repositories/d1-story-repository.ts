@@ -555,8 +555,10 @@ function isIceboxStoryInput(input: CreateStoryInput): boolean {
 
 export class D1StoryRepository implements StoryRepository {
   private readonly db: DbClient;
+  private readonly d1: D1Database;
 
   constructor(d1: D1Database) {
+    this.d1 = d1;
     this.db = createDb(d1);
   }
 
@@ -808,7 +810,24 @@ export class D1StoryRepository implements StoryRepository {
       blockerRows.push(...rows);
     }
 
+    await this.markAwaitingDecisions(stories);
     return this.attachStoryRelations(stories, blockerRows, relationByStoryId);
+  }
+
+  private async markAwaitingDecisions(stories: Story[]): Promise<void> {
+    const byId = new Map(stories.map((story) => [story.id, story]));
+    for (const chunk of chunkArray([...byId.keys()], D1_MAX_BIND_PARAMS)) {
+      const rows = await this.d1
+        .prepare(
+          `SELECT DISTINCT story_id FROM story_decisions WHERE status = 'open' AND story_id IN (${chunk.map(() => "?").join(", ")})`,
+        )
+        .bind(...chunk)
+        .all<{ story_id: string }>();
+      for (const row of rows.results) {
+        const story = byId.get(row.story_id);
+        if (story) story.isAwaitingDecision = true;
+      }
+    }
   }
 
   private async enrichSummaryBlockFlags(stories: Story[]): Promise<Story[]> {
@@ -857,6 +876,7 @@ export class D1StoryRepository implements StoryRepository {
         !isResolvedStoryStatus(story.status) &&
         blockingStoryIds.has(story.id);
     }
+    await this.markAwaitingDecisions(stories);
     return stories;
   }
 
@@ -937,6 +957,7 @@ export class D1StoryRepository implements StoryRepository {
       ...relatedIds,
     ]);
     relationByStoryId.set(id, toStoryRelation(story));
+    await this.markAwaitingDecisions([story]);
 
     return this.attachStoryRelations(
       [story],

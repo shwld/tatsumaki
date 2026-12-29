@@ -56,6 +56,57 @@ const mockDashboard = {
       projectId: "project-2",
     },
   ],
+  decisions: [
+    {
+      number: 1,
+      projectId: "project-1",
+      storyId: "story-2",
+      storyNumber: 2,
+      storyTitle: "Set up authentication",
+      storyStatus: "Started",
+      isAssignedToMe: false,
+      status: "open",
+      question: "Which sign-in method comes first?",
+      context: "Both work with the current setup.",
+      components: [
+        {
+          type: "choice",
+          id: "method",
+          label: "Method",
+          multiple: false,
+          required: true,
+          allowOther: true,
+          options: [
+            {
+              id: "google",
+              label: "Google",
+              description: "No passwords to keep",
+              recommended: true,
+            },
+            {
+              id: "email",
+              label: "Email link",
+              description: null,
+              recommended: false,
+            },
+          ],
+        },
+        {
+          type: "text",
+          id: "note",
+          label: "Note",
+          required: false,
+          multiline: true,
+          maxLength: 2000,
+        },
+      ],
+      answer: null,
+      agentName: "codex",
+      acknowledgedAt: null,
+      createdAt: "2026-06-04T00:00:00.000Z",
+      updatedAt: "2026-06-04T00:00:00.000Z",
+    },
+  ],
 };
 
 async function openDashboard(page: Page, theme: ThemeVariant) {
