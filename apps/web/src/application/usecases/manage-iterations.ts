@@ -600,9 +600,9 @@ export function calculateVelocity(
   iterations: Iteration[],
   options?: CalculateVelocityOptions,
 ): number {
-  const todayIso = options?.todayIso ?? new Date().toISOString().slice(0, 10);
+  const today = options?.todayIso ?? todayIso();
   const recent = iterations
-    .filter((it) => it.endDate <= todayIso)
+    .filter((it) => it.endDate <= today)
     .sort((a, b) => b.endDate.localeCompare(a.endDate))
     .slice(0, VELOCITY_ITERATION_COUNT);
   const totalPoints = recent.reduce((sum, it) => sum + it.totalPoints, 0);

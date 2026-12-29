@@ -74,6 +74,20 @@ describe("calculateVelocity", () => {
     }
   });
 
+  it("takes today in Japan time by default", () => {
+    vi.useFakeTimers();
+    // 00:00 on 2026-04-14 in Japan, still the 13th in UTC.
+    vi.setSystemTime(new Date("2026-04-13T15:00:00Z"));
+    try {
+      const iterations = [
+        makeIteration({ endDate: "2026-04-14", totalPoints: 12 }),
+      ];
+      expect(calculateVelocity(iterations)).toBe(12);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not change while the current iteration runs", () => {
     const iterations = [
       makeIteration({
