@@ -45,6 +45,12 @@ const server = http.createServer((request, response) => {
       headers: request.headers,
     },
     (answer) => {
+      // The browser may have dropped the request already. Bun's pipeline then
+      // throws instead of calling back, which would take the proxy down.
+      if (response.destroyed) {
+        answer.destroy();
+        return;
+      }
       response.writeHead(answer.statusCode ?? 502, answer.rawHeaders);
       pipeline(answer, response, () => {});
     },
