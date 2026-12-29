@@ -1,14 +1,15 @@
 # Project Page Layout
 
 ## 目的
-プロジェクト一覧（`/projects`）と `/projects/:projectId/*` 配下の画面で、ヘッダ（Layout + ProjectNav）直下の枠・見出しを統一する。
+プロジェクト一覧（`/projects`）と `/projects/:projectId/*` 配下の画面で、ヘッダ（Layout + ProjectNav）直下の枠を統一する。
 
 ## 基準レイアウト
 
 - 基準は stories / history（story #325）。共通コンポーネント `ProjectPage`（`apps/web/src/client/components/project-page.tsx`）を使う
 - ヘッダ直下に背景カード・灰背景無しでコンテンツを置く（ページ枠は `px-4 py-6`）
-- 見出し h1 は `text-xl font-semibold text-gray-900`、下余白 `mb-6`
-- アクション領域は見出しと同じ行の右側に置く（`actions`）
+- ページタイトルは画面に出さず、今いる画面はメニューのハイライトで示す（[画面づくりの方針](web-ui-style.md#画面づくりの方針) 3）。`ProjectPage` に `hideTitle` を指定すると、h1 は支援技術向けに `sr-only` で残り、ページ枠の余白が詰まる。ブラウザのタイトルは `PageTitle` が出す
+- `hideTitle` を指定していない画面は以前の見た目（画面に h1 を出す）のままで、story #584 で切り替える
+- アクション領域（`actions`）は右側に置く。見出しを出す画面では見出しと同じ行になる
 - ローディング / エラー / 空状態も `ProjectPage` の本文内に置く
 
 ## 本文の幅と配置（story #501）

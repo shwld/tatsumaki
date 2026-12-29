@@ -4,6 +4,19 @@ import { describe, expect, it } from "vitest";
 import { ProjectPage } from "./project-page";
 
 describe("ProjectPage", () => {
+  it("can keep the heading for assistive technology only", () => {
+    render(
+      <ProjectPage title="Sample" hideTitle>
+        <p>body</p>
+      </ProjectPage>,
+    );
+
+    expect(screen.getByRole("heading", { name: "Sample" })).toHaveClass(
+      "sr-only",
+    );
+    expect(screen.getByRole("main")).toHaveClass("py-2");
+  });
+
   it("renders heading and body in a full-width main", () => {
     render(
       <ProjectPage title="Sample">

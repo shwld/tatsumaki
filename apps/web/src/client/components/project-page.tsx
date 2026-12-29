@@ -5,6 +5,8 @@ type ProjectPageProps = {
   title: string;
   actions?: ReactNode;
   width?: ContentWidth;
+  /** Keeps the h1 for assistive technology only, and tightens the frame. */
+  hideTitle?: boolean;
   children: ReactNode;
 };
 
@@ -12,8 +14,21 @@ export function ProjectPage({
   title,
   actions,
   width = "readable",
+  hideTitle = false,
   children,
 }: ProjectPageProps) {
+  if (hideTitle) {
+    return (
+      <main className="px-2 py-2">
+        <div className={CONTENT_WIDTH_CLASS[width]}>
+          <h1 className="sr-only">{title}</h1>
+          {actions}
+          {children}
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="px-4 py-6">
       <div className={CONTENT_WIDTH_CLASS[width]}>

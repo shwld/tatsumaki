@@ -78,9 +78,17 @@ export function ProjectListScreen() {
       title={t("projectListScreen.title")}
       actions={
         showCreateAction ? (
-          <Link className={buttonClassName()} to="/projects/new">
-            {t("projectListScreen.newProject")}
-          </Link>
+          <>
+            <Link
+              className="ui-link ui-focus ui-hit-target inline-flex items-center text-sm"
+              to="/agent-dashboard"
+            >
+              {t("projectListScreen.agentDashboard")}
+            </Link>
+            <Link className={buttonClassName()} to="/projects/new">
+              {t("projectListScreen.newProject")}
+            </Link>
+          </>
         ) : null
       }
     >

@@ -175,6 +175,10 @@ describe("ProjectListScreen", () => {
     expect(
       screen.getByRole("link", { name: "新規プロジェクト" }),
     ).toHaveAttribute("href", "/projects/new");
+    expect(screen.getByRole("link", { name: "エージェント" })).toHaveAttribute(
+      "href",
+      "/agent-dashboard",
+    );
   });
 
   it("does not offer the header create action while loading", async () => {
