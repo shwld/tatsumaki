@@ -831,9 +831,12 @@
               },
               "answeredAt": {
                 "type": "string"
+              },
+              "revision": {
+                "type": "integer"
               }
             },
-            "required": ["values", "answeredBy", "answeredAt"],
+            "required": ["values", "answeredBy", "answeredAt", "revision"],
             "nullable": true
           },
           "agentName": {
@@ -3913,6 +3916,21 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Answer received",

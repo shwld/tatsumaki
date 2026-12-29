@@ -119,6 +119,7 @@ const DecisionSchema = z
           name: z.string().nullable(),
         }),
         answeredAt: z.string(),
+        revision: z.number().int(),
       })
       .nullable(),
     agentName: z.string().nullable(),
@@ -207,7 +208,23 @@ export function registerDecisionOpenApi(app: OpenAPIHono) {
         operationId,
         method: "post",
         path: `${PROJECT}/decisions/{number}/${action}`,
-        request: { params: DecisionParamsSchema },
+        request: {
+          params: DecisionParamsSchema,
+          ...(action === "ack"
+            ? {
+                body: {
+                  required: false,
+                  content: {
+                    "application/json": {
+                      schema: z.object({
+                        revision: z.number().int().optional(),
+                      }),
+                    },
+                  },
+                },
+              }
+            : {}),
+        },
         responses: {
           200: json(description, DecisionResponseSchema),
           ...denied,

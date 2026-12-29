@@ -74,6 +74,7 @@ const ANSWERED: PendingDecision = {
     },
     answeredBy: { userId: "me", name: "me" },
     answeredAt: "2026-01-02T00:00:00.000Z",
+    revision: 1,
   },
 };
 

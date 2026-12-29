@@ -27,6 +27,7 @@ type Row = {
   answered_by_user_id: string | null;
   answered_by_name: string | null;
   answered_at: string | null;
+  answer_revision: number;
   agent_name: string | null;
   acknowledged_at: string | null;
   created_at: string;
@@ -35,14 +36,14 @@ type Row = {
 
 const SELECT = `SELECT d.number, d.story_id, s.story_number, d.status, d.question, d.context,
   d.form_json, d.answer_json, d.answered_by_user_id, u.display_name AS answered_by_name,
-  d.answered_at, d.agent_name, d.acknowledged_at, d.created_at, d.updated_at
+  d.answered_at, d.answer_revision, d.agent_name, d.acknowledged_at, d.created_at, d.updated_at
   FROM story_decisions d
   JOIN stories s ON s.id = d.story_id
   LEFT JOIN users u ON u.id = d.answered_by_user_id`;
 
 const PENDING = `SELECT d.number, d.story_id, s.story_number, d.status, d.question, d.context,
   d.form_json, d.answer_json, d.answered_by_user_id, u.display_name AS answered_by_name,
-  d.answered_at, d.agent_name, d.acknowledged_at, d.created_at, d.updated_at,
+  d.answered_at, d.answer_revision, d.agent_name, d.acknowledged_at, d.created_at, d.updated_at,
   d.project_id, s.title AS story_title, s.status AS story_status,
   EXISTS (SELECT 1 FROM story_owners o WHERE o.story_id = s.id AND o.user_id = ?1) AS is_assigned_to_me
   FROM project_members me
@@ -82,6 +83,7 @@ function toDecision(row: Row): StoryDecision {
               name: row.answered_by_name,
             },
             answeredAt: row.answered_at,
+            revision: row.answer_revision,
           }
         : null,
     agentName: row.agent_name,
@@ -237,7 +239,8 @@ export class D1StoryDecisionRepository implements StoryDecisionRepository {
       // changed a row.
       const update = this.db
         .prepare(
-          `UPDATE story_decisions SET status = 'answered', answer_json = ?, answered_by_user_id = ?, answered_at = ?, updated_at = ?
+          `UPDATE story_decisions SET status = 'answered', answer_json = ?, answered_by_user_id = ?, answered_at = ?, updated_at = ?,
+             answer_revision = answer_revision + 1
            WHERE project_id = ? AND number = ? AND status IN ('open', 'answered')
              AND EXISTS (SELECT 1 FROM stories s WHERE s.id = story_decisions.story_id AND s.archived_at IS NULL)`,
         )
@@ -299,11 +302,17 @@ export class D1StoryDecisionRepository implements StoryDecisionRepository {
     input: Parameters<StoryDecisionRepository["transition"]>[0],
   ): Promise<Result<boolean, StoryDecisionRepositoryError>> {
     const now = new Date().toISOString();
+    const revisionGuard =
+      input.to !== "acknowledged"
+        ? ""
+        : input.revision === undefined
+          ? " AND answer_revision <= 1"
+          : " AND answer_revision = ?";
     try {
       const update = this.db
         .prepare(
           `UPDATE story_decisions SET status = ?, updated_at = ?, acknowledged_at = CASE WHEN ? = 'acknowledged' THEN ? ELSE acknowledged_at END
-           WHERE project_id = ? AND number = ? AND status IN (${input.from.map(() => "?").join(", ")})`,
+           WHERE project_id = ? AND number = ? AND status IN (${input.from.map(() => "?").join(", ")})${revisionGuard}`,
         )
         .bind(
           input.to,
@@ -313,6 +322,7 @@ export class D1StoryDecisionRepository implements StoryDecisionRepository {
           input.projectId,
           input.number,
           ...input.from,
+          ...(revisionGuard.endsWith("?") ? [input.revision] : []),
         );
       const activity = this.activity(
         `decision_${input.to}`,

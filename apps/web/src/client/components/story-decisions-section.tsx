@@ -29,7 +29,8 @@ export function StoryDecisionsSection({
       </h3>
       {data.decisions.map((decision) => (
         <DecisionCard
-          key={decision.number}
+          // Numbers repeat across projects, and a draft must not follow.
+          key={`${decision.projectId}:${decision.number}`}
           decision={decision}
           canAnswer={data.canAnswer && !readOnly}
         />

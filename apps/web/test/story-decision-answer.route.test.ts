@@ -122,11 +122,46 @@ describe("answering decisions on the Web", () => {
     expect(await comments()).toHaveLength(2);
     expect(await answeredActivities()).toBe(2);
 
-    await call()("acknowledge_decision", { number: 1 });
+    await call()("acknowledge_decision", { number: 1, revision: 2 });
     expect((await answer()).status).toBe(409);
     expect((await web("/agent-dashboard")).body.decisions).toEqual([]);
     expect(await comments()).toHaveLength(2);
     expect(await answeredActivities()).toBe(2);
+  });
+
+  it("does not mark a replaced answer as received unless it was read", async () => {
+    const token = await issueAccessToken();
+    const ack = async (body?: unknown) =>
+      (
+        await SELF.fetch(
+          `https://localhost/programmatic-api/v1/projects/${projectId}/decisions/1/ack`,
+          {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${token}`,
+              "content-type": "application/json",
+            },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          },
+        )
+      ).status;
+    const status = async () =>
+      (await call()("get_decision", { number: 1 })).json().decision.status;
+
+    expect((await answer()).body.decision.answer.revision).toBe(1);
+    // The agent has read revision 1, and then the person replaces it.
+    expect((await answer()).body.decision.answer.revision).toBe(2);
+    expect(await ack()).toBe(409);
+    expect(await ack({ revision: 1 })).toBe(409);
+    expect(await ack({ revision: "2" })).toBe(400);
+    expect(
+      (await call()("acknowledge_decision", { number: 1, revision: 1 }))
+        .isError,
+    ).toBe(true);
+    expect(await status()).toBe("answered");
+
+    expect(await ack({ revision: 2 })).toBe(200);
+    expect(await status()).toBe("acknowledged");
   });
 
   it("refuses a withdrawn decision and bad input", async () => {

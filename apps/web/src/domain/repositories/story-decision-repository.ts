@@ -83,6 +83,11 @@ export interface StoryDecisionRepository {
     number: number;
     from: DecisionStatus[];
     to: "acknowledged" | "cancelled";
+    /**
+     * The answer revision the agent read. Without it, only an answer that was
+     * never replaced can be acknowledged.
+     */
+    revision?: number;
     actor: DecisionActor;
   }): Promise<Result<boolean, StoryDecisionRepositoryError>>;
 }

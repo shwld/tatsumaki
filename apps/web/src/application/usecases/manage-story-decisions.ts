@@ -161,20 +161,36 @@ export async function changeStoryDecision(
     number: number;
     change: keyof typeof TRANSITIONS;
     actor: DecisionActor;
+    /** The answer revision the agent read; only for acknowledge. */
+    revision?: unknown;
   },
 ): Promise<Result<StoryDecision, DecisionError>> {
   const { from, to } = TRANSITIONS[input.change];
+  const { revision } = input;
+  if (
+    revision !== undefined &&
+    !(typeof revision === "number" && Number.isSafeInteger(revision))
+  ) {
+    return fail("invalid", "revision must be an integer");
+  }
   const changed = await decisions.transition({
     projectId: input.projectId,
     number: input.number,
     from: [...from],
     to,
+    revision,
     actor: input.actor,
   });
   if (changed.isErr()) return internal();
   const current = await getStoryDecision(decisions, input);
   if (current.isErr() || changed.value || current.value.status === to) {
     return current;
+  }
+  if (from.some((status) => status === current.value.status)) {
+    return fail(
+      "conflict",
+      "The answer was replaced. Read the decision again and acknowledge with its answer.revision",
+    );
   }
   return fail(
     "conflict",

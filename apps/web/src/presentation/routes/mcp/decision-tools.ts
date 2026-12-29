@@ -225,7 +225,7 @@ export function registerDecisionTools(
       "acknowledge_decision",
       "Acknowledge Decision",
       "acknowledge",
-      "Mark an answered decision as received, after you have read the answer.",
+      "Mark an answered decision as received, after you have read the answer. Pass the answer.revision you read; without it a replaced answer is refused.",
     ],
     [
       "cancel_decision",
@@ -243,15 +243,19 @@ export function registerDecisionTools(
         inputSchema: z.object({
           projectId: projectIdField,
           number: numberField,
+          ...(change === "acknowledge"
+            ? { revision: numberField.optional() }
+            : {}),
         }),
       },
-      async ({ projectId, number }) =>
+      async ({ projectId, number, revision }) =>
         withWriter(projectId, async () =>
           respond(
             await changeStoryDecision(decisions, {
               projectId,
               number,
               change,
+              revision,
               actor: decisionActor,
             }),
           ),

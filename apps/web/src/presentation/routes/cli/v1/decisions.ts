@@ -130,7 +130,19 @@ for (const [path, change] of [
       if (!membership.ok) return membership.response;
       const number = toNumber(c.req.param("number") ?? "");
       if (number === null) return c.json({ error: "Decision not found" }, 404);
+      // The body is optional: older clients send none.
+      let revision: unknown;
+      const text = await c.req.text();
+      if (text.trim()) {
+        try {
+          revision = (JSON.parse(text) as { revision?: unknown } | null)
+            ?.revision;
+        } catch {
+          return c.json({ error: "Invalid JSON body" }, 400);
+        }
+      }
       const result = await changeStoryDecision(repositoryOf(c), {
+        revision,
         projectId,
         number,
         change,
