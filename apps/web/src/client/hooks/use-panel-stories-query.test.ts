@@ -1005,4 +1005,70 @@ describe("usePanelStoriesQuery", () => {
       ]);
     });
   });
+
+  it("loads the next page again when a status change cancels it", async () => {
+    const [backlog] = structuredClone(BASE_STORIES) as Story[];
+    let nextPageRequests = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const params = new URL(String(input), "http://localhost").searchParams;
+        const isBacklog = params.get("statuses") === "Unstarted,Rejected";
+        const offset = Number(params.get("offset"));
+        if (isBacklog && offset === 1) {
+          nextPageRequests += 1;
+          // The first request for the next page never answers.
+          if (nextPageRequests === 1) await new Promise(() => {});
+        }
+        const stories = !isBacklog
+          ? []
+          : [offset === 0 ? backlog : { ...backlog, id: "story-next" }];
+        return Response.json({
+          stories,
+          pagination: {
+            total: isBacklog ? 2 : 0,
+            hasNext: isBacklog && offset === 0,
+            nextOffset: isBacklog && offset === 0 ? 1 : null,
+          },
+        });
+      }),
+    );
+
+    const { result } = renderHook(
+      () =>
+        usePanelStoriesQuery({
+          projectId: PROJECT_ID,
+          currentIterationId: CURRENT_ITERATION_ID,
+          filters: {
+            searchQuery: "",
+            activeOwners: [],
+            activeLabelIds: [],
+            activeTypes: [],
+          },
+          enabled: true,
+        }),
+      { wrapper: createHookWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(result.current.panels.Backlog.hasNextPage).toBe(true);
+    });
+    act(() => {
+      void result.current.panels.Backlog.fetchNextPage();
+    });
+    await waitFor(() => expect(nextPageRequests).toBe(1));
+
+    await act(async () => {
+      const resume = await result.current.cancelPanels();
+      resume();
+    });
+
+    await waitFor(() => {
+      expect(result.current.panels.Backlog.stories.map((s) => s.id)).toEqual([
+        backlog.id,
+        "story-next",
+      ]);
+    });
+    expect(nextPageRequests).toBe(2);
+  });
 });

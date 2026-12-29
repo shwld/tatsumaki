@@ -109,3 +109,19 @@ it("does not treat bottom clamping from a larger viewport as upward scrolling", 
   scroll("first", 720);
   expect(header).toHaveAttribute("data-hidden", "false");
 });
+
+// Accepting a story moves its row, and the browser scrolls to keep the rows in
+// view. Hiding the header for that scroll would move every row.
+it("keeps the header when the panel scrolls because its rows changed", () => {
+  const header = setup();
+  scroll("first", 120);
+  scroll("first", 100);
+  expect(header).toHaveAttribute("data-hidden", "false");
+
+  screen.getByTestId("first").appendChild(document.createElement("div"));
+  scroll("first", 160);
+  expect(header).toHaveAttribute("data-hidden", "false");
+
+  scroll("first", 200);
+  expect(header).toHaveAttribute("data-hidden", "true");
+});

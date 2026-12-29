@@ -852,19 +852,52 @@ export function usePanelStoriesQuery({
     );
   };
 
+  /**
+   * Cancels in-flight fetches so that they cannot overwrite an optimistic
+   * update. A canceled next page is lost, so call the returned function after
+   * the update to load it again.
+   */
   const cancelPanels = async ({ panels }: PanelSelectionInput = {}) => {
-    if (!projectId) return;
+    if (!projectId) return () => {};
     const targetPanels =
       panels && panels.length > 0 ? Array.from(new Set(panels)) : ALL_PANELS;
-    await Promise.all(
-      targetPanels.flatMap((panel) => {
-        const keys =
-          panel === "Current"
-            ? [panelQueryMap[panel], currentAcceptedQueryKey]
-            : [panelQueryMap[panel]];
-        return keys.map((queryKey) => queryClient.cancelQueries({ queryKey }));
-      }),
+    const queries = {
+      Done: done,
+      Current: current,
+      CurrentAccepted: currentAccepted,
+      Backlog: backlog,
+      Icebox: icebox,
+    };
+    const targets = targetPanels.flatMap((panel) =>
+      panel === "Current" ? (["Current", "CurrentAccepted"] as const) : [panel],
     );
+    const interrupted = targets.filter((target) => {
+      const state = queryClient.getQueryState(
+        target === "CurrentAccepted"
+          ? currentAcceptedQueryKey
+          : panelQueryMap[target],
+      );
+      return (
+        state?.fetchStatus === "fetching" &&
+        state.fetchMeta?.fetchMore?.direction === "forward"
+      );
+    });
+    await Promise.all(
+      targets.map((target) =>
+        queryClient.cancelQueries({
+          queryKey:
+            target === "CurrentAccepted"
+              ? currentAcceptedQueryKey
+              : panelQueryMap[target],
+          exact: true,
+        }),
+      ),
+    );
+    return () => {
+      for (const target of interrupted) {
+        void queries[target].fetchNextPage();
+      }
+    };
   };
 
   const snapshotPanels = ({

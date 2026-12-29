@@ -246,7 +246,9 @@ export function useStoryMutations({
           story.iterationId !== currentIterationId);
       const clearIcebox = shouldClearIceboxForStatus(story, nextStatus);
 
-      await panelQueries.cancelPanels({ panels: ALL_PANELS });
+      const resumeNextPages = await panelQueries.cancelPanels({
+        panels: ALL_PANELS,
+      });
       const snapshot = panelQueries.snapshotPanels({ panels: ALL_PANELS });
       if (!hasNewerPendingStatus?.()) {
         panelQueries.applyStoryUpdate({
@@ -260,6 +262,7 @@ export function useStoryMutations({
           isIcebox: clearIcebox ? false : story.isIcebox,
         });
       }
+      resumeNextPages?.();
       return { snapshot };
     },
     onError: (error, _variables, context) => {
@@ -489,7 +492,9 @@ export function useStoryMutations({
       return Array.isArray(data.stories) ? data.stories : [];
     },
     onMutate: async ({ stories, status, currentIterationId }) => {
-      await panelQueries.cancelPanels({ panels: ALL_PANELS });
+      const resumeNextPages = await panelQueries.cancelPanels({
+        panels: ALL_PANELS,
+      });
       const snapshot = panelQueries.snapshotPanels({ panels: ALL_PANELS });
       panelQueries.applyStoriesUpdate(
         stories.map((story) => ({
@@ -504,6 +509,7 @@ export function useStoryMutations({
               : story.iterationId,
         })),
       );
+      resumeNextPages?.();
       return { snapshot };
     },
     onError: (error, _variables, context) => {
