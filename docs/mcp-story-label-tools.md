@@ -1,6 +1,6 @@
 # MCP のストーリー・ラベル操作
 
-MCP server（`/programmatic-api/mcp`）のツールと `tm` コマンドの対応。権限、プロジェクトの書き込み制限、入力の検証は CLI と同じ。
+MCP server（`/programmatic-api/mcp`）のツールと `tm` コマンドの対応。権限、プロジェクトの書き込み制限、入力の検証は CLI と同じ。viewer は読むだけで、ストーリーの作成・更新・ステータス変更・並べ替え・コメント・blocker・アーカイブは MCP、`tm`、Web のどこからも拒否する。
 
 ツールはすべて `projectId` を取る。ストーリーは `storyNumber`（`42` または `"#42"`）か `storyId` のどちらかで指定する。
 

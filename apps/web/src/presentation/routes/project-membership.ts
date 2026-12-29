@@ -36,3 +36,22 @@ export async function requireProjectMembership(
 
   return { ok: true, member: memberResult.value, repository };
 }
+
+/**
+ * For routes that change data: viewers are read-only. Membership is checked
+ * first, so a non-member gets the same answer as on a read.
+ */
+export async function requireProjectEditor(
+  c: Context<Env>,
+  projectId: string,
+  viewerMessage = "Viewers cannot change stories",
+) {
+  const membership = await requireProjectMembership(c, projectId);
+  if (membership.ok && membership.member.role === "viewer") {
+    return {
+      ok: false as const,
+      response: c.json({ error: viewerMessage }, 403),
+    };
+  }
+  return membership;
+}

@@ -136,18 +136,11 @@ function createMcpServer({
           projectId,
           currentUser.id,
           env,
+          archived
+            ? "Viewers cannot archive stories."
+            : "Viewers cannot restore stories.",
         );
         if (!access.ok) return access.response;
-        if (access.member.role === "viewer")
-          return {
-            content: [
-              {
-                type: "text" as const,
-                text: "Viewers cannot archive stories.",
-              },
-            ],
-            isError: true,
-          };
         const repository = new D1StoryRepository(db);
         const resolved = await resolveMcpStoryId(
           repository,
@@ -465,6 +458,7 @@ function createMcpServer({
         projectId,
         currentUser.id,
         env,
+        "Viewers cannot change stories",
       );
 
       if (!access.ok) {
@@ -560,6 +554,7 @@ function createMcpServer({
         projectId,
         currentUser.id,
         env,
+        "Viewers cannot change stories",
       );
 
       if (!access.ok) {
@@ -706,6 +701,7 @@ function createMcpServer({
         projectId,
         currentUser.id,
         env,
+        "Viewers cannot change stories",
       );
 
       if (!access.ok) {
@@ -815,6 +811,7 @@ function createMcpServer({
         projectId,
         currentUser.id,
         env,
+        "Viewers cannot change stories",
       );
 
       if (!access.ok) {
@@ -983,6 +980,7 @@ function createMcpServer({
         projectId,
         currentUser.id,
         env,
+        "Viewers cannot change stories",
       );
 
       if (!access.ok) {

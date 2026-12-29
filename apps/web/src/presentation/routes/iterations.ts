@@ -20,7 +20,10 @@ import { ITERATION_NOT_FOUND_ERROR } from "../../domain/repositories/iteration-r
 import { STORY_ARCHIVED_ERROR } from "../../domain/repositories/story-repository";
 import { D1IterationRepository } from "../../infrastructure/db/repositories/d1-iteration-repository";
 import type { Env } from "../../index";
-import { requireProjectMembership } from "./project-membership";
+import {
+  requireProjectEditor,
+  requireProjectMembership,
+} from "./project-membership";
 
 export const iterationsRoute = new Hono<Env>();
 
@@ -55,7 +58,11 @@ iterationsRoute.post(
   "/projects/:projectId/iterations/:iterationId/stories",
   async (c) => {
     const projectId = c.req.param("projectId");
-    const membership = await requireProjectMembership(c, projectId);
+    const membership = await requireProjectEditor(
+      c,
+      projectId,
+      "Viewers cannot change story iterations",
+    );
     if (!membership.ok) {
       return membership.response;
     }
@@ -106,7 +113,11 @@ iterationsRoute.patch(
   "/projects/:projectId/iterations/:iterationNumber/override",
   async (c) => {
     const projectId = c.req.param("projectId");
-    const membership = await requireProjectMembership(c, projectId);
+    const membership = await requireProjectEditor(
+      c,
+      projectId,
+      "Viewers cannot change iterations",
+    );
     if (!membership.ok) {
       return membership.response;
     }
@@ -219,7 +230,11 @@ iterationsRoute.delete(
   "/projects/:projectId/iterations/:iterationNumber/override",
   async (c) => {
     const projectId = c.req.param("projectId");
-    const membership = await requireProjectMembership(c, projectId);
+    const membership = await requireProjectEditor(
+      c,
+      projectId,
+      "Viewers cannot change iterations",
+    );
     if (!membership.ok) {
       return membership.response;
     }
@@ -250,7 +265,11 @@ iterationsRoute.delete(
   "/projects/:projectId/iterations/:iterationId/stories/:storyId",
   async (c) => {
     const projectId = c.req.param("projectId");
-    const membership = await requireProjectMembership(c, projectId);
+    const membership = await requireProjectEditor(
+      c,
+      projectId,
+      "Viewers cannot change story iterations",
+    );
     if (!membership.ok) {
       return membership.response;
     }

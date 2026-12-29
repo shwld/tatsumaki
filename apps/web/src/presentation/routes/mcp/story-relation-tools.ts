@@ -82,6 +82,7 @@ export function registerStoryRelationTools(
           args.projectId,
           currentUser.id,
           env,
+          "Viewers cannot change stories",
         );
         if (!access.ok) return access.response;
         const story = await resolveMcpStoryId(
