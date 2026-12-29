@@ -28,6 +28,7 @@ import {
 import {
   STORY_OWNER_NOT_PROJECT_MEMBER_ERROR,
   STORY_REPOSITORY_ERROR,
+  ACCEPTANCE_REQUIRES_HUMAN_ERROR,
   STORY_STATUS_CHANGED_CONCURRENTLY_ERROR,
   STORY_ARCHIVED_ERROR,
   STORY_REQUESTER_NOT_PROJECT_MEMBER_ERROR,
@@ -75,6 +76,12 @@ type ErrorResponse = {
   status: 400 | 404 | 409 | 500;
 };
 
+type UpdateStoryErrorResponse = {
+  message: string;
+  status: ErrorResponse["status"] | 403;
+  code?: string;
+};
+
 export function toCreateStoryAtPlacementErrorResponse(
   error: CreateStoryAtPlacementError,
   placed: boolean,
@@ -94,7 +101,7 @@ export function toCreateStoryAtPlacementErrorResponse(
 
 export function toUpdateStoryAtPlacementErrorResponse(
   error: UpdateStoryAtPlacementError,
-): ErrorResponse {
+): UpdateStoryErrorResponse {
   if (
     error === STORY_MOVE_TARGET_NOT_FOUND_ERROR ||
     error === STORY_MOVE_ANCHOR_NOT_FOUND_ERROR ||
@@ -283,7 +290,7 @@ export function toCreateStoryErrorResponse(
 
 export function toUpdateStoryErrorResponse(
   error: UpdateStoryError,
-): ErrorResponse {
+): UpdateStoryErrorResponse {
   if (error === STORY_ARCHIVED_ERROR) {
     return { message: "Archived stories are read-only", status: 409 };
   }
@@ -380,6 +387,14 @@ export function toUpdateStoryErrorResponse(
 
   if (error === STORY_NOT_FOUND_ERROR) {
     return { message: "Story not found", status: 404 };
+  }
+
+  if (error === ACCEPTANCE_REQUIRES_HUMAN_ERROR) {
+    return {
+      message: "このプロジェクトでは accept は Web 画面で人が行います",
+      status: 403,
+      code: ACCEPTANCE_REQUIRES_HUMAN_ERROR,
+    };
   }
 
   if (error === STORY_STATUS_CHANGED_CONCURRENTLY_ERROR) {

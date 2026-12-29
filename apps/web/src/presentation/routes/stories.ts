@@ -485,6 +485,7 @@ storiesRoute.patch("/projects/:projectId/stories/bulk-status", async (c) => {
       projectId,
       storyIds: parsed.value.storyIds,
       status: parsed.value.status,
+      viaWebApp: true,
       actor: {
         id: c.get("currentUser").id,
         name: c.get("currentUser").email ?? c.get("currentUser").id,
@@ -500,8 +501,14 @@ storiesRoute.patch("/projects/:projectId/stories/bulk-status", async (c) => {
     if (result.error === EMPTY_STORY_IDS_FOR_STATUS_ERROR) {
       return c.json({ error: "storyIds must not be empty" }, 400);
     }
-    const response = toUpdateStoryErrorResponse(result.error);
-    return c.json({ error: response.message }, response.status);
+    const { status, ...response } = toUpdateStoryErrorResponse(result.error);
+    return c.json(
+      {
+        error: response.message,
+        ...(response.code && { code: response.code }),
+      },
+      status,
+    );
   }
 
   return c.json({ stories: result.value });
@@ -558,8 +565,14 @@ storiesRoute.patch("/projects/:projectId/stories/bulk-labels", async (c) => {
     if (result.error === EMPTY_LABELS_ERROR) {
       return c.json({ error: "labelIds must not be empty" }, 400);
     }
-    const response = toUpdateStoryErrorResponse(result.error);
-    return c.json({ error: response.message }, response.status);
+    const { status, ...response } = toUpdateStoryErrorResponse(result.error);
+    return c.json(
+      {
+        error: response.message,
+        ...(response.code && { code: response.code }),
+      },
+      status,
+    );
   }
 
   return c.json({ stories: result.value });
@@ -629,6 +642,7 @@ storiesRoute.patch("/projects/:projectId/stories/:storyNumber", async (c) => {
       id: beforeStoryResult.value.id,
       allowedStoryPoints,
       ...parsed.value,
+      viaWebApp: true,
     },
     {
       ensureCurrentIteration: d1EnsureCurrentIteration(c.env.DB),
@@ -638,8 +652,14 @@ storiesRoute.patch("/projects/:projectId/stories/:storyNumber", async (c) => {
   );
 
   if (result.isErr()) {
-    const response = toUpdateStoryErrorResponse(result.error);
-    return c.json({ error: response.message }, response.status);
+    const { status, ...response } = toUpdateStoryErrorResponse(result.error);
+    return c.json(
+      {
+        error: response.message,
+        ...(response.code && { code: response.code }),
+      },
+      status,
+    );
   }
 
   return c.json({ story: result.value });

@@ -444,6 +444,33 @@ mod tests {
     }
   }
 
+  #[tokio::test]
+  async fn project_get_reads_servers_with_and_without_the_acceptance_policy() {
+    use crate::application::ports::ProjectGateway;
+    use std::io::{Read, Write};
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    for (body, expected) in [
+      (r#"{"project":{"id":"p","name":"Old"}}"#, serde_json::json!({ "id": "p", "name": "Old" })),
+      (
+        r#"{"project":{"id":"p","name":"New","acceptancePolicy":"humans_only"}}"#,
+        serde_json::json!({ "id": "p", "name": "New", "acceptancePolicy": "humans_only" }),
+      ),
+    ] {
+      let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+      let base_url = format!("http://{}", listener.local_addr().unwrap());
+      let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut buffer = [0u8; 4096];
+        let _ = stream.read(&mut buffer).unwrap();
+        write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
+      });
+      let gateway = super::HttpProjectGateway { base_url };
+      let result = gateway.get_project("p", "token").await.unwrap();
+      assert_eq!(result.project, expected);
+      server.join().unwrap();
+    }
+  }
+
   fn empty_update() -> StoryUpdateInput {
     StoryUpdateInput {
       title: None,

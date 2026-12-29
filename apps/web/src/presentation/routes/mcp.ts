@@ -193,7 +193,7 @@ function createMcpServer({
       title: "Get Project",
       annotations: readOnlyToolAnnotations,
       description:
-        "Get a project's information from tatsumaki by its ID. Returns project name, settings (pointScaleType, sprintDurationDays, etc.), and the caller's role. Also verifies that the caller has access to this project.",
+        "Get a project's information from tatsumaki by its ID. Returns project name, settings (pointScaleType, sprintDurationDays, etc.), and the caller's role. When acceptancePolicy is humans_only, only a person in the web app can move a story to Accepted. Also verifies that the caller has access to this project.",
       inputSchema: z.object({
         projectId: z.string().min(1).describe("The project ID"),
       }),
@@ -861,7 +861,9 @@ function createMcpServer({
           content: [
             {
               type: "text" as const,
-              text: response.message,
+              text: response.code
+                ? `${response.code}: ${response.message}`
+                : response.message,
             },
           ],
           isError: true,

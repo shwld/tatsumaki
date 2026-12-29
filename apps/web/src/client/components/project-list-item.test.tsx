@@ -17,6 +17,7 @@ const project: Project = {
   estimateBugs: false,
   estimateChores: false,
   iterationStartDay: 1 as const,
+  acceptancePolicy: "anyone",
   currentUserRole: "owner" as const,
 };
 

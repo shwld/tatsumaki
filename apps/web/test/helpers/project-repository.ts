@@ -29,6 +29,7 @@ export function buildProject(overrides?: Partial<Project>): Project {
     estimateBugs: true,
     estimateChores: true,
     iterationStartDay: 1,
+    acceptancePolicy: "anyone",
     createdAt: "2026-03-06 00:00:00",
     updatedAt: "2026-03-06 00:00:00",
     ...overrides,

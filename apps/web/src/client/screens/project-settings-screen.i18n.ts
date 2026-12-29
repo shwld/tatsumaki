@@ -52,6 +52,14 @@ export const projectSettingsScreenJa = {
       bugs: "Bugの見積もりを有効にする",
       chores: "Choreの見積もりを有効にする",
     },
+    acceptance: {
+      title: "受け入れ（accept）",
+      humansOnly: "accept を人だけに限る",
+      description:
+        "オンにすると、ストーリーを Accepted にできるのは Web 画面からだけになります。MCP、tm、API キーからの accept は拒否します（Reject は制限しません）。",
+      limits:
+        "人も tm からは accept できなくなります。人のブラウザを操作するエージェントは、Web 画面の操作として扱われます。",
+    },
     iteration: {
       title: "イテレーション設定",
       description:
@@ -150,6 +158,14 @@ export const projectSettingsScreenEn = {
         "Choose whether Bug and Chore stories can have point estimates.",
       bugs: "Enable estimates for Bugs",
       chores: "Enable estimates for Chores",
+    },
+    acceptance: {
+      title: "Acceptance",
+      humansOnly: "Only people can accept",
+      description:
+        "When on, a story can be moved to Accepted only from the web app. Accepting through MCP, tm or an API key is refused. Rejecting is not restricted.",
+      limits:
+        "People cannot accept from tm either. An agent that drives a person's browser counts as the web app.",
     },
     iteration: {
       title: "Iteration settings",

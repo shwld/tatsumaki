@@ -48,6 +48,7 @@ export type Project = {
   pointScale?: number[];
   estimateBugs: boolean;
   estimateChores: boolean;
+  acceptancePolicy: "anyone" | "humans_only";
   iterationStartDay: IterationStartDay;
   currentUserRole?: "owner" | "member" | "viewer";
 };

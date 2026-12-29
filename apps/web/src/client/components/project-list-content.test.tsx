@@ -59,6 +59,7 @@ describe("ProjectListContent", () => {
               estimateBugs: true,
               estimateChores: true,
               iterationStartDay: 1,
+              acceptancePolicy: "anyone",
             },
             {
               id: "02",
@@ -72,6 +73,7 @@ describe("ProjectListContent", () => {
               estimateBugs: true,
               estimateChores: true,
               iterationStartDay: 1,
+              acceptancePolicy: "anyone",
             },
           ]}
           isLoading={false}

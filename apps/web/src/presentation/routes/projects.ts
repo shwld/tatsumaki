@@ -18,6 +18,7 @@ import {
   POINT_SCALE_TYPES,
   getPointScale,
   isValidIterationStartDay,
+  isAcceptancePolicy,
   isValidPointScaleType,
   isValidSprintDuration,
   isValidTimezone,
@@ -532,6 +533,7 @@ projectsRoute.patch("/projects/:projectId/settings", async (c) => {
     estimateChores?: unknown;
     sprintDurationDays?: unknown;
     iterationStartDay?: unknown;
+    acceptancePolicy?: unknown;
   };
 
   try {
@@ -544,6 +546,7 @@ projectsRoute.patch("/projects/:projectId/settings", async (c) => {
       estimateChores?: unknown;
       sprintDurationDays?: unknown;
       iterationStartDay?: unknown;
+      acceptancePolicy?: unknown;
     }>();
   } catch {
     return c.json({ error: "Invalid JSON body" }, 400);
@@ -579,6 +582,11 @@ projectsRoute.patch("/projects/:projectId/settings", async (c) => {
       ? body.iterationStartDay
       : undefined;
 
+  const { acceptancePolicy } = body;
+  if (acceptancePolicy !== undefined && !isAcceptancePolicy(acceptancePolicy)) {
+    return c.json({ error: "Invalid acceptance policy" }, 400);
+  }
+
   const beforeProjectResult = await membership.repository.findById(projectId);
   if (beforeProjectResult.isErr()) {
     return c.json({ error: "Failed to load project" }, 500);
@@ -596,7 +604,8 @@ projectsRoute.patch("/projects/:projectId/settings", async (c) => {
     estimateBugs === undefined &&
     estimateChores === undefined &&
     sprintDurationDays === undefined &&
-    iterationStartDay === undefined
+    iterationStartDay === undefined &&
+    acceptancePolicy === undefined
   ) {
     return c.json(
       {
@@ -616,6 +625,7 @@ projectsRoute.patch("/projects/:projectId/settings", async (c) => {
     estimateChores,
     sprintDurationDays,
     iterationStartDay,
+    acceptancePolicy,
   });
 
   if (updatedResult.isErr()) {

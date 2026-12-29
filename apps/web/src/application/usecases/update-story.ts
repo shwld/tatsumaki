@@ -12,6 +12,7 @@ import {
   type StoryStatus,
 } from "../../domain/entities/story";
 import {
+  ACCEPTANCE_REQUIRES_HUMAN_ERROR,
   STORY_STATUS_CHANGED_CONCURRENTLY_ERROR,
   type StoryPlacementTarget,
   type StoryRepository,
@@ -80,6 +81,7 @@ export type UpdateStoryError =
   | typeof INVALID_STORY_TYPE_ERROR
   | typeof RELEASE_DATE_REQUIRES_RELEASE_TYPE_ERROR
   | typeof INVALID_STORY_STATUS_ERROR
+  | typeof ACCEPTANCE_REQUIRES_HUMAN_ERROR
   | typeof INVALID_STORY_LABELS_ERROR
   | typeof INVALID_STORY_POINT_ERROR
   | typeof INVALID_STORY_OWNER_IDS_ERROR
@@ -227,6 +229,13 @@ export async function updateStory(
     /** What the person saw when deciding; a change since then rejects the write. */
     expected?: { status: string; statusRevision: number };
     allowedStoryPoints?: number[];
+    /**
+     * The request came through the web app's routes. Left out, it counts as an
+     * agent's, which a `humans_only` project does not let accept (ADR-0022).
+     */
+    viaWebApp?: boolean;
+    /** Set on the steps of a longer change that ends in an agent accepting. */
+    stepOfAgentAccept?: boolean;
     actor: StoryUpdateActor;
   },
   options: {
@@ -322,6 +331,21 @@ export async function updateStory(
     }
   }
 
+  const agentAccepts =
+    !input.viaWebApp &&
+    (input.stepOfAgentAccept === true || statusPath.includes("Accepted"));
+  // Checked before the first step, so a refused change leaves nothing behind.
+  // Every write of that change checks again.
+  if (agentAccepts) {
+    const policy = await repository.findAcceptancePolicy(input.projectId);
+    if (policy.isErr()) {
+      return err(policy.error);
+    }
+    if (policy.value === "humans_only") {
+      return err(ACCEPTANCE_REQUIRES_HUMAN_ERROR);
+    }
+  }
+
   if (statusPath.length > 1) {
     // Every other field goes with the first step: it is the only step that can
     // still be rejected for a reason other than the status, so a failure never
@@ -330,7 +354,7 @@ export async function updateStory(
     let stepResult = await updateStory(
       repository,
       activityRepository,
-      { ...input, status: firstStatus },
+      { ...input, status: firstStatus, stepOfAgentAccept: agentAccepts },
       options,
     );
     for (const nextStatus of restStatuses) {
@@ -345,6 +369,8 @@ export async function updateStory(
           id: input.id,
           status: nextStatus,
           actor: input.actor,
+          viaWebApp: input.viaWebApp,
+          stepOfAgentAccept: agentAccepts,
         },
         options,
       );
@@ -427,6 +453,7 @@ export async function updateStory(
           expectedStatus: currentResult.value.status,
         }
       : {}),
+    ...(agentAccepts ? { requireOpenAcceptance: true } : {}),
     ...(input.expected
       ? { expectedStatusRevision: input.expected.statusRevision }
       : {}),

@@ -127,7 +127,13 @@ export async function handleCliStoryUpdate(
 
   if (result.isErr()) {
     const response = toUpdateStoryAtPlacementErrorResponse(result.error);
-    return c.json({ error: response.message }, response.status);
+    return c.json(
+      {
+        error: response.message,
+        ...(response.code && { code: response.code }),
+      },
+      response.status,
+    );
   }
   return c.json({
     story: withStoryUrl(new URL(c.req.url).origin, result.value),

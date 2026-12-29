@@ -46,3 +46,11 @@ MCP server（`/programmatic-api/mcp`）のツールと `tm` コマンドの対�
 - ラベルは ID で指定する（[ADR-0013](adr/adr-0013-label-bound-epic-planning.md)）。名前からは `list_labels` で ID を調べる。
 - `update_story` の `isIcebox: false` は優先順位を変えない。`tm story update --no-icebox` と同じく先頭に置くには `placement: {"position": "top"}` を併せて指定する。
 - `list_stories` は件数の上限がなく、優先順位順で説明も返す。`tm story list` は既定 100 件（最大 500 件）で、パネルの表示順。
+
+## accept を人だけに限る設定
+
+プロジェクトの `acceptancePolicy` が `humans_only` のとき、ストーリーを Accepted にできるのは Web 画面だけになる（[ADR-0022](adr/adr-0022-agent-dashboard-and-decisions.md)）。`get_project`（`tm project get`）で事前に確認できる。
+
+- MCP、`tm`（OAuth と API キー）、API キー用の API からの accept は、403 とエラーコード `ACCEPTANCE_REQUIRES_HUMAN` で拒否する。MCP はエラー文の先頭にコードを付ける。途中の状態（Finished など）からの accept でも、状態は1段も進まない。
+- Reject とほかの状態変更は制限しない。
+- 設定を変えられるのは owner だけで、Web のプロジェクト設定画面から行う。

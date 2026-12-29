@@ -1,3 +1,4 @@
+import type { AcceptancePolicy } from "../entities/project";
 import type { Result } from "neverthrow";
 import type {
   INVALID_STORY_IS_ICEBOX_ERROR,
@@ -49,6 +50,8 @@ export type UpdateStoryInput = {
   expectedStatus?: StoryStatus;
   /** Also fails the write if the status changed and came back since it was seen. */
   expectedStatusRevision?: number;
+  /** Fails the write unless the project still lets agents accept (ADR-0022). */
+  requireOpenAcceptance?: boolean;
   storyPoint?: StoryPoint | null;
   /** Replaces the whole label set. */
   labelIds?: string[];
@@ -138,6 +141,9 @@ export const STORY_OWNER_NOT_PROJECT_MEMBER_ERROR =
   "STORY_OWNER_NOT_PROJECT_MEMBER_ERROR" as const;
 export const STORY_REQUESTER_NOT_PROJECT_MEMBER_ERROR =
   "STORY_REQUESTER_NOT_PROJECT_MEMBER_ERROR" as const;
+export const ACCEPTANCE_REQUIRES_HUMAN_ERROR =
+  "ACCEPTANCE_REQUIRES_HUMAN" as const;
+
 export const STORY_STATUS_CHANGED_CONCURRENTLY_ERROR =
   "STORY_STATUS_CHANGED_CONCURRENTLY_ERROR" as const;
 export const STORY_ARCHIVED_ERROR = "STORY_ARCHIVED_ERROR" as const;
@@ -156,12 +162,16 @@ export type StoryRepositoryError =
   | typeof STORY_EPIC_NOT_FOUND_ERROR
   | typeof STORY_PLACEMENT_ANCHOR_NOT_FOUND_ERROR
   | typeof STORY_PLACEMENT_ANCHOR_NOT_IN_BACKLOG_ERROR
+  | typeof ACCEPTANCE_REQUIRES_HUMAN_ERROR
   | typeof STORY_STATUS_CHANGED_CONCURRENTLY_ERROR
   | typeof STORY_ARCHIVED_ERROR
   | typeof STORY_LABEL_NOT_IN_PROJECT_ERROR
   | typeof INVALID_STORY_IS_ICEBOX_ERROR;
 
 export interface StoryRepository {
+  findAcceptancePolicy(
+    projectId: string,
+  ): Promise<Result<AcceptancePolicy, StoryRepositoryError>>;
   create(input: CreateStoryInput): Promise<Result<Story, StoryRepositoryError>>;
   findById(
     projectId: string,
