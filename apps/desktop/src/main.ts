@@ -10,6 +10,7 @@ let hostWindow: BrowserWindow | null = null;
 let settingsWindow: BrowserWindow | null = null;
 let allowedOrigin = "";
 let desktopIpcServer: DesktopIpcServer | null = null;
+let cancelPendingLoad: (() => void) | null = null;
 
 function isAllowedNavigation(url: string): boolean {
   try {
@@ -47,10 +48,27 @@ function sendToHost(channel: string, payload: unknown): void {
   hostWindow.webContents.send(channel, payload);
 }
 
-function loadHostUrl(baseUrl: string): void {
+/** Resolves false when the user chooses to stay on the current page. */
+function loadHostUrl(baseUrl: string): Promise<boolean> {
   const normalized = validateHttpsUrl(baseUrl).toString();
+  const previousOrigin = allowedOrigin;
   allowedOrigin = new URL(normalized).origin;
-  void hostWindow?.webContents.loadURL(normalized);
+  const contents = hostWindow?.webContents;
+  if (!contents) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    const cancel = () => {
+      cancelPendingLoad = null;
+      allowedOrigin = previousOrigin;
+      resolve(false);
+    };
+    cancelPendingLoad = cancel;
+    const finish = () => {
+      if (cancelPendingLoad === cancel) cancelPendingLoad = null;
+      resolve(true);
+    };
+    void contents.loadURL(normalized).then(finish, finish);
+  });
 }
 
 // Electron ignores a page's beforeunload warning unless the app asks itself.
@@ -67,6 +85,7 @@ function confirmBeforeUnload(window: BrowserWindow): void {
       cancelId: 1,
     });
     if (choice === 0) event.preventDefault();
+    else cancelPendingLoad?.();
   });
 }
 
@@ -170,14 +189,17 @@ function setApplicationMenu(): void {
 
 function registerSettingsIpc(): void {
   ipcMain.handle("settings:get-config", () => configStore.load());
-  ipcMain.handle("settings:set-base-url", (_, baseUrl: string) => {
+  ipcMain.handle("settings:set-base-url", async (_, baseUrl: string) => {
     const normalized = validateHttpsUrl(baseUrl).toString();
-    const saved = configStore.save({
+    const previous = configStore.load();
+    configStore.save({ ...previous, baseUrl: normalized });
+    if (await loadHostUrl(normalized)) return configStore.load();
+
+    const restored = configStore.save({
       ...configStore.load(),
-      baseUrl: normalized,
+      baseUrl: previous.baseUrl,
     });
-    loadHostUrl(saved.baseUrl);
-    return saved;
+    return { ...restored, cancelled: true };
   });
 }
 
@@ -236,6 +258,7 @@ app.on("window-all-closed", () => {
   }
 });
 
-app.on("before-quit", () => {
+// Not "before-quit": a quit that the user cancels must keep the server running.
+app.on("will-quit", () => {
   void desktopIpcServer?.stop();
 });

@@ -17,9 +17,9 @@ export function renderStoryMultiPanel(
     },
   });
 
-  const app = (
+  const app = (entry: string) => (
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[initialEntry]}>
+      <MemoryRouter initialEntries={[entry]}>
         <AuthErrorProvider>
           <ToastProvider>
             <Routes>
@@ -35,8 +35,8 @@ export function renderStoryMultiPanel(
   );
 
   return {
-    ...render(app),
+    ...render(app(initialEntry)),
     // Another board for the same app, as after navigating away and back.
-    reopen: () => render(app),
+    reopen: (entry = initialEntry) => render(app(entry)),
   };
 }

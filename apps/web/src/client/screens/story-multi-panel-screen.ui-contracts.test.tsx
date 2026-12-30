@@ -336,6 +336,25 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     expect(screen.queryByText("保存中")).toBeNull();
   });
 
+  it("does not add a story being saved to a board filtered without it", async () => {
+    const { statuses, respond } = deferredStatusPatches();
+    const view = renderStoryMultiPanel();
+    await click("Finish");
+    await click("Deliver");
+    view.unmount();
+
+    view.reopen(`/projects/${PROJECT_ID}/stories?q=unrelated`);
+    await waitFor(() => expect(panelRequests()).toBeGreaterThan(0));
+    await settle();
+    await respond("Finished");
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Delivered"]));
+    await settle();
+    expect(screen.queryByText("Current story")).toBeNull();
+    await respond("Delivered");
+    await settle();
+    expect(screen.queryByText("Current story")).toBeNull();
+  });
+
   it("shows Current/Backlog by default and keeps Done/Icebox hidden", async () => {
     vi.stubGlobal("fetch", createStoryMultiPanelFetchMock());
     renderStoryMultiPanel();

@@ -930,7 +930,7 @@ function ProjectStoryPanels() {
     if (isBootstrapping) return;
     statusSaveQueue.setHandlers({
       save: statusMutation.mutateAsync,
-      apply: panelQueries.applyStoryUpdate,
+      apply: panelQueries.applySavedStory,
       refetchAll: panelQueries.refetchAll,
       onFailure: (story, status, error, fromEarlierScreen) => {
         retryRequestRef.current = () => handleStatusChange(story, status);

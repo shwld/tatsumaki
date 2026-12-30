@@ -259,7 +259,7 @@ export function useStoryMutations({
       await panelQueries.cancelPanels({ panels: ALL_PANELS });
       const snapshot = panelQueries.snapshotPanels({ panels: ALL_PANELS });
       if (!hasNewerPendingStatus?.()) {
-        panelQueries.applyStoryUpdate({
+        panelQueries.applySavedStory({
           ...story,
           status: nextStatus,
           iterationId: shouldAssignCurrentIteration
@@ -282,7 +282,7 @@ export function useStoryMutations({
     onSuccess: (story, variables) => {
       setError(null);
       if (variables.hasNewerPendingStatus?.()) return;
-      panelQueries.applyStoryUpdate(story);
+      panelQueries.applySavedStory(story);
     },
     onSettled: () => {
       settleStatusSave();
