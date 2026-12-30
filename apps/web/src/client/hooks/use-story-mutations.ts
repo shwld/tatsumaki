@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -191,6 +192,14 @@ export function useStoryMutations({
     showToast("error", fallbackMessage);
   };
 
+  const pendingStatusSavesRef = useRef(0);
+  const settleStatusSave = () => {
+    pendingStatusSavesRef.current -= 1;
+    if (pendingStatusSavesRef.current === 0) {
+      void panelQueries.resumeInterruptedPages();
+    }
+  };
+
   const statusMutation = useMutation<
     Story,
     Error,
@@ -246,6 +255,7 @@ export function useStoryMutations({
           story.iterationId !== currentIterationId);
       const clearIcebox = shouldClearIceboxForStatus(story, nextStatus);
 
+      pendingStatusSavesRef.current += 1;
       await panelQueries.cancelPanels({ panels: ALL_PANELS });
       const snapshot = panelQueries.snapshotPanels({ panels: ALL_PANELS });
       if (!hasNewerPendingStatus?.()) {
@@ -282,6 +292,7 @@ export function useStoryMutations({
       );
     },
     onSettled: () => {
+      settleStatusSave();
       void panelQueries.invalidatePanels({
         panels: ALL_PANELS,
         refetchType: "none",
@@ -489,6 +500,7 @@ export function useStoryMutations({
       return Array.isArray(data.stories) ? data.stories : [];
     },
     onMutate: async ({ stories, status, currentIterationId }) => {
+      pendingStatusSavesRef.current += 1;
       await panelQueries.cancelPanels({ panels: ALL_PANELS });
       const snapshot = panelQueries.snapshotPanels({ panels: ALL_PANELS });
       panelQueries.applyStoriesUpdate(
@@ -525,6 +537,7 @@ export function useStoryMutations({
       );
     },
     onSettled: () => {
+      settleStatusSave();
       void panelQueries.invalidatePanels({
         panels: ALL_PANELS,
         refetchType: "none",

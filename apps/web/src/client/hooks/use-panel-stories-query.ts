@@ -3,7 +3,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import {
   storyQueryKeys,
   type StoryPanelQueryFilters,
@@ -23,6 +23,7 @@ const PANEL_PAGE_SIZES: Record<PanelType, number> = {
 const CURRENT_ACCEPTED_PAGE_SIZE = 3;
 
 const ALL_PANELS: PanelType[] = ["Done", "Current", "Backlog", "Icebox"];
+type PageTarget = PanelType | "CurrentAccepted";
 
 const IN_PROGRESS_STATUSES: Set<StoryStatus> = new Set([
   "Started",
@@ -400,6 +401,8 @@ export function usePanelStoriesQuery({
   enabled,
 }: UsePanelStoriesQueryInput) {
   const queryClient = useQueryClient();
+  const interruptedPagesRef = useRef(new Set<PageTarget>());
+  const cancelGenerationRef = useRef(0);
   const hasProject = Boolean(projectId);
   const baseEnabled = enabled && hasProject;
   const { archived: archivedSearch } = parseArchivedSearch(filters.searchQuery);
@@ -852,17 +855,77 @@ export function usePanelStoriesQuery({
     );
   };
 
+  const panelQueryFor = (target: PageTarget) => {
+    const queries = {
+      Done: done,
+      Current: current,
+      CurrentAccepted: currentAccepted,
+      Backlog: backlog,
+      Icebox: icebox,
+    };
+    return queries[target];
+  };
+
+  const queryKeyFor = (target: PageTarget) =>
+    target === "CurrentAccepted"
+      ? currentAcceptedQueryKey
+      : panelQueryMap[target];
+
+  /**
+   * Cancels in-flight fetches so that they cannot overwrite an optimistic
+   * update. A canceled next page is remembered for resumeInterruptedPages.
+   */
   const cancelPanels = async ({ panels }: PanelSelectionInput = {}) => {
     if (!projectId) return;
     const targetPanels =
       panels && panels.length > 0 ? Array.from(new Set(panels)) : ALL_PANELS;
+    const targets = targetPanels.flatMap((panel): PageTarget[] =>
+      panel === "Current" ? ["Current", "CurrentAccepted"] : [panel],
+    );
+    cancelGenerationRef.current += 1;
+    for (const target of targets) {
+      const state = queryClient.getQueryState(queryKeyFor(target));
+      if (
+        state?.fetchStatus === "fetching" &&
+        state.fetchMeta?.fetchMore?.direction === "forward"
+      ) {
+        interruptedPagesRef.current.add(target);
+      }
+    }
     await Promise.all(
-      targetPanels.flatMap((panel) => {
-        const keys =
-          panel === "Current"
-            ? [panelQueryMap[panel], currentAcceptedQueryKey]
-            : [panelQueryMap[panel]];
-        return keys.map((queryKey) => queryClient.cancelQueries({ queryKey }));
+      targets.map((target) =>
+        queryClient.cancelQueries({
+          queryKey: queryKeyFor(target),
+          exact: true,
+        }),
+      ),
+    );
+  };
+
+  /**
+   * Loads the canceled next pages. Call it once the change is saved: a story
+   * that left the panel shifts the offsets, so the loaded pages are read again
+   * first to keep a story from being skipped.
+   */
+  const resumeInterruptedPages = async () => {
+    const generation = cancelGenerationRef.current;
+    await Promise.all(
+      Array.from(interruptedPagesRef.current, async (target) => {
+        const query = panelQueryFor(target);
+        await query.refetch();
+        // Another refetch may have replaced this one.
+        const state = queryClient.getQueryState(queryKeyFor(target));
+        if (state?.fetchStatus === "fetching") {
+          await query.refetch({ cancelRefetch: false });
+        }
+        if (generation !== cancelGenerationRef.current) return;
+        // A failed refetch leaves the old offset, which could skip a story.
+        // The page stays remembered for the next call.
+        const reloaded = queryClient.getQueryState(queryKeyFor(target));
+        if (reloaded?.status !== "success") return;
+        await query.fetchNextPage();
+        if (generation !== cancelGenerationRef.current) return;
+        interruptedPagesRef.current.delete(target);
       }),
     );
   };
@@ -924,6 +987,7 @@ export function usePanelStoriesQuery({
     refetchAll,
     invalidatePanels,
     cancelPanels,
+    resumeInterruptedPages,
     snapshotPanels,
     restorePanelsSnapshot,
     applyStoryUpdate,

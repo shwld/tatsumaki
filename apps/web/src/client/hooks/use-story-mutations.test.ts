@@ -67,6 +67,7 @@ function createPanelQueriesMock() {
   const snapshot: PanelRollbackSnapshot = {};
   const mock = {
     cancelPanels: vi.fn(async () => {}),
+    resumeInterruptedPages: vi.fn(async () => {}),
     snapshotPanels: vi.fn(() => snapshot),
     restorePanelsSnapshot: vi.fn(),
     applyStoryUpdate: vi.fn(),

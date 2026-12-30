@@ -183,6 +183,28 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     expect(statusToasts()[0]).toContain("受け入れ済み");
   });
 
+  it("saves a status without reloading the lists or closing the story", async () => {
+    const { respond } = deferredStatusPatches();
+    renderStoryMultiPanel();
+    const finish = await screen.findByRole("button", { name: "Finish" });
+    const toggle = finish
+      .closest("li")!
+      .querySelector<HTMLElement>('[aria-expanded="false"]')!;
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(toggle).toHaveAttribute("aria-expanded", "true"),
+    );
+    const requestsBefore = panelRequests();
+
+    await click("Finish");
+    await respond("Finished");
+
+    await screen.findByRole("button", { name: "Deliver" });
+    expect(panelRequests()).toBe(requestsBefore);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toBeInTheDocument();
+  });
+
   it("treats an operation after a finished save as a new send", async () => {
     const { statuses, respond } = deferredStatusPatches();
     renderStoryMultiPanel();

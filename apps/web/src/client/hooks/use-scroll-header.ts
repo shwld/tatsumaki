@@ -26,9 +26,33 @@ export function useScrollHeader({
   const [hidden, setHidden] = useState(false);
   const positions = useRef(new WeakMap<EventTarget, ScrollPosition>());
   const reveal = useCallback(() => setHidden(false), []);
+  const watched = useRef(new WeakMap<HTMLElement, () => boolean>());
+
+  // Tells whether rows were added, removed or moved since the last scroll
+  // event, in which case the browser scrolled, not the user.
+  const takeContentChange = useCallback((target: HTMLElement) => {
+    const take = watched.current.get(target);
+    if (take) return take();
+    let changed = false;
+    const observer = new MutationObserver(() => {
+      changed = true;
+    });
+    observer.observe(target, { childList: true, subtree: true });
+    watched.current.set(target, () => {
+      const result = observer.takeRecords().length > 0 || changed;
+      changed = false;
+      return result;
+    });
+    return false;
+  }, []);
 
   const update = useCallback(
-    (source: EventTarget, top: number, maxTop?: number) => {
+    (
+      source: EventTarget,
+      top: number,
+      maxTop?: number,
+      contentChanged = false,
+    ) => {
       const position = positions.current.get(source) ?? {
         previous: 0,
         distance: 0,
@@ -43,6 +67,16 @@ export function useScrollHeader({
         Math.abs(top - maxTop) <= 1
       ) {
         positions.current.set(source, { ...position, previous: top, maxTop });
+        return;
+      }
+      if (contentChanged) {
+        positions.current.set(source, {
+          previous: top,
+          distance: 0,
+          direction: 0,
+          maxTop,
+        });
+        if (top <= 8) setHidden(false);
         return;
       }
       const delta = top - position.previous;
@@ -108,9 +142,14 @@ export function useScrollHeader({
       )
         return;
       const maxTop = Math.max(0, target.scrollHeight - target.clientHeight);
-      update(target, Math.max(0, Math.min(target.scrollTop, maxTop)), maxTop);
+      update(
+        target,
+        Math.max(0, Math.min(target.scrollTop, maxTop)),
+        maxTop,
+        takeContentChange(target),
+      );
     },
-    [update],
+    [update, takeContentChange],
   );
 
   return { hidden, onScrollCapture, reveal };

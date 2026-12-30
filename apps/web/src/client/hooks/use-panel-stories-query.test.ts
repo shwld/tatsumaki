@@ -5,6 +5,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 import { usePanelStoriesQuery } from "./use-panel-stories-query";
 import type { Story } from "../types/story";
+import { useStoryMutations } from "./use-story-mutations";
 
 const PROJECT_ID = "project-1";
 const CURRENT_ITERATION_ID = "iter-current";
@@ -1004,5 +1005,128 @@ describe("usePanelStoriesQuery", () => {
         backlogStory.id,
       ]);
     });
+  });
+
+  it.each([
+    { outcome: "saved", status: 200, expected: ["b", "c", "d"] },
+    { outcome: "rejected", status: 409, expected: ["a", "b", "c", "d"] },
+    {
+      outcome: "saved but the reload fails",
+      status: 200,
+      expected: ["b", "c", "d"],
+      reloadFails: true,
+    },
+  ])("skips no story after a move cancels the next page and the save is $outcome", async ({
+    status,
+    reloadFails,
+    expected,
+  }) => {
+    const [base] = structuredClone(BASE_STORIES) as Story[];
+    let backlog = ["a", "b", "c", "d"].map((id, index) => ({
+      ...base!,
+      id,
+      position: index + 1,
+    }));
+    let answerSave = () => {};
+    let nextPageRequests = 0;
+    let failNextReload = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
+        if (init?.method === "PATCH") {
+          await new Promise<void>((resolve) => {
+            answerSave = resolve;
+          });
+          if (status !== 200) {
+            return Response.json({ error: "conflict" }, { status });
+          }
+          const story = { ...backlog[0]!, status: "Started" };
+          backlog = backlog.slice(1);
+          return Response.json({ story });
+        }
+        const params = new URL(String(input), "http://localhost").searchParams;
+        if (params.get("statuses") !== "Unstarted,Rejected") {
+          return Response.json({ stories: [] });
+        }
+        const offset = Number(params.get("offset"));
+        if (offset === 0 && failNextReload) {
+          failNextReload = false;
+          return Response.json({ error: "unavailable" }, { status: 500 });
+        }
+        if (offset > 0) {
+          nextPageRequests += 1;
+          // The first request for the next page never answers.
+          if (nextPageRequests === 1) await new Promise(() => {});
+        }
+        const hasNext = offset + 2 < backlog.length;
+        return Response.json({
+          stories: backlog.slice(offset, offset + 2),
+          pagination: {
+            total: backlog.length,
+            hasNext,
+            nextOffset: hasNext ? offset + 2 : null,
+          },
+        });
+      }),
+    );
+
+    const { result } = renderHook(
+      () => {
+        const panelQueries = usePanelStoriesQuery({
+          projectId: PROJECT_ID,
+          currentIterationId: CURRENT_ITERATION_ID,
+          filters: {
+            searchQuery: "",
+            activeOwners: [],
+            activeLabelIds: [],
+            activeTypes: [],
+          },
+          enabled: true,
+        });
+        const mutations = useStoryMutations({
+          projectId: PROJECT_ID,
+          panelQueries,
+          notifySessionExpired: vi.fn(),
+          setForbidden: vi.fn(),
+          setError: vi.fn(),
+          showToast: vi.fn(),
+        });
+        return { panelQueries, mutations };
+      },
+      { wrapper: createHookWrapper() },
+    );
+    const backlogIds = () =>
+      result.current.panelQueries.panels.Backlog.stories.map((s) => s.id);
+
+    await waitFor(() => expect(backlogIds()).toEqual(["a", "b"]));
+    act(() => {
+      void result.current.panelQueries.panels.Backlog.fetchNextPage();
+    });
+    await waitFor(() => expect(nextPageRequests).toBe(1));
+    act(() => {
+      result.current.mutations.statusMutation.mutate({
+        story: backlog[0]!,
+        nextStatus: "Started",
+        currentIterationId: CURRENT_ITERATION_ID,
+      });
+    });
+    await waitFor(() => expect(backlogIds()).toEqual(["b"]));
+    // Nothing is read again until the server has answered the save.
+    expect(nextPageRequests).toBe(1);
+
+    failNextReload = reloadFails === true;
+    await act(async () => answerSave());
+
+    if (reloadFails) {
+      await waitFor(() =>
+        expect(result.current.panelQueries.panels.Backlog.error).toBeTruthy(),
+      );
+      // The next page is not read from the old offset.
+      expect(nextPageRequests).toBe(1);
+      expect(backlogIds()).toEqual(["b"]);
+      await act(() => result.current.panelQueries.resumeInterruptedPages());
+    }
+
+    await waitFor(() => expect(backlogIds()).toEqual(expected));
   });
 });
