@@ -355,6 +355,24 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     expect(screen.queryByText("Current story")).toBeNull();
   });
 
+  it("keeps the filter when a save that failed after leaving is retried", async () => {
+    const { statuses, respond } = deferredStatusPatches();
+    const view = renderStoryMultiPanel();
+    await click("Finish");
+    view.unmount();
+
+    view.reopen(`/projects/${PROJECT_ID}/stories?q=unrelated`);
+    await waitFor(() => expect(panelRequests()).toBeGreaterThan(0));
+    await settle();
+    await respond("Finished", 500);
+    await click("再試行");
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Finished"]));
+    expect(screen.queryByText("Current story")).toBeNull();
+    await respond("Finished");
+    await settle();
+    expect(screen.queryByText("Current story")).toBeNull();
+  });
+
   it("shows Current/Backlog by default and keeps Done/Icebox hidden", async () => {
     vi.stubGlobal("fetch", createStoryMultiPanelFetchMock());
     renderStoryMultiPanel();

@@ -1001,7 +1001,7 @@ function ProjectStoryPanels() {
           ? false
           : optimisticBase.isIcebox,
     };
-    panelQueries.applyStoryUpdate(optimisticStory);
+    panelQueries.applySavedStory(optimisticStory);
     statusSaveQueue.enqueue(
       story,
       optimisticStory,
