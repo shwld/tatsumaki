@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -191,6 +192,14 @@ export function useStoryMutations({
     showToast("error", fallbackMessage);
   };
 
+  const pendingStatusSavesRef = useRef(0);
+  const settleStatusSave = () => {
+    pendingStatusSavesRef.current -= 1;
+    if (pendingStatusSavesRef.current === 0) {
+      void panelQueries.resumeInterruptedPages();
+    }
+  };
+
   const statusMutation = useMutation<
     Story,
     Error,
@@ -246,9 +255,8 @@ export function useStoryMutations({
           story.iterationId !== currentIterationId);
       const clearIcebox = shouldClearIceboxForStatus(story, nextStatus);
 
-      const resumeNextPages = await panelQueries.cancelPanels({
-        panels: ALL_PANELS,
-      });
+      pendingStatusSavesRef.current += 1;
+      await panelQueries.cancelPanels({ panels: ALL_PANELS });
       const snapshot = panelQueries.snapshotPanels({ panels: ALL_PANELS });
       if (!hasNewerPendingStatus?.()) {
         panelQueries.applyStoryUpdate({
@@ -262,7 +270,6 @@ export function useStoryMutations({
           isIcebox: clearIcebox ? false : story.isIcebox,
         });
       }
-      resumeNextPages?.();
       return { snapshot };
     },
     onError: (error, _variables, context) => {
@@ -285,6 +292,7 @@ export function useStoryMutations({
       );
     },
     onSettled: () => {
+      settleStatusSave();
       void panelQueries.invalidatePanels({
         panels: ALL_PANELS,
         refetchType: "none",
@@ -492,9 +500,8 @@ export function useStoryMutations({
       return Array.isArray(data.stories) ? data.stories : [];
     },
     onMutate: async ({ stories, status, currentIterationId }) => {
-      const resumeNextPages = await panelQueries.cancelPanels({
-        panels: ALL_PANELS,
-      });
+      pendingStatusSavesRef.current += 1;
+      await panelQueries.cancelPanels({ panels: ALL_PANELS });
       const snapshot = panelQueries.snapshotPanels({ panels: ALL_PANELS });
       panelQueries.applyStoriesUpdate(
         stories.map((story) => ({
@@ -509,7 +516,6 @@ export function useStoryMutations({
               : story.iterationId,
         })),
       );
-      resumeNextPages?.();
       return { snapshot };
     },
     onError: (error, _variables, context) => {
@@ -531,6 +537,7 @@ export function useStoryMutations({
       );
     },
     onSettled: () => {
+      settleStatusSave();
       void panelQueries.invalidatePanels({
         panels: ALL_PANELS,
         refetchType: "none",

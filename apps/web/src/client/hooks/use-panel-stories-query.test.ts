@@ -5,6 +5,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 import { usePanelStoriesQuery } from "./use-panel-stories-query";
 import type { Story } from "../types/story";
+import { useStoryMutations } from "./use-story-mutations";
 
 const PROJECT_ID = "project-1";
 const CURRENT_ITERATION_ID = "iter-current";
@@ -1006,37 +1007,60 @@ describe("usePanelStoriesQuery", () => {
     });
   });
 
-  it("loads the next page again when a status change cancels it", async () => {
-    const [backlog] = structuredClone(BASE_STORIES) as Story[];
+  it.each([
+    { outcome: "saved", status: 200, expected: ["b", "c", "d"] },
+    { outcome: "rejected", status: 409, expected: ["a", "b", "c", "d"] },
+  ])("skips no story after a move cancels the next page and the save is $outcome", async ({
+    status,
+    expected,
+  }) => {
+    const [base] = structuredClone(BASE_STORIES) as Story[];
+    let backlog = ["a", "b", "c", "d"].map((id, index) => ({
+      ...base!,
+      id,
+      position: index + 1,
+    }));
+    let answerSave = () => {};
     let nextPageRequests = 0;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: string | URL) => {
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
+        if (init?.method === "PATCH") {
+          await new Promise<void>((resolve) => {
+            answerSave = resolve;
+          });
+          if (status !== 200) {
+            return Response.json({ error: "conflict" }, { status });
+          }
+          const story = { ...backlog[0]!, status: "Started" };
+          backlog = backlog.slice(1);
+          return Response.json({ story });
+        }
         const params = new URL(String(input), "http://localhost").searchParams;
-        const isBacklog = params.get("statuses") === "Unstarted,Rejected";
+        if (params.get("statuses") !== "Unstarted,Rejected") {
+          return Response.json({ stories: [] });
+        }
         const offset = Number(params.get("offset"));
-        if (isBacklog && offset === 1) {
+        if (offset > 0) {
           nextPageRequests += 1;
           // The first request for the next page never answers.
           if (nextPageRequests === 1) await new Promise(() => {});
         }
-        const stories = !isBacklog
-          ? []
-          : [offset === 0 ? backlog : { ...backlog, id: "story-next" }];
+        const hasNext = offset + 2 < backlog.length;
         return Response.json({
-          stories,
+          stories: backlog.slice(offset, offset + 2),
           pagination: {
-            total: isBacklog ? 2 : 0,
-            hasNext: isBacklog && offset === 0,
-            nextOffset: isBacklog && offset === 0 ? 1 : null,
+            total: backlog.length,
+            hasNext,
+            nextOffset: hasNext ? offset + 2 : null,
           },
         });
       }),
     );
 
     const { result } = renderHook(
-      () =>
-        usePanelStoriesQuery({
+      () => {
+        const panelQueries = usePanelStoriesQuery({
           projectId: PROJECT_ID,
           currentIterationId: CURRENT_ITERATION_ID,
           filters: {
@@ -1046,29 +1070,40 @@ describe("usePanelStoriesQuery", () => {
             activeTypes: [],
           },
           enabled: true,
-        }),
+        });
+        const mutations = useStoryMutations({
+          projectId: PROJECT_ID,
+          panelQueries,
+          notifySessionExpired: vi.fn(),
+          setForbidden: vi.fn(),
+          setError: vi.fn(),
+          showToast: vi.fn(),
+        });
+        return { panelQueries, mutations };
+      },
       { wrapper: createHookWrapper() },
     );
+    const backlogIds = () =>
+      result.current.panelQueries.panels.Backlog.stories.map((s) => s.id);
 
-    await waitFor(() => {
-      expect(result.current.panels.Backlog.hasNextPage).toBe(true);
-    });
+    await waitFor(() => expect(backlogIds()).toEqual(["a", "b"]));
     act(() => {
-      void result.current.panels.Backlog.fetchNextPage();
+      void result.current.panelQueries.panels.Backlog.fetchNextPage();
     });
     await waitFor(() => expect(nextPageRequests).toBe(1));
-
-    await act(async () => {
-      const resume = await result.current.cancelPanels();
-      resume();
+    act(() => {
+      result.current.mutations.statusMutation.mutate({
+        story: backlog[0]!,
+        nextStatus: "Started",
+        currentIterationId: CURRENT_ITERATION_ID,
+      });
     });
+    await waitFor(() => expect(backlogIds()).toEqual(["b"]));
+    // Nothing is read again until the server has answered the save.
+    expect(nextPageRequests).toBe(1);
 
-    await waitFor(() => {
-      expect(result.current.panels.Backlog.stories.map((s) => s.id)).toEqual([
-        backlog.id,
-        "story-next",
-      ]);
-    });
-    expect(nextPageRequests).toBe(2);
+    await act(async () => answerSave());
+
+    await waitFor(() => expect(backlogIds()).toEqual(expected));
   });
 });
