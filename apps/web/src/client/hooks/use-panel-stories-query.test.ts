@@ -1010,8 +1010,15 @@ describe("usePanelStoriesQuery", () => {
   it.each([
     { outcome: "saved", status: 200, expected: ["b", "c", "d"] },
     { outcome: "rejected", status: 409, expected: ["a", "b", "c", "d"] },
+    {
+      outcome: "saved but the reload fails",
+      status: 200,
+      expected: ["b", "c", "d"],
+      reloadFails: true,
+    },
   ])("skips no story after a move cancels the next page and the save is $outcome", async ({
     status,
+    reloadFails,
     expected,
   }) => {
     const [base] = structuredClone(BASE_STORIES) as Story[];
@@ -1022,6 +1029,7 @@ describe("usePanelStoriesQuery", () => {
     }));
     let answerSave = () => {};
     let nextPageRequests = 0;
+    let failNextReload = false;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string | URL, init?: RequestInit) => {
@@ -1041,6 +1049,10 @@ describe("usePanelStoriesQuery", () => {
           return Response.json({ stories: [] });
         }
         const offset = Number(params.get("offset"));
+        if (offset === 0 && failNextReload) {
+          failNextReload = false;
+          return Response.json({ error: "unavailable" }, { status: 500 });
+        }
         if (offset > 0) {
           nextPageRequests += 1;
           // The first request for the next page never answers.
@@ -1102,7 +1114,18 @@ describe("usePanelStoriesQuery", () => {
     // Nothing is read again until the server has answered the save.
     expect(nextPageRequests).toBe(1);
 
+    failNextReload = reloadFails === true;
     await act(async () => answerSave());
+
+    if (reloadFails) {
+      await waitFor(() =>
+        expect(result.current.panelQueries.panels.Backlog.error).toBeTruthy(),
+      );
+      // The next page is not read from the old offset.
+      expect(nextPageRequests).toBe(1);
+      expect(backlogIds()).toEqual(["b"]);
+      await act(() => result.current.panelQueries.resumeInterruptedPages());
+    }
 
     await waitFor(() => expect(backlogIds()).toEqual(expected));
   });

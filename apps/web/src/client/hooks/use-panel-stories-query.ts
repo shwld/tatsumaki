@@ -919,6 +919,10 @@ export function usePanelStoriesQuery({
           await query.refetch({ cancelRefetch: false });
         }
         if (generation !== cancelGenerationRef.current) return;
+        // A failed refetch leaves the old offset, which could skip a story.
+        // The page stays remembered for the next call.
+        const reloaded = queryClient.getQueryState(queryKeyFor(target));
+        if (reloaded?.status !== "success") return;
         await query.fetchNextPage();
         if (generation !== cancelGenerationRef.current) return;
         interruptedPagesRef.current.delete(target);
