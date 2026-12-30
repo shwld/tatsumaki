@@ -27,6 +27,7 @@ export const storyPanelJa = {
     dropAtGroupEnd: "このグループの末尾に追加",
     dropMoveTo: "{{panel}} に移動",
     dropNotAllowed: "ここには移動できません",
+    saving: "保存中",
   },
 } as const;
 
@@ -59,5 +60,6 @@ export const storyPanelEn = {
     dropAtGroupEnd: "Add to the end of this group",
     dropMoveTo: "Move to {{panel}}",
     dropNotAllowed: "Can't move here",
+    saving: "Saving",
   },
 } as const;

@@ -21,6 +21,7 @@ import {
   Link2Off,
   Settings,
   Tag,
+  Loader2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDroppable } from "@dnd-kit/core";
@@ -40,6 +41,7 @@ import { useProjectReadOnly } from "../contexts/project-usage-context";
 import { projectStoryDetailPath } from "../lib/story-routes";
 import { useToast } from "../contexts/toast-context";
 import type { PanelHeaderDragProps } from "../hooks/use-panel-header-drag";
+import { useIsStorySaving } from "../contexts/saving-stories-context";
 import { useStoryDragState } from "../contexts/story-drag-context";
 import { useStoryPatch } from "../hooks/use-story-patch";
 import { shouldShowPointEstimation } from "../lib/story-estimation";
@@ -68,6 +70,24 @@ export type StoryInlineEditContext = {
 };
 
 const CARD_EDIT_TYPES = STORY_TYPES.filter((t) => t !== "release");
+
+function StorySavingMark({ storyId }: { storyId: string }) {
+  const { t } = useTranslation();
+  if (!useIsStorySaving(storyId)) return null;
+  return (
+    <span
+      className="inline-flex shrink-0 align-middle text-gray-500"
+      title={t("storyPanel.saving")}
+      data-testid={`story-saving-${storyId}`}
+    >
+      <Loader2
+        className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+        aria-hidden
+      />
+      <span className="sr-only">{t("storyPanel.saving")}</span>
+    </span>
+  );
+}
 
 const StoryCardWorkflowActions = memo(function StoryCardWorkflowActions({
   story,
@@ -389,6 +409,7 @@ const StoryCardAccepted = memo(function StoryCardAccepted({
             </span>
             <span className="ml-2 inline-flex align-middle">
               <StoryBlockStateBadges story={story} />
+              <StorySavingMark storyId={story.id} />
             </span>
           </div>
           {showLabels ? (
@@ -525,6 +546,7 @@ const StoryCardStaticMeta = memo(function StoryCardStaticMeta({
                 onStatusChange={onStatusChange}
               />
             ) : null}
+            <StorySavingMark storyId={story.id} />
             <StoryBlockStateBadges story={story} />
             <span className="ml-auto shrink-0 text-gray-400" aria-hidden>
               {isExpanded ? (
@@ -819,6 +841,7 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
                 onStatusChange={onStatusChange}
               />
             ) : null}
+            <StorySavingMark storyId={story.id} />
             <StoryBlockStateBadges story={story} />
             <span className="ml-auto shrink-0 text-gray-400" aria-hidden>
               {isExpanded ? (

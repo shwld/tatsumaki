@@ -23,7 +23,14 @@ import {
   Menu,
   Search,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router";
@@ -70,6 +77,8 @@ import {
 import { parseArchivedSearch } from "../lib/archived-search";
 import { PanelSettingsItems } from "../components/panel-settings-items";
 import { usePanelHeaderDrag } from "../hooks/use-panel-header-drag";
+import { SavingStoriesContext } from "../contexts/saving-stories-context";
+import { getStatusSaveQueue } from "../lib/status-save-queue";
 import { useCurrentBacklogViewMode } from "../lib/current-backlog-view-mode";
 import { findCurrentIteration } from "../lib/current-iteration";
 import { usePanelStoriesQuery } from "../hooks/use-panel-stories-query";
@@ -249,10 +258,6 @@ function ProjectStoryPanels() {
   const retryRequestRef = useRef<null | (() => Promise<void>)>(null);
 
   // Status change
-  const pendingStatusRef = useRef<Map<string, StoryStatus>>(new Map());
-  const processingStoryIdsRef = useRef<Set<string>>(new Set());
-  const needsStatusResyncRef = useRef(false);
-  const optimisticStoryRef = useRef<Map<string, Story>>(new Map());
   const enqueueDropSaveRef = useRef(createSerialSaveQueue());
 
   // Delete
@@ -459,6 +464,11 @@ function ProjectStoryPanels() {
     : [];
 
   const queryClient = useQueryClient();
+  const statusSaveQueue = getStatusSaveQueue(queryClient, projectId ?? "");
+  const savingStoryIds = useSyncExternalStore(
+    statusSaveQueue.subscribe,
+    statusSaveQueue.getSavingIds,
+  );
   const bootstrapQuery = useProjectBootstrap(projectId);
   const projectData = bootstrapQuery.data;
   const iterations: Iteration[] = projectData?.iterations ?? [];
@@ -911,12 +921,62 @@ function ProjectStoryPanels() {
 
   // --- Status change ---
 
+  useEffect(() => {
+    statusSaveQueue.attachScreen();
+  }, [statusSaveQueue]);
+
+  // The queue saves through whichever board of this project is ready.
+  useEffect(() => {
+    if (isBootstrapping) return;
+    statusSaveQueue.setHandlers({
+      save: statusMutation.mutateAsync,
+      apply: panelQueries.applyStoryUpdate,
+      refetchAll: panelQueries.refetchAll,
+      onFailure: (story, status, error, fromEarlierScreen) => {
+        retryRequestRef.current = () => handleStatusChange(story, status);
+        // The screen that started the save showed its error to nobody.
+        if (fromEarlierScreen && error instanceof Error) {
+          setError(error.message);
+        }
+      },
+    });
+  });
+
+  // Lists read while a save is in flight still have the old status.
+  const { Done, Current, Backlog, Icebox } = panelQueries.panels;
+  useEffect(() => {
+    const loaded = [
+      ...Done.stories,
+      ...Current.stories,
+      ...Backlog.stories,
+      ...Icebox.stories,
+    ];
+    for (const optimistic of statusSaveQueue.getOptimisticStories()) {
+      const story = loaded.find((item) => item.id === optimistic.id);
+      if (!story || story.status === optimistic.status) continue;
+      panelQueries.applyStoryUpdate({
+        ...story,
+        status: optimistic.status,
+        iterationId: optimistic.iterationId,
+        isIcebox: optimistic.isIcebox,
+      });
+    }
+  }, [
+    Done.stories,
+    Current.stories,
+    Backlog.stories,
+    Icebox.stories,
+    statusSaveQueue,
+    panelQueries,
+  ]);
+
   const handleStatusChange = async (story: Story, nextStatus: StoryStatus) => {
     if (readOnly) return;
     retryRequestRef.current = () => handleStatusChange(story, nextStatus);
     setError(null);
 
-    const optimisticBase = optimisticStoryRef.current.get(story.id) ?? story;
+    const optimisticBase =
+      statusSaveQueue.getOptimisticStory(story.id) ?? story;
     const shouldAssignCurrentIteration =
       IN_PROGRESS_STATUSES.has(nextStatus) &&
       optimisticBase.iterationId === null &&
@@ -936,78 +996,18 @@ function ProjectStoryPanels() {
         : shouldClearIteration
           ? null
           : optimisticBase.iterationId,
+      isIcebox:
+        IN_PROGRESS_STATUSES.has(nextStatus) && optimisticBase.isIcebox
+          ? false
+          : optimisticBase.isIcebox,
     };
-    optimisticStoryRef.current.set(story.id, optimisticStory);
     panelQueries.applyStoryUpdate(optimisticStory);
-
-    pendingStatusRef.current.set(story.id, nextStatus);
-    if (!processingStoryIdsRef.current.has(story.id)) {
-      void sendPendingStatuses(story);
-    }
-  };
-
-  // Saves of one story are serialized; operations made during a save collapse
-  // into the last one.
-  const sendPendingStatuses = async (baseStory: Story) => {
-    const storyId = baseStory.id;
-    processingStoryIdsRef.current.add(storyId);
-
-    try {
-      let latestServerStory = baseStory;
-
-      while (true) {
-        const queuedStatus = pendingStatusRef.current.get(storyId);
-        if (queuedStatus === undefined) {
-          break;
-        }
-        pendingStatusRef.current.delete(storyId);
-
-        try {
-          latestServerStory = await statusMutation.mutateAsync({
-            story: latestServerStory,
-            nextStatus: queuedStatus,
-            currentIterationId: currentIteration?.id ?? null,
-            hasNewerPendingStatus: () => pendingStatusRef.current.has(storyId),
-          });
-          const latestOptimistic = optimisticStoryRef.current.get(storyId);
-          if (
-            latestOptimistic &&
-            latestOptimistic.status !== latestServerStory.status
-          ) {
-            panelQueries.applyStoryUpdate(latestOptimistic);
-          } else {
-            optimisticStoryRef.current.set(storyId, latestServerStory);
-          }
-        } catch {
-          retryRequestRef.current = () =>
-            handleStatusChange(latestServerStory, queuedStatus);
-          pendingStatusRef.current.delete(storyId);
-          panelQueries.applyStoryUpdate(latestServerStory);
-          // The rollback restored whole panels, taking other stories' unsaved
-          // statuses with it.
-          for (const [otherId, otherStory] of optimisticStoryRef.current) {
-            if (otherId !== storyId) {
-              panelQueries.applyStoryUpdate(otherStory);
-            }
-          }
-          needsStatusResyncRef.current = true;
-          break;
-        }
-      }
-    } finally {
-      processingStoryIdsRef.current.delete(storyId);
-      pendingStatusRef.current.delete(storyId);
-      optimisticStoryRef.current.delete(storyId);
-      // A failed save may have been applied in part. Refetching while another
-      // story is still saving would show its old status.
-      if (
-        needsStatusResyncRef.current &&
-        processingStoryIdsRef.current.size === 0
-      ) {
-        needsStatusResyncRef.current = false;
-        void panelQueries.refetchAll();
-      }
-    }
+    statusSaveQueue.enqueue(
+      story,
+      optimisticStory,
+      nextStatus,
+      currentIteration?.id ?? null,
+    );
   };
 
   // --- Delete ---
@@ -2672,190 +2672,194 @@ function ProjectStoryPanels() {
         ) : null}
 
         {isBoardRendered ? (
-          <StoryDragProvider value={dragState}>
-            <DndContext
-              sensors={sensors}
-              collisionDetection={storyPanelCollisionDetection}
-              onDragStart={handleDndDragStart}
-              onDragMove={handleDndDragTarget}
-              onDragOver={handleDndDragTarget}
-              onDragEnd={(event) => {
-                resetDndBodyCursor();
-                if (readOnly) return;
-                void handleDragEnd(event);
-              }}
-              onDragCancel={resetDndBodyCursor}
-            >
-              <div
-                className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-                data-testid="panel-container"
+          <SavingStoriesContext.Provider value={savingStoryIds}>
+            <StoryDragProvider value={dragState}>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={storyPanelCollisionDetection}
+                onDragStart={handleDndDragStart}
+                onDragMove={handleDndDragTarget}
+                onDragOver={handleDndDragTarget}
+                onDragEnd={(event) => {
+                  resetDndBodyCursor();
+                  if (readOnly) return;
+                  void handleDragEnd(event);
+                }}
+                onDragCancel={resetDndBodyCursor}
               >
-                {displayVisiblePanels.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center">
-                    <p className="text-sm text-gray-500">
-                      {t("storyMultiPanelScreen.panelMenu.emptyPanels")}
-                    </p>
-                  </div>
-                ) : breakpoint === "sm" ? (
-                  <>
-                    <nav
-                      className="flex items-center border-b border-gray-200 bg-white"
-                      data-testid="panel-tabs"
+                <div
+                  className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                  data-testid="panel-container"
+                >
+                  {displayVisiblePanels.length === 0 ? (
+                    <div className="flex flex-1 items-center justify-center">
+                      <p className="text-sm text-gray-500">
+                        {t("storyMultiPanelScreen.panelMenu.emptyPanels")}
+                      </p>
+                    </div>
+                  ) : breakpoint === "sm" ? (
+                    <>
+                      <nav
+                        className="flex items-center border-b border-gray-200 bg-white"
+                        data-testid="panel-tabs"
+                      >
+                        {displayVisiblePanels.map((panel) => (
+                          <button
+                            key={panel}
+                            type="button"
+                            onClick={() => setActiveTab(panel)}
+                            className={`ui-focus ui-hit-target flex-1 wrap-anywhere border-b-2 px-2 py-2 text-center text-sm font-medium outline-offset-[-2px] ${
+                              (
+                                displayVisiblePanels.includes(activeTab)
+                                  ? activeTab
+                                  : displayVisiblePanels[0]
+                              ) === panel
+                                ? "border-[var(--color-link)] text-[var(--color-link)]"
+                                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-text)]"
+                            }`}
+                            data-testid={`panel-tab-${panel}`}
+                          >
+                            {panel === "CurrentBacklogCombined"
+                              ? "Current + Backlog"
+                              : PANEL_LABELS[panel]}
+                          </button>
+                        ))}
+                        <div className="pr-2">
+                          <DropdownMenu
+                            open={mobileMenuOpen}
+                            onOpenChange={setMobileMenuOpen}
+                          >
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                aria-label={t(
+                                  "storyMultiPanelScreen.panelMenu.mobileMenu",
+                                )}
+                                aria-controls="mobile-sub-header-menu"
+                                aria-expanded={mobileMenuOpen}
+                                title={t(
+                                  "storyMultiPanelScreen.panelMenu.mobileMenu",
+                                )}
+                                variant="secondary"
+                                size="icon"
+                                className="shrink-0"
+                                data-testid="mobile-sub-header-menu-toggle"
+                              >
+                                <Menu className="size-4" aria-hidden />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              id="mobile-sub-header-menu"
+                              align="end"
+                              className="min-w-64"
+                              data-testid="mobile-sub-header-menu"
+                            >
+                              <PanelSettingsItems
+                                order={panelOrder}
+                                visibility={visibility}
+                                onToggle={(panel) => {
+                                  togglePanel(panel);
+                                  setMobileMenuOpen(false);
+                                }}
+                                onShift={shiftPanel}
+                              />
+                              <DropdownMenuSeparator />
+                              <DropdownMenuCheckboxItem
+                                checked={showLabels}
+                                className="text-xs"
+                                onCheckedChange={() => {
+                                  toggleShowLabels();
+                                  setMobileMenuOpen(false);
+                                }}
+                                data-testid="panel-toggle-labels"
+                              >
+                                {t(
+                                  "storyMultiPanelScreen.panelMenu.showLabels",
+                                )}
+                              </DropdownMenuCheckboxItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-xs"
+                                onSelect={() => {
+                                  toggleCurrentBacklogMode();
+                                  setMobileMenuOpen(false);
+                                }}
+                              >
+                                {currentBacklogViewMode === "split"
+                                  ? t(
+                                      "storyMultiPanelScreen.panelMenu.combineCurrentBacklog",
+                                    )
+                                  : t(
+                                      "storyMultiPanelScreen.panelMenu.splitCurrentBacklog",
+                                    )}
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-xs"
+                                onSelect={() => {
+                                  setShowSearchBar((v) => !v);
+                                  setMobileMenuOpen(false);
+                                }}
+                              >
+                                {showSearchBar
+                                  ? t(
+                                      "storyMultiPanelScreen.panelMenu.closeAdvancedSearch",
+                                    )
+                                  : t(
+                                      "storyMultiPanelScreen.panelMenu.openAdvancedSearch",
+                                    )}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </nav>
+                      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                        {renderPanel(
+                          displayVisiblePanels.includes(activeTab)
+                            ? activeTab
+                            : displayVisiblePanels[0],
+                        )}
+                      </div>
+                    </>
+                  ) : breakpoint === "md" ? (
+                    <div
+                      className={`grid min-h-0 min-w-0 flex-1 ${
+                        displayVisiblePanels.length === 1
+                          ? "grid-cols-1"
+                          : "grid-cols-2"
+                      } grid-rows-[minmax(0,1fr)] overflow-hidden`}
                     >
                       {displayVisiblePanels.map((panel) => (
-                        <button
+                        <div
                           key={panel}
-                          type="button"
-                          onClick={() => setActiveTab(panel)}
-                          className={`ui-focus ui-hit-target flex-1 wrap-anywhere border-b-2 px-2 py-2 text-center text-sm font-medium outline-offset-[-2px] ${
-                            (
-                              displayVisiblePanels.includes(activeTab)
-                                ? activeTab
-                                : displayVisiblePanels[0]
-                            ) === panel
-                              ? "border-[var(--color-link)] text-[var(--color-link)]"
-                              : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-text)]"
-                          }`}
-                          data-testid={`panel-tab-${panel}`}
+                          className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden border-r border-gray-200 last:border-r-0"
                         >
-                          {panel === "CurrentBacklogCombined"
-                            ? "Current + Backlog"
-                            : PANEL_LABELS[panel]}
-                        </button>
+                          {renderPanel(panel)}
+                        </div>
                       ))}
-                      <div className="pr-2">
-                        <DropdownMenu
-                          open={mobileMenuOpen}
-                          onOpenChange={setMobileMenuOpen}
-                        >
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              type="button"
-                              aria-label={t(
-                                "storyMultiPanelScreen.panelMenu.mobileMenu",
-                              )}
-                              aria-controls="mobile-sub-header-menu"
-                              aria-expanded={mobileMenuOpen}
-                              title={t(
-                                "storyMultiPanelScreen.panelMenu.mobileMenu",
-                              )}
-                              variant="secondary"
-                              size="icon"
-                              className="shrink-0"
-                              data-testid="mobile-sub-header-menu-toggle"
-                            >
-                              <Menu className="size-4" aria-hidden />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            id="mobile-sub-header-menu"
-                            align="end"
-                            className="min-w-64"
-                            data-testid="mobile-sub-header-menu"
-                          >
-                            <PanelSettingsItems
-                              order={panelOrder}
-                              visibility={visibility}
-                              onToggle={(panel) => {
-                                togglePanel(panel);
-                                setMobileMenuOpen(false);
-                              }}
-                              onShift={shiftPanel}
-                            />
-                            <DropdownMenuSeparator />
-                            <DropdownMenuCheckboxItem
-                              checked={showLabels}
-                              className="text-xs"
-                              onCheckedChange={() => {
-                                toggleShowLabels();
-                                setMobileMenuOpen(false);
-                              }}
-                              data-testid="panel-toggle-labels"
-                            >
-                              {t("storyMultiPanelScreen.panelMenu.showLabels")}
-                            </DropdownMenuCheckboxItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-xs"
-                              onSelect={() => {
-                                toggleCurrentBacklogMode();
-                                setMobileMenuOpen(false);
-                              }}
-                            >
-                              {currentBacklogViewMode === "split"
-                                ? t(
-                                    "storyMultiPanelScreen.panelMenu.combineCurrentBacklog",
-                                  )
-                                : t(
-                                    "storyMultiPanelScreen.panelMenu.splitCurrentBacklog",
-                                  )}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-xs"
-                              onSelect={() => {
-                                setShowSearchBar((v) => !v);
-                                setMobileMenuOpen(false);
-                              }}
-                            >
-                              {showSearchBar
-                                ? t(
-                                    "storyMultiPanelScreen.panelMenu.closeAdvancedSearch",
-                                  )
-                                : t(
-                                    "storyMultiPanelScreen.panelMenu.openAdvancedSearch",
-                                  )}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </nav>
-                    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                      {renderPanel(
-                        displayVisiblePanels.includes(activeTab)
-                          ? activeTab
-                          : displayVisiblePanels[0],
-                      )}
                     </div>
-                  </>
-                ) : breakpoint === "md" ? (
-                  <div
-                    className={`grid min-h-0 min-w-0 flex-1 ${
-                      displayVisiblePanels.length === 1
-                        ? "grid-cols-1"
-                        : "grid-cols-2"
-                    } grid-rows-[minmax(0,1fr)] overflow-hidden`}
-                  >
-                    {displayVisiblePanels.map((panel) => (
-                      <div
-                        key={panel}
-                        className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden border-r border-gray-200 last:border-r-0"
-                      >
-                        {renderPanel(panel)}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-                    {displayVisiblePanels.map((panel) => renderPanel(panel))}
-                  </div>
-                )}
-              </div>
-              <DragOverlay dropAnimation={null}>
-                {draggingStory ? (
-                  <div
-                    data-testid="story-drag-overlay"
-                    className="cursor-grabbing rounded border border-blue-500 bg-white px-3 py-2 text-sm font-medium text-gray-900 shadow-lg dark:border-blue-400 dark:bg-gray-800 dark:text-gray-100"
-                  >
-                    <span className="mr-2 text-xs text-gray-500">
-                      #{draggingStory.storyNumber}
-                    </span>
-                    {draggingStory.title}
-                  </div>
-                ) : null}
-              </DragOverlay>
-            </DndContext>
-          </StoryDragProvider>
+                  ) : (
+                    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+                      {displayVisiblePanels.map((panel) => renderPanel(panel))}
+                    </div>
+                  )}
+                </div>
+                <DragOverlay dropAnimation={null}>
+                  {draggingStory ? (
+                    <div
+                      data-testid="story-drag-overlay"
+                      className="cursor-grabbing rounded border border-blue-500 bg-white px-3 py-2 text-sm font-medium text-gray-900 shadow-lg dark:border-blue-400 dark:bg-gray-800 dark:text-gray-100"
+                    >
+                      <span className="mr-2 text-xs text-gray-500">
+                        #{draggingStory.storyNumber}
+                      </span>
+                      {draggingStory.title}
+                    </div>
+                  ) : null}
+                </DragOverlay>
+              </DndContext>
+            </StoryDragProvider>
+          </SavingStoriesContext.Provider>
         ) : null}
       </div>
 

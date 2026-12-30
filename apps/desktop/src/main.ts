@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { ConfigStore, validateHttpsUrl } from "./config-store";
@@ -53,6 +53,23 @@ function loadHostUrl(baseUrl: string): void {
   void hostWindow?.webContents.loadURL(normalized);
 }
 
+// Electron ignores a page's beforeunload warning unless the app asks itself.
+function confirmBeforeUnload(window: BrowserWindow): void {
+  window.webContents.on("will-prevent-unload", (event) => {
+    const japanese = app.getLocale().startsWith("ja");
+    const choice = dialog.showMessageBoxSync(window, {
+      type: "warning",
+      message: japanese
+        ? "保存していない変更があります。このまま閉じますか？"
+        : "There are unsaved changes. Leave anyway?",
+      buttons: japanese ? ["閉じる", "キャンセル"] : ["Leave", "Cancel"],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (choice === 0) event.preventDefault();
+  });
+}
+
 function createHostWindow(): void {
   const config = configStore.load();
   allowedOrigin = new URL(config.baseUrl).origin;
@@ -73,6 +90,7 @@ function createHostWindow(): void {
   });
 
   lockWebContentsNavigation(hostWindow.webContents);
+  confirmBeforeUnload(hostWindow);
   void hostWindow.webContents.loadURL(config.baseUrl);
 }
 
