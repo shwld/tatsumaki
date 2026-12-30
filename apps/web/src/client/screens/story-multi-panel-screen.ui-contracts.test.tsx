@@ -154,13 +154,17 @@ describe("StoryMultiPanelScreen UI contracts", () => {
         String(input).startsWith(`/api/projects/${PROJECT_ID}/stories?`),
       ).length;
 
+  // Lets an answered save reach its success handler.
+  const settle = () =>
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
   const statusToasts = () =>
     screen
       .queryAllByRole("status")
       .map((element) => element.textContent ?? "")
       .filter((text) => text.includes("Current story"));
 
-  it("sends the first operation at once and toasts only the final state", async () => {
+  it("sends the first operation at once and saves only the final state", async () => {
     const { statuses, respond } = deferredStatusPatches();
     renderStoryMultiPanel();
 
@@ -179,8 +183,8 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
 
     await respond("Accepted");
-    await waitFor(() => expect(statusToasts()).toHaveLength(1));
-    expect(statusToasts()[0]).toContain("受け入れ済み");
+    await settle();
+    expect(statusToasts()).toEqual([]);
   });
 
   it("saves a status without reloading the lists or closing the story", async () => {
@@ -211,12 +215,14 @@ describe("StoryMultiPanelScreen UI contracts", () => {
 
     await click("Finish");
     await respond("Finished");
-    await waitFor(() => expect(statusToasts()).toHaveLength(1));
+    await settle();
+    expect(statusToasts()).toEqual([]);
 
     await click("Deliver");
     expect(statuses).toEqual(["Finished", "Delivered"]);
     await respond("Delivered");
-    await waitFor(() => expect(statusToasts()).toHaveLength(2));
+    await settle();
+    expect(statusToasts()).toEqual([]);
   });
 
   it("drops later operations after a failure and retries the failed one", async () => {
@@ -228,6 +234,9 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     const requestsBeforeFailure = panelRequests();
     await respond("Finished", 500);
     await screen.findByRole("button", { name: "再試行" });
+    expect(
+      screen.getByText("ステータスの更新に失敗しました。再度お試しください。"),
+    ).toBeInTheDocument();
     await waitFor(() =>
       expect(panelRequests()).toBeGreaterThan(requestsBeforeFailure),
     );

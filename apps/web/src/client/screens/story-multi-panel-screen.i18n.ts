@@ -126,7 +126,6 @@ export const storyMultiPanelScreenJa = {
       currentMissing:
         "現在のイテレーションが見つからないため、進行中ステータスに変更できません。",
       statusFailed: "ステータスの更新に失敗しました。再度お試しください。",
-      statusChanged: "「{{title}}」を{{status}}に変更しました",
       moveFailed: "パネル移動に失敗しました。再度お試しください。",
       moved: "ストーリーを{{panel}}に移動しました",
       deleteFailed: "ストーリーの削除に失敗しました。再度お試しください。",
@@ -294,7 +293,6 @@ export const storyMultiPanelScreenEn = {
       currentMissing:
         "Cannot move this story to an in-progress status because there is no current iteration.",
       statusFailed: "Failed to update the status. Please try again.",
-      statusChanged: 'Changed "{{title}}" to {{status}}',
       moveFailed: "Failed to move the story. Please try again.",
       moved: "Moved the story to {{panel}}",
       deleteFailed: "Failed to delete the story. Please try again.",

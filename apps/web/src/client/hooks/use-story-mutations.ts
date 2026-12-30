@@ -283,13 +283,6 @@ export function useStoryMutations({
       setError(null);
       if (variables.hasNewerPendingStatus?.()) return;
       panelQueries.applyStoryUpdate(story);
-      showToast(
-        "success",
-        t("storyMultiPanelScreen.mutation.statusChanged", {
-          title: variables.story.title,
-          status: statusLabel(variables.nextStatus),
-        }),
-      );
     },
     onSettled: () => {
       settleStatusSave();

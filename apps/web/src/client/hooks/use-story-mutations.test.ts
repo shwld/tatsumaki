@@ -230,7 +230,7 @@ describe("useStoryMutations", () => {
     expect(panelQueries.applyStoryUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ status: "Finished" }),
     );
-    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(showToast).not.toHaveBeenCalled();
   });
 
   it("assigns current iteration and clears icebox when starting from Icebox", async () => {
