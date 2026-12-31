@@ -65,12 +65,14 @@ function buildStory(overrides: Partial<Story> = {}): Story {
 
 function createPanelQueriesMock() {
   const snapshot: PanelRollbackSnapshot = {};
+  const applyStoryUpdate = vi.fn();
   const mock = {
     cancelPanels: vi.fn(async () => {}),
     resumeInterruptedPages: vi.fn(async () => {}),
     snapshotPanels: vi.fn(() => snapshot),
     restorePanelsSnapshot: vi.fn(),
-    applyStoryUpdate: vi.fn(),
+    applyStoryUpdate,
+    applySavedStory: applyStoryUpdate,
     applyStoriesUpdate: vi.fn(),
     replacePanelStories: vi.fn(),
     removeStory: vi.fn(),

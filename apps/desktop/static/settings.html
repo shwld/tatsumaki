@@ -143,8 +143,8 @@
         try {
           const saved = await api.setBaseUrl(baseUrl.value);
           baseUrl.value = saved.baseUrl;
-          status.className = "ok";
-          status.textContent = "Saved";
+          status.className = saved.cancelled ? "error" : "ok";
+          status.textContent = saved.cancelled ? "Not saved" : "Saved";
         } catch (error) {
           status.className = "error";
           status.textContent = error?.message || "Failed to save";

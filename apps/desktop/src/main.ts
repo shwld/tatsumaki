@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { ConfigStore, validateHttpsUrl } from "./config-store";
@@ -10,6 +10,7 @@ let hostWindow: BrowserWindow | null = null;
 let settingsWindow: BrowserWindow | null = null;
 let allowedOrigin = "";
 let desktopIpcServer: DesktopIpcServer | null = null;
+let cancelPendingLoad: (() => void) | null = null;
 
 function isAllowedNavigation(url: string): boolean {
   try {
@@ -47,10 +48,45 @@ function sendToHost(channel: string, payload: unknown): void {
   hostWindow.webContents.send(channel, payload);
 }
 
-function loadHostUrl(baseUrl: string): void {
+/** Resolves false when the user chooses to stay on the current page. */
+function loadHostUrl(baseUrl: string): Promise<boolean> {
   const normalized = validateHttpsUrl(baseUrl).toString();
+  const previousOrigin = allowedOrigin;
   allowedOrigin = new URL(normalized).origin;
-  void hostWindow?.webContents.loadURL(normalized);
+  const contents = hostWindow?.webContents;
+  if (!contents) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    const cancel = () => {
+      cancelPendingLoad = null;
+      allowedOrigin = previousOrigin;
+      resolve(false);
+    };
+    cancelPendingLoad = cancel;
+    const finish = () => {
+      if (cancelPendingLoad === cancel) cancelPendingLoad = null;
+      resolve(true);
+    };
+    void contents.loadURL(normalized).then(finish, finish);
+  });
+}
+
+// Electron ignores a page's beforeunload warning unless the app asks itself.
+function confirmBeforeUnload(window: BrowserWindow): void {
+  window.webContents.on("will-prevent-unload", (event) => {
+    const japanese = app.getLocale().startsWith("ja");
+    const choice = dialog.showMessageBoxSync(window, {
+      type: "warning",
+      message: japanese
+        ? "保存していない変更があります。このまま閉じますか？"
+        : "There are unsaved changes. Leave anyway?",
+      buttons: japanese ? ["閉じる", "キャンセル"] : ["Leave", "Cancel"],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (choice === 0) event.preventDefault();
+    else cancelPendingLoad?.();
+  });
 }
 
 function createHostWindow(): void {
@@ -73,6 +109,7 @@ function createHostWindow(): void {
   });
 
   lockWebContentsNavigation(hostWindow.webContents);
+  confirmBeforeUnload(hostWindow);
   void hostWindow.webContents.loadURL(config.baseUrl);
 }
 
@@ -152,14 +189,17 @@ function setApplicationMenu(): void {
 
 function registerSettingsIpc(): void {
   ipcMain.handle("settings:get-config", () => configStore.load());
-  ipcMain.handle("settings:set-base-url", (_, baseUrl: string) => {
+  ipcMain.handle("settings:set-base-url", async (_, baseUrl: string) => {
     const normalized = validateHttpsUrl(baseUrl).toString();
-    const saved = configStore.save({
+    const previous = configStore.load();
+    configStore.save({ ...previous, baseUrl: normalized });
+    if (await loadHostUrl(normalized)) return configStore.load();
+
+    const restored = configStore.save({
       ...configStore.load(),
-      baseUrl: normalized,
+      baseUrl: previous.baseUrl,
     });
-    loadHostUrl(saved.baseUrl);
-    return saved;
+    return { ...restored, cancelled: true };
   });
 }
 
@@ -218,6 +258,7 @@ app.on("window-all-closed", () => {
   }
 });
 
-app.on("before-quit", () => {
+// Not "before-quit": a quit that the user cancels must keep the server running.
+app.on("will-quit", () => {
   void desktopIpcServer?.stop();
 });

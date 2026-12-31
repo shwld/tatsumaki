@@ -18,6 +18,7 @@ import {
   CURRENT_ITERATION_ID,
   PROJECT_ID,
 } from "../test/story-multi-panel/fixtures";
+import { resetStatusSaveWarning } from "../lib/status-save-queue";
 import { renderStoryMultiPanel } from "../test/story-multi-panel/render-harness";
 import { AuthErrorProvider } from "../contexts/auth-error-context";
 import { ToastProvider } from "../contexts/toast-context";
@@ -288,6 +289,88 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     view.unmount();
     await respond("Finished");
     await waitFor(() => expect(statuses).toEqual(["Finished", "Delivered"]));
+  });
+
+  const leavingIsBlocked = () =>
+    !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+  it("marks a story as saving and warns before the page is left", async () => {
+    resetStatusSaveWarning();
+    const { respond } = deferredStatusPatches();
+    renderStoryMultiPanel();
+    await screen.findByRole("button", { name: "Finish" });
+    expect(leavingIsBlocked()).toBe(false);
+    expect(screen.queryByText("保存中")).toBeNull();
+
+    await click("Finish");
+    expect(screen.getByText("保存中")).toBeInTheDocument();
+    expect(leavingIsBlocked()).toBe(true);
+
+    await respond("Finished");
+    await settle();
+    expect(screen.queryByText("保存中")).toBeNull();
+    expect(leavingIsBlocked()).toBe(false);
+  });
+
+  it("keeps the unsaved status on a board that is opened again", async () => {
+    const { statuses, respond } = deferredStatusPatches();
+    const view = renderStoryMultiPanel();
+    await click("Finish");
+    view.unmount();
+
+    // The server still has the old status while the save is in flight.
+    view.reopen();
+    await screen.findByRole("button", { name: "Deliver" });
+    expect(screen.getByText("保存中")).toBeInTheDocument();
+
+    // A later operation waits for the save the earlier board started.
+    await click("Deliver");
+    expect(statuses).toEqual(["Finished"]);
+    const requestsBefore = panelRequests();
+    await respond("Finished");
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Delivered"]));
+    await respond("Delivered");
+    await waitFor(() =>
+      expect(panelRequests()).toBeGreaterThan(requestsBefore),
+    );
+    expect(screen.queryByText("保存中")).toBeNull();
+  });
+
+  it("does not add a story being saved to a board filtered without it", async () => {
+    const { statuses, respond } = deferredStatusPatches();
+    const view = renderStoryMultiPanel();
+    await click("Finish");
+    await click("Deliver");
+    view.unmount();
+
+    view.reopen(`/projects/${PROJECT_ID}/stories?q=unrelated`);
+    await waitFor(() => expect(panelRequests()).toBeGreaterThan(0));
+    await settle();
+    await respond("Finished");
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Delivered"]));
+    await settle();
+    expect(screen.queryByText("Current story")).toBeNull();
+    await respond("Delivered");
+    await settle();
+    expect(screen.queryByText("Current story")).toBeNull();
+  });
+
+  it("keeps the filter when a save that failed after leaving is retried", async () => {
+    const { statuses, respond } = deferredStatusPatches();
+    const view = renderStoryMultiPanel();
+    await click("Finish");
+    view.unmount();
+
+    view.reopen(`/projects/${PROJECT_ID}/stories?q=unrelated`);
+    await waitFor(() => expect(panelRequests()).toBeGreaterThan(0));
+    await settle();
+    await respond("Finished", 500);
+    await click("再試行");
+    await waitFor(() => expect(statuses).toEqual(["Finished", "Finished"]));
+    expect(screen.queryByText("Current story")).toBeNull();
+    await respond("Finished");
+    await settle();
+    expect(screen.queryByText("Current story")).toBeNull();
   });
 
   it("shows Current/Backlog by default and keeps Done/Icebox hidden", async () => {

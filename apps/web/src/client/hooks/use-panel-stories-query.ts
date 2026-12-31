@@ -753,6 +753,28 @@ export function usePanelStoriesQuery({
     });
   };
 
+  /**
+   * Applies a change being saved. The save may have been started on a board with
+   * other filters, so a filtered board takes only the stories it already lists.
+   */
+  const applySavedStory = (story: Story) => {
+    const { rest } = parseArchivedSearch(filters.searchQuery);
+    const filtered =
+      rest !== "" ||
+      filters.activeOwners.length > 0 ||
+      filters.activeLabelIds.length > 0 ||
+      filters.activeTypes.length > 0;
+    const listed = [
+      ...Object.values(panelQueryMap),
+      currentAcceptedQueryKey,
+    ].some((queryKey) =>
+      flattenPages(
+        queryClient.getQueryData<PanelStoriesData>(queryKey)?.pages,
+      ).some((item) => item.id === story.id),
+    );
+    if (!filtered || listed) applyStoryUpdate(story);
+  };
+
   const applyStoriesUpdate = (stories: Story[]) => {
     for (const story of stories) {
       applyStoryUpdate(story);
@@ -991,6 +1013,7 @@ export function usePanelStoriesQuery({
     snapshotPanels,
     restorePanelsSnapshot,
     applyStoryUpdate,
+    applySavedStory,
     applyStoriesUpdate,
     removeStory,
     replacePanelStories,
