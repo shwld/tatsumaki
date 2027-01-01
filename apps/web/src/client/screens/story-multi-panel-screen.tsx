@@ -102,6 +102,12 @@ import {
   groupStoriesByIteration,
 } from "../lib/story-panel-grouping";
 import { describeStoryMultiPanelDrop } from "../lib/story-multi-panel-drop-allowed";
+import { usePrefersReducedMotion } from "../lib/motion";
+import {
+  captureScroll,
+  createStoryDropAnimation,
+  type StoryDrop,
+} from "../lib/story-drop-animation";
 import {
   insertStoryAtPlacement,
   reorderWithinSlots,
@@ -1424,6 +1430,27 @@ function ProjectStoryPanels() {
     });
   }, []);
 
+  const reducedMotion = usePrefersReducedMotion();
+  const dropRef = useRef<StoryDrop>({ kind: "land", restoreScroll: () => {} });
+  const dropAnimation = useMemo(
+    () => createStoryDropAnimation(() => dropRef.current),
+    [],
+  );
+  const rememberDrop = (event: DragEndEvent) => {
+    const drop = describeStoryMultiPanelDrop({
+      ...dropAllowanceBase,
+      activeStoryId: String(event.active.id),
+      overId: event.over?.id,
+    });
+    dropRef.current = {
+      kind:
+        !readOnly && drop.allowed && drop.sourcePanel !== drop.targetPanel
+          ? "fade"
+          : "land",
+      restoreScroll: captureScroll(String(event.active.id)),
+    };
+  };
+
   const resetDndBodyCursor = useCallback(() => {
     document.body.style.cursor = "";
     setDragState(IDLE_STORY_DRAG_STATE);
@@ -2687,11 +2714,15 @@ function ProjectStoryPanels() {
                 onDragMove={handleDndDragTarget}
                 onDragOver={handleDndDragTarget}
                 onDragEnd={(event) => {
+                  rememberDrop(event);
                   resetDndBodyCursor();
                   if (readOnly) return;
                   void handleDragEnd(event);
                 }}
-                onDragCancel={resetDndBodyCursor}
+                onDragCancel={() => {
+                  dropRef.current = { kind: "land", restoreScroll: () => {} };
+                  resetDndBodyCursor();
+                }}
               >
                 <div
                   className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
@@ -2850,7 +2881,9 @@ function ProjectStoryPanels() {
                     </div>
                   )}
                 </div>
-                <DragOverlay dropAnimation={null}>
+                <DragOverlay
+                  dropAnimation={reducedMotion ? null : dropAnimation}
+                >
                   {draggingStory ? (
                     <div
                       data-testid="story-drag-overlay"

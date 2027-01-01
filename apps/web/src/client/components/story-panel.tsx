@@ -43,6 +43,7 @@ import { useToast } from "../contexts/toast-context";
 import type { PanelHeaderDragProps } from "../hooks/use-panel-header-drag";
 import { useIsStorySaving } from "../contexts/saving-stories-context";
 import { useStoryDragState } from "../contexts/story-drag-context";
+import { MOTION, usePrefersReducedMotion } from "../lib/motion";
 import { useStoryPatch } from "../hooks/use-story-patch";
 import { shouldShowPointEstimation } from "../lib/story-estimation";
 import { getWorkflowActions } from "../lib/story-status";
@@ -1003,6 +1004,7 @@ const SortableStoryItem = memo(function SortableStoryItem({
   ...cardProps
 }: SortableStoryItemProps) {
   const readOnlyDrag = useProjectReadOnly();
+  const reducedMotion = usePrefersReducedMotion();
   const {
     attributes,
     listeners,
@@ -1015,6 +1017,9 @@ const SortableStoryItem = memo(function SortableStoryItem({
   } = useSortable({
     id: story.id,
     disabled: Boolean(story.archivedAt) || readOnlyDrag,
+    transition: reducedMotion
+      ? null
+      : { duration: MOTION.standardMs, easing: MOTION.easeOut },
   });
   const drag = useStoryDragState();
   const showInsertLine =
@@ -1030,6 +1035,7 @@ const SortableStoryItem = memo(function SortableStoryItem({
   return (
     <li
       ref={setNodeRef}
+      data-sortable-story-id={story.id}
       className={isDragging ? "opacity-50" : ""}
       style={{
         transform: movesAcrossPanels
