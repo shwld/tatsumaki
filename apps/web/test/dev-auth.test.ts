@@ -72,6 +72,22 @@ describe("development sign-in", () => {
     expect(row).toEqual({ id: "dev|local" });
   });
 
+  it("keeps the development user whose profile address was changed", async () => {
+    await env.DB.prepare(
+      `INSERT INTO users (id, display_name, email, access_status)
+       VALUES ('dev|local', 'dev', 'other@example.com', 'allowed')`,
+    ).run();
+    await request("/api/onboarding");
+    const rows = await env.DB.prepare("SELECT id FROM auth_users").all();
+    expect(rows.results).toEqual([{ id: "dev|local" }]);
+  });
+
+  it("uses the development user ID that the seed script writes to", async () => {
+    await request("/api/onboarding");
+    const row = await env.DB.prepare("SELECT id FROM auth_users").first();
+    expect(row).toEqual({ id: "dev|local" });
+  });
+
   it("signs in as the posted address", async () => {
     const response = await login("newcomer@localhost.test", {
       DEV_LOGIN: "true",

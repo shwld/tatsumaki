@@ -5,6 +5,8 @@ import { devSignInCookies } from "../dev-sign-in";
 import { hasSessionCookie, resolveCurrentUser } from "./current-user";
 
 const ACCESS_HEADER_NAME = "Cf-Access-Jwt-Assertion";
+// seed スクリプトと、以前の開発用ログインが使う利用者 ID。
+const DEV_USER_ID = "dev|local";
 
 /** 開発中は、DEV_AUTH_EMAIL の利用者で自動的にログインする。 */
 export const devAuth = (): MiddlewareHandler<Env> => {
@@ -23,6 +25,7 @@ export const devAuth = (): MiddlewareHandler<Env> => {
       c.env,
       new URL(c.req.url).origin,
       email,
+      DEV_USER_ID,
     );
     if (!cookies) return next();
 

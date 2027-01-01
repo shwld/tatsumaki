@@ -106,9 +106,19 @@ cloudflared tunnel run tatsumaki-local
 # .dev.vars ファイルに記載する（.gitignore 済み）
 ACCESS_AUD=<Application の AUD tag>
 ACCESS_TEAM_DOMAIN=<your-team>.cloudflareaccess.com
-# 開発用の設定は Access を受け付けず、自動ログインするので、両方を切り替える
+# 開発用の設定は Access を受け付けず、自動ログインするので、切り替える
 ACCESS_SIGN_IN=true
 DEV_AUTH_EMAIL=
+# 開発用ログインの入口を閉じる。Tunnel で公開する前に必ず設定する
+DEV_LOGIN=false
+```
+
+`DEV_LOGIN=true` のまま公開すると、Tunnel に到達できる人が任意のメールの利用者としてログインできる。Tunnel を起動する前に、入口が閉じていることを確かめる(`404` が返る)。
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8787/api/identity/dev-login \
+  -H 'content-type: application/json' -H 'origin: http://localhost:8787' \
+  -d '{"email":"check@localhost.test"}'
 ```
 
 > `apps/web/.dev.vars` は wrangler が自動で読み込む。秘密情報のため Git にコミットしない。

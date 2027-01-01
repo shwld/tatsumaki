@@ -13,10 +13,11 @@ export async function devSignInCookies(
   env: Bindings,
   origin: string,
   email: string,
+  fixedId?: string,
 ): Promise<string[] | null> {
   const auth = isDevLoginEnabled(env) ? authFor(env, origin) : null;
   if (!auth) return null;
-  const userId = await ensureDevAuthUser(env.DB, email);
+  const userId = await ensureDevAuthUser(env.DB, email, fixedId);
   const { headers } = await auth.api.createDevSession({
     body: { userId },
     returnHeaders: true,
