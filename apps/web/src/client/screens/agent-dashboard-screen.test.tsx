@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AuthErrorProvider } from "../contexts/auth-error-context";
 import { ToastProvider } from "../contexts/toast-context";
 import { i18n } from "../i18n/config";
 import { AgentDashboardScreen } from "./agent-dashboard-screen";
@@ -258,5 +259,209 @@ describe("AgentDashboardScreen", () => {
     expect(
       screen.queryByRole("form", { name: "Which color?" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+const detail = (projectId: string, storyNumber: number) => ({
+  ...story(storyNumber, "Delivered", projectId),
+  type: "feature",
+  description: "",
+  labels: [],
+  ownerIds: [],
+  requesterId: null,
+  storyPoint: null,
+  releaseDate: null,
+  archivedAt: null,
+  isBlocked: false,
+  blockingStories: [],
+  blockedStories: [],
+});
+
+function PaneProbe() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output aria-label="location">
+        {`${location.pathname}${location.search}`}
+      </output>
+      <button type="button" onClick={() => navigate(-1)}>
+        back
+      </button>
+    </>
+  );
+}
+
+describe("AgentDashboardScreen story pane", () => {
+  const answers = (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const found = /^\/api\/projects\/(\w+)\/stories\/(\d+)$/.exec(url);
+    if (found) {
+      const value = detail(found[1] ?? "", Number(found[2]));
+      return Response.json({ story: value });
+    }
+    const usage = /^\/api\/projects\/(\w+)\/usage$/.exec(url);
+    if (usage) {
+      return Response.json({
+        access: { kind: usage[1] === "shut" ? "read_only" : "available" },
+        role: usage[1] === "read" ? "viewer" : "owner",
+      });
+    }
+    if (url === "/api/agent-dashboard") return Response.json(DASHBOARD);
+    return Response.json(init?.method ? {} : { timeline: [] });
+  };
+
+  beforeEach(async () => {
+    await i18n.changeLanguage("ja");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+      answers(input, init),
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const renderAt = (path = "/agent-dashboard") => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[path]}>
+          <AuthErrorProvider>
+            <ToastProvider>
+              <AgentDashboardScreen />
+              <PaneProbe />
+            </ToastProvider>
+          </AuthErrorProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  };
+
+  const row = (number: number) =>
+    screen.findByRole("link", { name: `#${number} Story ${number}` });
+  const pane = () =>
+    screen.queryByRole("complementary", { name: "ストーリーの詳細" });
+  const location = () => screen.getByLabelText("location").textContent;
+  const titleField = () => screen.findByRole("textbox", { name: "タイトル" });
+
+  it("opens, switches and closes without leaving the list", async () => {
+    renderAt();
+
+    fireEvent.click(await row(1));
+    expect(await titleField()).toHaveValue("Story 1");
+    expect(location()).toBe("/agent-dashboard?story=own%3A1");
+
+    fireEvent.click(await row(3));
+    await waitFor(async () =>
+      expect(await titleField()).toHaveValue("Story 3"),
+    );
+    expect(location()).toBe("/agent-dashboard?story=own%3A3");
+
+    fireEvent.click(await row(3));
+    expect(pane()).not.toBeInTheDocument();
+
+    fireEvent.click(await row(1));
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(pane()).not.toBeInTheDocument();
+
+    fireEvent.click(await row(1));
+    fireEvent.keyDown(await titleField(), { key: "Escape" });
+    expect(pane()).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(pane()).not.toBeInTheDocument();
+    expect(location()).toBe("/agent-dashboard");
+  });
+
+  it("follows the address, also when going back", async () => {
+    renderAt("/agent-dashboard?story=own:1");
+    expect(await titleField()).toHaveValue("Story 1");
+
+    fireEvent.click(await row(3));
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(async () =>
+      expect(await titleField()).toHaveValue("Story 1"),
+    );
+  });
+
+  it("ignores an address that does not name a story", async () => {
+    renderAt("/agent-dashboard?story=..%2Fusage%3A1");
+    await row(1);
+    expect(pane()).not.toBeInTheDocument();
+  });
+
+  it("leaves a modified or middle click to the link", async () => {
+    renderAt();
+    const link = await row(1);
+
+    fireEvent.click(link, { ctrlKey: true });
+    fireEvent.click(link, { metaKey: true });
+    fireEvent.click(link, { button: 1 });
+    expect(pane()).not.toBeInTheDocument();
+    expect(link).toHaveAttribute("href", "/projects/own/stories/1");
+  });
+
+  it.each([
+    ["a viewer", "read", 2],
+    ["a read-only project", "shut", 2],
+  ])("locks editing for %s", async (_name, projectId, number) => {
+    renderAt(`/agent-dashboard?story=${projectId}:${number}`);
+
+    expect(await titleField()).toBeDisabled();
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(`/api/projects/${projectId}/usage`),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await titleField()).toBeDisabled();
+  });
+
+  it("leaves accept and reject to the guarded buttons of the list", async () => {
+    renderAt("/agent-dashboard?story=own:1");
+    await titleField();
+
+    for (const name of ["受け入れ済み", "リジェクト"]) {
+      expect(screen.getByRole("option", { name })).toBeDisabled();
+    }
+  });
+
+  it("keeps the focus inside a pane that covers the screen", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    renderAt();
+    const link = await row(1);
+    link.focus();
+    fireEvent.click(link);
+    await titleField();
+
+    const dialog = screen.getByRole("dialog", { name: "ストーリーの詳細" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(link.closest("[inert]")).not.toBeNull();
+    expect(dialog.closest("[inert]")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(link.closest("[inert]")).toBeNull();
+    expect(link).toHaveFocus();
+    vi.unstubAllGlobals();
+  });
+
+  it("reloads the list after a change made in the pane", async () => {
+    renderAt("/agent-dashboard?story=own:1");
+    const field = await titleField();
+    await waitFor(() => expect(field).toBeEnabled());
+    const loads = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => url === "/api/agent-dashboard").length;
+    expect(loads()).toBe(1);
+
+    fireEvent.change(field, { target: { value: "Renamed" } });
+    fireEvent.submit(field.closest("form") as HTMLFormElement);
+
+    await waitFor(() => expect(loads()).toBe(2));
   });
 });

@@ -8,7 +8,11 @@ import {
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthErrorProvider } from "./auth-error-context";
-import { ProjectUsageScope, useProjectReadOnly } from "./project-usage-context";
+import {
+  ProjectUsageOfProject,
+  ProjectUsageScope,
+  useProjectReadOnly,
+} from "./project-usage-context";
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
@@ -218,5 +222,34 @@ describe("ProjectUsageScope", () => {
     answer(readOnlyOwner);
     renderScope("/projects/p1?operation=resume-cancel");
     expect(await screen.findByText(/手続きは完了していません/)).toBeTruthy();
+  });
+});
+
+describe("ProjectUsageOfProject", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["member", "available", "editable"],
+    ["owner", "read_only", "read-only"],
+    ["viewer", "available", "read-only"],
+    [null, "available", "read-only"],
+  ])("lets %s of an %s project see it as %s", async (role, kind, shown) => {
+    const fetchMock = vi.fn(async () => json({ access: { kind }, role }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <MemoryRouter initialEntries={["/agent-dashboard"]}>
+        <AuthErrorProvider>
+          <ProjectUsageOfProject projectId="p1">
+            <Probe />
+          </ProjectUsageOfProject>
+        </AuthErrorProvider>
+      </MemoryRouter>,
+    );
+
+    await act(async () => {});
+    expect(fetchMock).toHaveBeenCalledWith("/api/projects/p1/usage");
+    expect(await screen.findByText(shown)).toBeTruthy();
   });
 });

@@ -19,6 +19,8 @@ export type UseStoryPatchOptions = {
     formError: string | null;
   }) => void;
   getOptimisticBaseStory?: () => Story | null;
+  /** Called once the server has kept a change. */
+  onSaved?: () => void;
 };
 
 export function useStoryPatch(
@@ -106,6 +108,7 @@ export function useStoryPatch(
           return;
         }
         const data = (await response.json()) as { story: Story };
+        options?.onSaved?.();
         if (requestId === mutationSequenceRef.current) {
           syncStoryUpdate(data.story);
         }
@@ -133,6 +136,7 @@ export function useStoryPatch(
       queryClient,
       options?.onValidationError,
       options?.getOptimisticBaseStory,
+      options?.onSaved,
       t,
     ],
   );

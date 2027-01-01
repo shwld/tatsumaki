@@ -29,6 +29,8 @@ export type ProjectUsageView = {
   role: "owner" | "member" | "viewer" | null;
   deadline: { until: string; untilReason: ProjectUsageDeadlineReason } | null;
   refresh: () => void;
+  /** Set where no server route keeps a viewer out of the editing controls. */
+  lockViewer?: boolean;
 };
 
 const POLL_INTERVAL_MS = 60_000;
@@ -63,10 +65,9 @@ const toLoaded = (data: {
 
 // ADR-0016: a state that cannot be read is never treated as available.
 // Writes stay off and viewing continues.
-export function ProjectUsageScope({ children }: { children: ReactNode }) {
-  const match = useMatch("/projects/:projectId/*");
-  const rawProjectId = match?.params.projectId;
-  const projectId = rawProjectId === "new" ? undefined : rawProjectId;
+function useLoadedProjectUsage(
+  projectId: string | undefined,
+): ProjectUsageView | null {
   const [loaded, setLoaded] = useState<{
     projectId: string;
     value: Loaded;
@@ -118,7 +119,7 @@ export function ProjectUsageScope({ children }: { children: ReactNode }) {
 
   const current =
     loaded && loaded.projectId === projectId ? loaded.value : null;
-  const value = useMemo<ProjectUsageView | null>(() => {
+  return useMemo<ProjectUsageView | null>(() => {
     if (!projectId) return null;
     const base: Loaded = current ?? {
       state: "loading",
@@ -127,10 +128,41 @@ export function ProjectUsageScope({ children }: { children: ReactNode }) {
     };
     return { ...base, projectId, refresh };
   }, [projectId, current, refresh]);
+}
+
+export function ProjectUsageScope({ children }: { children: ReactNode }) {
+  const match = useMatch("/projects/:projectId/*");
+  const rawProjectId = match?.params.projectId;
+  const value = useLoadedProjectUsage(
+    rawProjectId === "new" ? undefined : rawProjectId,
+  );
 
   return (
     <ProjectUsageContext.Provider value={value}>
       {value ? <ProjectUsageBanner usage={value} /> : null}
+      {children}
+    </ProjectUsageContext.Provider>
+  );
+}
+
+/**
+ * The usage of a project named by the caller, for a story shown outside its
+ * project's pages. A viewer, or an unknown role, cannot edit.
+ */
+export function ProjectUsageOfProject({
+  projectId,
+  children,
+}: {
+  projectId: string;
+  children: ReactNode;
+}) {
+  const usage = useLoadedProjectUsage(projectId);
+  const value = useMemo(
+    () => (usage ? { ...usage, lockViewer: true } : null),
+    [usage],
+  );
+  return (
+    <ProjectUsageContext.Provider value={value}>
       {children}
     </ProjectUsageContext.Provider>
   );
@@ -145,6 +177,9 @@ export function useProjectReadOnly(): boolean {
   return (
     usage?.state === "loading" ||
     usage?.state === "read_only" ||
-    usage?.state === "unknown"
+    usage?.state === "unknown" ||
+    (usage?.lockViewer === true &&
+      usage.role !== "owner" &&
+      usage.role !== "member")
   );
 }

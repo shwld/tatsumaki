@@ -24,6 +24,14 @@ export const agentDashboardScreenJa = {
       "表示後にストーリーの状態が変わったため反映していません。一覧を更新しました。",
     acceptStory: "{{project}} #{{number}} {{title}} を Accept",
     rejectStory: "{{project}} #{{number}} {{title}} を Reject",
+    pane: {
+      label: "ストーリーの詳細",
+      openPage: "詳細ページを開く",
+      close: "閉じる",
+      loading: "ストーリーを読み込み中です...",
+      unavailable: "このストーリーは見つからないか、閲覧できません。",
+      loadError: "ストーリーの読み込みに失敗しました。",
+    },
   },
 } as const;
 
@@ -53,5 +61,13 @@ export const agentDashboardScreenEn = {
       "The story changed after it was shown, so nothing was applied. The list was reloaded.",
     acceptStory: "Accept {{project}} #{{number}} {{title}}",
     rejectStory: "Reject {{project}} #{{number}} {{title}}",
+    pane: {
+      label: "Story details",
+      openPage: "Open the story page",
+      close: "Close",
+      loading: "Loading the story...",
+      unavailable: "This story was not found, or you cannot view it.",
+      loadError: "Failed to load the story.",
+    },
   },
 } as const;
