@@ -1,7 +1,7 @@
 import { ChevronLeft } from "lucide-react";
-import { useState } from "react";
+import { type MouseEvent, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import {
   AGENT_DASHBOARD_STATUSES,
   type AgentDashboardStatus,
@@ -18,6 +18,7 @@ import { FilterPopover } from "../components/filter-popover";
 import { LoadingSkeleton, SkeletonTable } from "../components/loading-skeleton";
 import { agentLabel } from "../components/origin-badge";
 import { ProjectPage } from "../components/project-page";
+import { StoryPane } from "../components/story-pane";
 import { Button } from "../components/ui/button";
 import { useToast } from "../contexts/toast-context";
 import {
@@ -25,6 +26,7 @@ import {
   useDecideAcceptance,
 } from "../hooks/use-agent-dashboard";
 import {
+  parseStoryNumber,
   projectStoriesPath,
   projectStoryDetailPath,
 } from "../lib/story-routes";
@@ -115,14 +117,33 @@ function ProjectName({ name }: { name: string }) {
   );
 }
 
+type OpenStory = { projectId: string; storyNumber: string };
+
+/** `?story=<projectId>:<number>`. The ID goes into request paths. */
+function parseOpenStory(value: string | null): OpenStory | null {
+  const match = /^([A-Za-z0-9_-]+):(\d+)$/.exec(value ?? "");
+  const storyNumber = match ? parseStoryNumber(match[2] ?? "") : null;
+  return match?.[1] && storyNumber
+    ? { projectId: match[1], storyNumber: String(storyNumber) }
+    : null;
+}
+
+type OpenInPane = (
+  event: MouseEvent,
+  story: OpenStory,
+  options?: { toggle: boolean },
+) => void;
+
 function DecisionSection({
   decisions,
   projects,
   filters,
+  onOpen,
 }: {
   decisions: PendingDecision[];
   projects: AgentDashboardResponse["projects"];
   filters: Filters;
+  onOpen: OpenInPane;
 }) {
   const { t, i18n } = useTranslation();
   // Filtered cards are only hidden, so that what was typed in them stays.
@@ -140,9 +161,13 @@ function DecisionSection({
       <ul className="space-y-2 py-2">
         {decisions.map((decision) => {
           const project = projects.find((p) => p.id === decision.projectId);
+          const opened = {
+            projectId: decision.projectId,
+            storyNumber: String(decision.storyNumber),
+          };
           const storyPath = projectStoryDetailPath(
-            decision.projectId,
-            String(decision.storyNumber),
+            opened.projectId,
+            opened.storyNumber,
           );
           const label = `#${decision.storyNumber} ${decision.storyTitle}`;
           return (
@@ -158,6 +183,9 @@ function DecisionSection({
                     <span className="truncate">{project?.name}</span>
                     <Link
                       to={storyPath}
+                      onClick={(event) =>
+                        onOpen(event, opened, { toggle: true })
+                      }
                       className={`${ROW_LINK_CLASS} min-w-0`}
                     >
                       <span className="truncate">{label}</span>
@@ -171,7 +199,11 @@ function DecisionSection({
                   </p>
                 }
                 actions={
-                  <Link to={storyPath} className={`${ROW_LINK_CLASS} text-xs`}>
+                  <Link
+                    to={storyPath}
+                    onClick={(event) => onOpen(event, opened)}
+                    className={`${ROW_LINK_CLASS} text-xs`}
+                  >
                     {t("decisionCard.openStory")}
                   </Link>
                 }
@@ -191,6 +223,8 @@ function StorySection({
   awaiting,
   onDecide,
   isDeciding,
+  onOpen,
+  narrow,
 }: {
   title: string;
   stories: AgentDashboardStory[];
@@ -203,6 +237,9 @@ function StorySection({
     status: "Accepted" | "Rejected",
   ) => void;
   isDeciding?: boolean;
+  onOpen: OpenInPane;
+  /** The pane takes part of the width. */
+  narrow: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -231,6 +268,16 @@ function StorySection({
                     String(story.storyNumber),
                   )}
                   title={label}
+                  onClick={(event) =>
+                    onOpen(
+                      event,
+                      {
+                        projectId: story.projectId,
+                        storyNumber: String(story.storyNumber),
+                      },
+                      { toggle: true },
+                    )
+                  }
                   className={`${ROW_LINK_CLASS} min-w-0 flex-1`}
                 >
                   <span className="truncate">{label}</span>
@@ -244,11 +291,13 @@ function StorySection({
                 <Link
                   to={projectStoriesPath(story.projectId)}
                   title={project?.name}
-                  className={`${ROW_LINK_CLASS} w-28 shrink-0 text-xs md:w-40`}
+                  className={`${ROW_LINK_CLASS} w-28 shrink-0 text-xs md:w-40 ${narrow ? "lg:w-28" : ""}`}
                 >
                   <ProjectName name={project?.name ?? ""} />
                 </Link>
-                <span className="hidden w-64 shrink-0 text-xs whitespace-nowrap text-gray-600 lg:flex">
+                <span
+                  className={`hidden w-64 shrink-0 text-xs whitespace-nowrap text-gray-600 ${narrow ? "" : "lg:flex"}`}
+                >
                   <LastActivity story={story} />
                 </span>
                 {/* Kept when empty on wide screens, so the columns line up. */}
@@ -293,7 +342,15 @@ function StorySection({
 const SELECT_CLASS =
   "ui-focus min-h-9 max-w-full rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900";
 
-function Dashboard({ data }: { data: AgentDashboardResponse }) {
+function Dashboard({
+  data,
+  open: openedStory,
+  onOpen,
+}: {
+  data: AgentDashboardResponse;
+  open: OpenStory | null;
+  onOpen: OpenInPane;
+}) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -392,8 +449,11 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
         decisions={data.decisions}
         projects={data.projects}
         filters={filters}
+        onOpen={onOpen}
       />
       <StorySection
+        onOpen={onOpen}
+        narrow={openedStory !== null}
         awaiting={awaiting}
         title={t("agentDashboardScreen.sections.delivered")}
         stories={delivered}
@@ -402,6 +462,8 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
         isDeciding={decide.isPending}
       />
       <StorySection
+        onOpen={onOpen}
+        narrow={openedStory !== null}
         awaiting={awaiting}
         title={t("agentDashboardScreen.sections.inProgress")}
         stories={inProgress}
@@ -449,6 +511,31 @@ function Dashboard({ data }: { data: AgentDashboardResponse }) {
 export function AgentDashboardScreen() {
   const { t } = useTranslation();
   const { data, error } = useAgentDashboard();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const opened = parseOpenStory(searchParams.get("story"));
+  const openedKey = opened && `${opened.projectId}:${opened.storyNumber}`;
+
+  const show = useCallback(
+    (story: string | null) =>
+      setSearchParams((params) => {
+        const next = new URLSearchParams(params);
+        if (story) next.set("story", story);
+        else next.delete("story");
+        return next;
+      }),
+    [setSearchParams],
+  );
+  const close = useCallback(() => show(null), [show]);
+
+  const openInPane: OpenInPane = (event, story, options) => {
+    // A modified or middle click still opens the story's page elsewhere.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey) return;
+    if (event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const key = `${story.projectId}:${story.storyNumber}`;
+    if (key !== openedKey) show(key);
+    else if (options?.toggle) close();
+  };
 
   return (
     <ProjectPage title={t("agentDashboardScreen.title")} width="full">
@@ -460,13 +547,21 @@ export function AgentDashboardScreen() {
           {t("agentDashboardScreen.loadError")}
         </p>
       ) : null}
-      {data ? (
-        <Dashboard data={data} />
-      ) : error ? null : (
-        <LoadingSkeleton label={t("agentDashboardScreen.loading")}>
-          <SkeletonTable />
-        </LoadingSkeleton>
-      )}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {data ? (
+            <Dashboard data={data} open={opened} onOpen={openInPane} />
+          ) : error ? null : (
+            <LoadingSkeleton label={t("agentDashboardScreen.loading")}>
+              <SkeletonTable />
+            </LoadingSkeleton>
+          )}
+        </div>
+        {opened ? (
+          // Keyed, so that a draft never follows to another story.
+          <StoryPane key={openedKey} {...opened} onClose={close} />
+        ) : null}
+      </div>
     </ProjectPage>
   );
 }

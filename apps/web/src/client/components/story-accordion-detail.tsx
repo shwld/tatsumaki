@@ -74,6 +74,8 @@ type StoryAccordionDetailProps = {
   story: Story;
   mentionCandidates?: ProjectMemberProfile[];
   onStoryUpdated?: (story: Story) => void;
+  /** Called once the server has kept a change to the story or its history. */
+  onStoryChanged?: () => void;
 };
 
 type PanelStoriesPage = {
@@ -85,6 +87,7 @@ function StoryAccordionDetailComponent({
   story,
   mentionCandidates = [],
   onStoryUpdated,
+  onStoryChanged,
 }: StoryAccordionDetailProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage === "en" ? "en-US" : "ja-JP";
@@ -104,6 +107,7 @@ function StoryAccordionDetailComponent({
     onStoryUpdated,
     {
       getOptimisticBaseStory: () => story,
+      onSaved: onStoryChanged,
       onValidationError: ({ fieldErrors }) => {
         setMetadataFieldErrors((prev) => ({ ...prev, ...fieldErrors }));
       },
@@ -112,6 +116,7 @@ function StoryAccordionDetailComponent({
   const restoreStory = useStoryArchive(story, (restored) => {
     syncStoryUpdate(restored);
     onStoryUpdated?.(restored);
+    onStoryChanged?.();
   });
   const { data: bootstrap } = useProjectBootstrap(story.projectId);
   const projectLabels = bootstrap?.projectLabels ?? [];
@@ -349,6 +354,7 @@ function StoryAccordionDetailComponent({
         );
         invalidateAttachments();
         void refreshTimeline();
+        onStoryChanged?.();
         return projectStoryAttachmentContentApiPath(
           story.projectId,
           String(story.storyNumber),
@@ -366,6 +372,7 @@ function StoryAccordionDetailComponent({
       showToast,
       invalidateAttachments,
       refreshTimeline,
+      onStoryChanged,
       t,
     ],
   );
@@ -410,6 +417,7 @@ function StoryAccordionDetailComponent({
         showToast("success", t("storyAccordion.attachments.uploadSuccess"));
         invalidateAttachments();
         void refreshTimeline();
+        onStoryChanged?.();
       } catch {
         showToast("error", t("storyAccordion.attachments.uploadFailed"));
       } finally {
@@ -424,6 +432,7 @@ function StoryAccordionDetailComponent({
       showToast,
       story.id,
       story.projectId,
+      onStoryChanged,
       t,
     ],
   );
@@ -455,6 +464,7 @@ function StoryAccordionDetailComponent({
         showToast("success", t("storyAccordion.attachments.deleteSuccess"));
         invalidateAttachments();
         void refreshTimeline();
+        onStoryChanged?.();
       } catch {
         showToast("error", t("storyAccordion.attachments.deleteFailed"));
       } finally {
@@ -468,6 +478,7 @@ function StoryAccordionDetailComponent({
       showToast,
       story.id,
       story.projectId,
+      onStoryChanged,
       t,
     ],
   );
@@ -514,6 +525,7 @@ function StoryAccordionDetailComponent({
           relatedStory?: Story;
         };
         syncStoryUpdate(data.story);
+        onStoryChanged?.();
         if (data.relatedStory) {
           queryClient.setQueryData(
             storyQueryKeys.storyDetail(
@@ -585,6 +597,7 @@ function StoryAccordionDetailComponent({
       story.projectId,
       syncStoryUpdate,
       queryClient,
+      onStoryChanged,
       t,
     ],
   );
@@ -637,6 +650,7 @@ function StoryAccordionDetailComponent({
         }
         setCommentBody("");
         refreshTimeline();
+        onStoryChanged?.();
       } catch {
         showToast("error", t("storyAccordion.timeline.postFailed"));
       } finally {
@@ -651,6 +665,7 @@ function StoryAccordionDetailComponent({
       refreshTimeline,
       notifySessionExpired,
       showToast,
+      onStoryChanged,
       t,
     ],
   );
@@ -683,6 +698,7 @@ function StoryAccordionDetailComponent({
           return;
         }
         refreshTimeline();
+        onStoryChanged?.();
       } catch {
         showToast("error", t("storyAccordion.timeline.updateFailed"));
       }
@@ -694,6 +710,7 @@ function StoryAccordionDetailComponent({
       refreshTimeline,
       notifySessionExpired,
       showToast,
+      onStoryChanged,
       t,
     ],
   );
@@ -721,6 +738,7 @@ function StoryAccordionDetailComponent({
           return;
         }
         refreshTimeline();
+        onStoryChanged?.();
       } catch {
         showToast("error", t("storyAccordion.timeline.deleteFailed"));
       } finally {
@@ -735,6 +753,7 @@ function StoryAccordionDetailComponent({
       refreshTimeline,
       notifySessionExpired,
       showToast,
+      onStoryChanged,
       t,
     ],
   );
