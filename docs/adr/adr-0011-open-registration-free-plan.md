@@ -67,6 +67,10 @@ The goal is to open registration to anyone on the official hosted service, keep 
 - ユーザー・project 単位の容量・件数上限は、公開の条件にしない。free ユーザーは project を作れず、artifact を置けるのは招待された project に限られ、1 version あたりの上限(50 MB、1 ファイル 25 MB、1000 ファイル)は有効なため。代わりに R2・D1 の使用量を運用で定期確認し、異常があれば `access_status = 'blocked'` で停止する。使用量が増えた時点で、project 単位の上限を別 story で検討する。
 - ロールバックは、Turnstile secret の削除(登録のみ停止)、Access ポリシーの無効化、`blocked` の順に行う。
 
+## Amendment 2027-01-01 (story #595)
+
+「Registration」のうち「Authentication is Cloudflare Access with email one-time PIN only」の部分は、[ADR-0023](adr-0023-self-hosted-authentication.md)(proposed)で置き換える。切り替えが済むまで、本番の動作は本 ADR のとおり。オンボーディング、`access_status`、課金の識別子は変わらない。
+
 ## Amendment 2026-11-14 (story #414)
 
 公式ホスト版の課金をプロジェクト単位にした([ADR-0015](adr-0015-project-scoped-billing.md))。本 ADR のうち次の記述を置き換える。登録、`access_status`、Abuse surface は変わらない。
