@@ -1,4 +1,3 @@
-import type { Context, MiddlewareHandler } from "hono";
 import type { Env } from "../../index";
 import { jwtVerify, type JWTPayload } from "jose";
 import { resolveAccessUrl } from "../cloudflare-access";
@@ -9,11 +8,6 @@ export type AccessJwtPayload = {
   exp?: number;
   sub?: string;
   email?: string;
-};
-
-type AccessAuthOptions = {
-  redirectOnFailure?: boolean;
-  redirectPath?: string;
 };
 
 export const JWT_HEADER_NAME = "Cf-Access-Jwt-Assertion";
@@ -29,27 +23,6 @@ declare module "hono" {
     currentUser: CurrentUser;
   }
 }
-
-export const requireAccessAuth = (
-  options: AccessAuthOptions = {},
-): MiddlewareHandler<Env> => {
-  return async (c, next) => {
-    try {
-      const currentUser = await getCurrentUserFromAccessRequest(
-        c.req.raw,
-        c.env,
-      );
-      if (!currentUser) {
-        return onAuthFailure(c, options);
-      }
-      c.set("currentUser", currentUser);
-
-      await next();
-    } catch {
-      return onAuthFailure(c, options);
-    }
-  };
-};
 
 export async function getCurrentUserFromAccessRequest(
   request: Request,
@@ -92,11 +65,3 @@ export async function getCurrentUserFromAccessRequest(
     claims: payload as AccessJwtPayload,
   };
 }
-
-const onAuthFailure = (c: Context<Env>, options: AccessAuthOptions) => {
-  if (options.redirectOnFailure && c.req.method === "GET") {
-    return c.redirect(options.redirectPath ?? "/login", 302);
-  }
-
-  return c.json({ error: "Unauthorized" }, 401);
-};

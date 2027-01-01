@@ -402,9 +402,7 @@ function LayoutContent({ children }: LayoutProps) {
                         <Link to="/install">{t("layout.menu.install")}</Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem className="ui-link" asChild>
-                        <a href="/cdn-cgi/access/logout">
-                          {t("layout.menu.logout")}
-                        </a>
+                        <a href="/logout">{t("layout.menu.logout")}</a>
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>

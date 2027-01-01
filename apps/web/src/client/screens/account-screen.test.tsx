@@ -172,7 +172,7 @@ describe("AccountScreen", () => {
     ).toHaveAttribute("href", "/cdn-cgi/access/login");
     expect(
       screen.getByRole("link", { name: "再認証して変更" }),
-    ).toHaveAttribute("href", "/cdn-cgi/access/logout");
+    ).toHaveAttribute("href", "/logout");
   });
 
   it("loads and saves notification settings", async () => {

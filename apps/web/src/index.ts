@@ -61,7 +61,12 @@ import { spaIndexHeaders } from "./presentation/spa-headers";
 import { serveLandingPage } from "./presentation/serve-landing-page";
 import { PlanningPokerDO } from "./durable-objects/planning-poker-do";
 import { StoryMapDO } from "./durable-objects/story-map-do";
-import { requireAccessAuth } from "./presentation/middleware/access-auth";
+import {
+  isAccessSignInEnabled,
+  requireAuth,
+  resolveCurrentUser,
+} from "./presentation/middleware/current-user";
+import { logoutRoute, signInMethodsRoute } from "./presentation/routes/sign-in";
 import {
   getAppEntitlementDenial,
   rejectBlockedUser,
@@ -81,10 +86,7 @@ import {
   renderConsentPage,
 } from "./presentation/oauth-consent";
 import { ACCESS_LOGIN_PATH } from "./presentation/cloudflare-access";
-import {
-  getCurrentUserFromAccessRequest,
-  type CurrentUser,
-} from "./presentation/middleware/access-auth";
+import type { CurrentUser } from "./presentation/middleware/access-auth";
 import { handleMcpRequest } from "./presentation/routes/mcp";
 import type { ControlPlaneRpc } from "./infrastructure/entitlements/control-plane-entitlement-provider";
 
@@ -103,6 +105,10 @@ export type Bindings = {
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_JWKS_JSON?: string;
   DEV_AUTH_EMAIL?: string;
+  /** ADR-0023: 自前のセッションの署名鍵。無いとセッションを使わない。 */
+  AUTH_SECRET?: string;
+  /** "false" で Access JWT の受け付けを止める。 */
+  ACCESS_SIGN_IN?: string;
   PLANNING_POKER_DO: DurableObjectNamespace;
   STORY_MAP_DO: DurableObjectNamespace;
   CONTROL_PLANE?: ControlPlaneRpc;
@@ -149,12 +155,13 @@ app.use("/invite", async (c, next) => {
 
 const api = new Hono<Env>();
 api.route("/", healthRoute);
+api.route("/identity", signInMethodsRoute);
 
 const protectedApi = new Hono<Env>();
 protectedApi.use("*", captureActorChannel("web"));
 protectedApi.use("*", rejectCrossOriginWrites());
 protectedApi.use("*", devAuth());
-protectedApi.use("*", requireAccessAuth());
+protectedApi.use("*", requireAuth());
 protectedApi.use("/onboarding", rejectBlockedUser());
 protectedApi.route("/", onboardingRoute);
 protectedApi.use("*", requireAppEntitlement());
@@ -200,7 +207,7 @@ app.route("/api-key", apiKeyRoute);
 const programmaticApi = new Hono<Env>();
 programmaticApi.use("*", rejectCrossOriginWrites());
 programmaticApi.use("*", devAuth());
-programmaticApi.use("*", requireAccessAuth());
+programmaticApi.use("*", requireAuth());
 programmaticApi.use("*", requireAppEntitlement());
 programmaticApi.use("*", requireProjectWritable());
 programmaticApi.route("/", mcpRoute);
@@ -238,6 +245,7 @@ async function serveSpaIndex(c: Context<Env>) {
 }
 
 app.get("/login", serveSpaIndex);
+app.route("/logout", logoutRoute);
 
 // サインインしていない訪問者には、ルートで公開のランディングページを見せる。
 // サインイン済みなら従来どおりアプリ(SPA)を返す。
@@ -245,14 +253,13 @@ app.get(
   "/",
   devAuth(),
   async (c, next) => {
-    const currentUser = await getCurrentUserFromAccessRequest(
-      c.req.raw,
-      c.env,
-    ).catch(() => null);
+    const currentUser = await resolveCurrentUser(c.req.raw, c.env)
+      .then((resolved) => resolved.user)
+      .catch(() => null);
     if (!currentUser) return serveLandingPage(c.req.raw, c.env);
     await next();
   },
-  requireAccessAuth({ redirectOnFailure: true }),
+  requireAuth({ redirectOnFailure: true }),
   rejectBlockedUser(),
   serveSpaIndex,
 );
@@ -260,7 +267,7 @@ app.get(
 app.get(
   "*",
   devAuth(),
-  requireAccessAuth({ redirectOnFailure: true }),
+  requireAuth({ redirectOnFailure: true }),
   rejectBlockedUser(),
   serveSpaIndex,
 );
@@ -323,6 +330,13 @@ class McpOAuthApiHandler extends WorkerEntrypoint<OAuthBindings> {
   }
 }
 
+function withCookies(response: Response, cookies: string[]): Response {
+  if (cookies.length === 0) return response;
+  const copy = new Response(response.body, response);
+  for (const cookie of cookies) copy.headers.append("Set-Cookie", cookie);
+  return copy;
+}
+
 const oauthDefaultHandler = {
   async fetch(
     request: Request,
@@ -332,9 +346,15 @@ const oauthDefaultHandler = {
     const url = new URL(request.url);
 
     if (url.pathname === "/oauth/authorize") {
-      const currentUser = await getCurrentUserFromAccessRequest(request, env);
+      const { user: currentUser, setCookies } = await resolveCurrentUser(
+        request,
+        env,
+      );
       if (!currentUser) {
-        return Response.redirect(new URL(ACCESS_LOGIN_PATH, request.url), 302);
+        const loginPath = isAccessSignInEnabled(env)
+          ? ACCESS_LOGIN_PATH
+          : "/login";
+        return Response.redirect(new URL(loginPath, request.url), 302);
       }
       const denial = await getAppEntitlementDenial(env.DB, currentUser.id);
       if (denial) {
@@ -342,10 +362,16 @@ const oauthDefaultHandler = {
       }
 
       if (request.method === "POST") {
-        return handleConsentDecision(request, env, currentUser);
+        return withCookies(
+          await handleConsentDecision(request, env, currentUser),
+          setCookies,
+        );
       }
       if (request.method === "GET") {
-        return renderConsentPage(request, env, currentUser);
+        return withCookies(
+          await renderConsentPage(request, env, currentUser),
+          setCookies,
+        );
       }
       return new Response("Method not allowed", { status: 405 });
     }

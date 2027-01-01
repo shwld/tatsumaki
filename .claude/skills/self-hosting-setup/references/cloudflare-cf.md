@@ -115,6 +115,8 @@ curl -s -o /dev/null -w "%{http_code}" https://<HOST>/artifact-content/invalid/i
 
 secret は deploy で消えない。署名鍵は作り直さない。鍵を入れ替えるときは、古い値を `ARTIFACT_CONTENT_SIGNING_KEY_PREVIOUS` に登録してから新しい値にする。
 
+`AUTH_SECRET`(自前のセッションの署名鍵、ADR-0023)は任意。ログイン手段が追加されるまでは未設定でよく、未設定なら Cloudflare Access だけで利用者を認証する。`ACCESS_SIGN_IN` に `false` を設定すると Access の受け付けを止める。
+
 ## 削除
 
 データは戻せないことを先に伝える。次の順で、1つずつ許可を得る。Worker を先に消すと、URL が Access なしで開く時間ができない。

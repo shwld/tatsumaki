@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => {
     worker: {
       name,
       compatibilityDate: "2025-03-05",
-      compatibilityFlags: ["global_fetch_strictly_public"],
+      compatibilityFlags: ["global_fetch_strictly_public", "nodejs_compat"],
       entrypoint: "src/index.ts",
       workersDev: true,
       ...(routes.length > 0 ? { domains: routes } : {}),

@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { CurrentUser } from "../types/current-user";
 import type { NotificationSettings } from "../types/notification-settings";
 import { useAuthError } from "../contexts/auth-error-context";
+import { useSignInMethods } from "../hooks/use-sign-in-methods";
 import { isAuthError } from "../lib/api-error";
 import { parseErrorMessage } from "../lib/parse-error-message";
 import { CONTENT_WIDTH_CLASS } from "../components/content-width";
@@ -32,6 +33,7 @@ type NotificationSettingsResponse = NotificationSettings & {
 };
 
 export function AccountScreen() {
+  const accessEnabled = useSignInMethods().includes("access");
   const { notifySessionExpired } = useAuthError();
   const [account, setAccount] = useState<CurrentUser | null>(null);
   const [displayName, setDisplayName] = useState("");
@@ -367,30 +369,32 @@ export function AccountScreen() {
                 </p>
               ) : null}
 
-              <section className="space-y-1 rounded-md border border-gray-200 bg-gray-50 p-2">
-                <h2 className="text-xs font-semibold text-gray-900">
-                  パスワードとサインイン情報
-                </h2>
-                <p className="text-xs text-gray-600">
-                  tatsumaki では Cloudflare Access
-                  を利用しています。パスワードのリセットや変更は Access
-                  側の認証フローで実行してください。
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <a
-                    href="/cdn-cgi/access/login"
-                    className={buttonClassName({ variant: "secondary" })}
-                  >
-                    パスワードリセットを開始
-                  </a>
-                  <a
-                    href="/cdn-cgi/access/logout"
-                    className={buttonClassName({ variant: "secondary" })}
-                  >
-                    再認証して変更
-                  </a>
-                </div>
-              </section>
+              {accessEnabled ? (
+                <section className="space-y-1 rounded-md border border-gray-200 bg-gray-50 p-2">
+                  <h2 className="text-xs font-semibold text-gray-900">
+                    パスワードとサインイン情報
+                  </h2>
+                  <p className="text-xs text-gray-600">
+                    tatsumaki では Cloudflare Access
+                    を利用しています。パスワードのリセットや変更は Access
+                    側の認証フローで実行してください。
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href="/cdn-cgi/access/login"
+                      className={buttonClassName({ variant: "secondary" })}
+                    >
+                      パスワードリセットを開始
+                    </a>
+                    <a
+                      href="/logout"
+                      className={buttonClassName({ variant: "secondary" })}
+                    >
+                      再認証して変更
+                    </a>
+                  </div>
+                </section>
+              ) : null}
 
               <div className="space-y-1 border-t border-gray-100 pt-4 text-sm text-gray-500">
                 <p>ユーザーID: {account?.id}</p>
