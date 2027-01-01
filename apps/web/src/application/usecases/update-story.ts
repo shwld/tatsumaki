@@ -36,6 +36,12 @@ import {
   normalizeStoryTitle,
   normalizeStoryType,
 } from "./story-input";
+import {
+  canonicalReviewUrl,
+  normalizeStoryReviewUrls,
+  type StoryReviewUrlError,
+  type StoryReviewUrlInput,
+} from "../../domain/entities/story-review-url";
 import type { StoryActivityField } from "../../domain/entities/story-timeline";
 import { createAssigneeStoryActivityNotifications } from "./create-assignee-story-activity-notifications";
 import { createMentionNotifications } from "./create-mention-notifications";
@@ -87,6 +93,7 @@ export type UpdateStoryError =
   | typeof INVALID_STORY_OWNER_IDS_ERROR
   | typeof INVALID_STORY_IS_ICEBOX_ERROR
   | typeof INVALID_STORY_REQUESTER_ID_ERROR
+  | StoryReviewUrlError
   | InvalidStoryStatusTransitionError
   | EstimateRequiredError
   | StoryActivityRepositoryError
@@ -161,6 +168,8 @@ function serializeStoryFieldValue(
       return JSON.stringify(story.labels.map((label) => label.name));
     case "labelIds":
       return JSON.stringify(story.labels.map((label) => label.id).sort());
+    case "reviewUrls":
+      return JSON.stringify(story.reviewUrls.map((entry) => entry.url).sort());
     case "story":
       return story.title;
     case "decision":
@@ -181,6 +190,7 @@ function buildStoryActivities(params: {
     "status",
     "storyPoint",
     "labelIds",
+    "reviewUrls",
   ];
 
   return fields.flatMap((fieldName) => {
@@ -220,6 +230,8 @@ export async function updateStory(
     labelIds?: string[];
     addLabelIds?: string[];
     removeLabelIds?: string[];
+    addReviewUrls?: StoryReviewUrlInput[];
+    removeReviewUrls?: string[];
     ownerIds?: string[];
     isIcebox?: boolean;
     moveToTopOnLeavingIcebox?: boolean;
@@ -253,6 +265,8 @@ export async function updateStory(
     input.labelIds !== undefined ||
     input.addLabelIds !== undefined ||
     input.removeLabelIds !== undefined ||
+    input.addReviewUrls !== undefined ||
+    input.removeReviewUrls !== undefined ||
     input.ownerIds !== undefined ||
     input.isIcebox !== undefined ||
     input.requesterId !== undefined ||
@@ -302,6 +316,14 @@ export async function updateStory(
     input.status !== undefined ? normalizeStoryStatus(input.status) : undefined;
   if (normalizedStatus?.isErr()) {
     return err(normalizedStatus.error);
+  }
+
+  const addReviewUrls =
+    input.addReviewUrls !== undefined
+      ? normalizeStoryReviewUrls(input.addReviewUrls)
+      : undefined;
+  if (addReviewUrls?.isErr()) {
+    return err(addReviewUrls.error);
   }
 
   const normalizedStoryPoint =
@@ -439,6 +461,7 @@ export async function updateStory(
     }
   }
 
+  let reviewUrlChange: { before: string[]; after: string[] } | undefined;
   const result = await repository.update({
     projectId: input.projectId,
     id: input.id,
@@ -469,6 +492,16 @@ export async function updateStory(
     ...(normalizedLabelIds.removeLabelIds !== undefined
       ? { removeLabelIds: normalizedLabelIds.removeLabelIds }
       : {}),
+    ...(addReviewUrls?.isOk() ? { addReviewUrls: addReviewUrls.value } : {}),
+    ...(input.removeReviewUrls !== undefined
+      ? {
+          removeReviewUrls: input.removeReviewUrls.map(canonicalReviewUrl),
+        }
+      : {}),
+    reviewUrlCreatedBy: input.actor.id,
+    onReviewUrlsWritten: (change) => {
+      reviewUrlChange = change;
+    },
     ...(normalizedOwnerIds?.isOk()
       ? { ownerIds: normalizedOwnerIds.value }
       : {}),
@@ -497,9 +530,14 @@ export async function updateStory(
     return err(STORY_NOT_FOUND_ERROR);
   }
 
+  // The stories read around the write also hold other writers' URL changes.
+  const withReviewUrls = (story: Story, urls: string[]): Story => ({
+    ...story,
+    reviewUrls: urls.map((url) => ({ type: "github", url })),
+  });
   const activities: RecordStoryActivityInput[] = buildStoryActivities({
-    before: currentResult.value,
-    after: result.value,
+    before: withReviewUrls(currentResult.value, reviewUrlChange?.before ?? []),
+    after: withReviewUrls(result.value, reviewUrlChange?.after ?? []),
     actor: input.actor,
   }).map((activity) => ({
     ...activity,

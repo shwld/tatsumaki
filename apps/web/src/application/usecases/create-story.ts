@@ -7,6 +7,11 @@ import {
   resolveStoryIsIcebox,
 } from "../../domain/entities/story";
 import type { Story } from "../../domain/entities/story";
+import {
+  normalizeStoryReviewUrls,
+  type StoryReviewUrlError,
+  type StoryReviewUrlInput,
+} from "../../domain/entities/story-review-url";
 import type {
   StoryPlacementTarget,
   StoryRepository,
@@ -54,6 +59,7 @@ export type CreateStoryError =
   | typeof INVALID_STORY_OWNER_IDS_ERROR
   | typeof INVALID_STORY_IS_ICEBOX_ERROR
   | typeof INVALID_STORY_REQUESTER_ID_ERROR
+  | StoryReviewUrlError
   | StoryRepositoryError
   | StoryActivityRepositoryError
   | NotificationRepositoryError;
@@ -69,6 +75,7 @@ export async function createStory(
     status: string;
     storyPoint: number | null;
     labelIds?: string[];
+    reviewUrls?: StoryReviewUrlInput[];
     isIcebox?: boolean;
     ownerIds?: string[];
     requesterId?: string | null;
@@ -109,6 +116,11 @@ export async function createStory(
   const labelIdsResult = normalizeStoryLabelIds(input.labelIds ?? []);
   if (labelIdsResult.isErr()) {
     return err(labelIdsResult.error);
+  }
+
+  const reviewUrlsResult = normalizeStoryReviewUrls(input.reviewUrls ?? []);
+  if (reviewUrlsResult.isErr()) {
+    return err(reviewUrlsResult.error);
   }
 
   const storyPointResult = normalizeStoryPoint(
@@ -152,6 +164,8 @@ export async function createStory(
     ownerIds: ownerIdsResult.value,
     requesterId: requesterIdResult.value,
     releaseDate: input.releaseDate ?? null,
+    reviewUrls: reviewUrlsResult.value,
+    reviewUrlCreatedBy: input.actorUserId,
     ...(input.placement ? { placement: input.placement } : {}),
   });
 

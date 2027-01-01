@@ -39,6 +39,10 @@ import { setStoryArchived } from "../../application/usecases/set-story-archived"
 import { D1StoryArchiveRepository } from "../../infrastructure/db/repositories/d1-story-archive-repository";
 import { STORY_STATUSES, STORY_TYPES } from "../../domain/entities/story";
 import { getPointScale } from "../../domain/entities/project";
+import {
+  STORY_REVIEW_URL_LIMITS,
+  STORY_REVIEW_URL_TYPES,
+} from "../../domain/entities/story-review-url";
 import { D1StoryActivityRepository } from "../../infrastructure/db/repositories/d1-story-activity-repository";
 import { D1NotificationRepository } from "../../infrastructure/db/repositories/d1-notification-repository";
 import { D1IterationRepository } from "../../infrastructure/db/repositories/d1-iteration-repository";
@@ -96,6 +100,11 @@ type McpRequestContext = {
   origin: string;
   actor: ActorOrigin;
 };
+
+const mcpStoryReviewUrlSchema = z.object({
+  type: z.string().describe(`One of: ${STORY_REVIEW_URL_TYPES.join(", ")}.`),
+  url: z.string().describe("For github, starts with https://github.com/."),
+});
 
 /** Declared only so a client still sending label names gets an error instead of a silently dropped field. */
 const legacyLabelNames = z
@@ -526,6 +535,12 @@ function createMcpServer({
           .array(z.string())
           .optional()
           .describe("Label IDs to attach to the story (see list_labels)."),
+        reviewUrls: z
+          .array(mcpStoryReviewUrlSchema)
+          .optional()
+          .describe(
+            `Where the work is reviewed, such as GitHub pull requests. At most ${STORY_REVIEW_URL_LIMITS.perStory}.`,
+          ),
         isIcebox: z
           .boolean()
           .optional()
@@ -549,6 +564,7 @@ function createMcpServer({
       type,
       description,
       labelIds,
+      reviewUrls,
       isIcebox,
       storyPoint,
       releaseDate,
@@ -604,6 +620,7 @@ function createMcpServer({
           storyPoint: storyPoint ?? null,
           allowedStoryPoints,
           labelIds: labelIds ?? [],
+          reviewUrls: reviewUrls ?? [],
           ...(releaseDate !== undefined ? { releaseDate } : {}),
           placement: parsedPlacement?.isOk() ? parsedPlacement.value : null,
           actorUserId: currentUser.id,
@@ -662,6 +679,16 @@ function createMcpServer({
             .array(z.string())
             .optional()
             .describe("Label IDs to remove from the story."),
+          addReviewUrls: z
+            .array(mcpStoryReviewUrlSchema)
+            .optional()
+            .describe(
+              `Review URLs to add, such as GitHub pull requests. A story keeps at most ${STORY_REVIEW_URL_LIMITS.perStory}; one already saved is not repeated.`,
+            ),
+          removeReviewUrls: z
+            .array(z.string())
+            .optional()
+            .describe("Review URLs to remove."),
           isIcebox: z
             .boolean()
             .optional()
@@ -696,6 +723,8 @@ function createMcpServer({
       labelIds,
       addLabelIds,
       removeLabelIds,
+      addReviewUrls,
+      removeReviewUrls,
       isIcebox,
       ownerIds,
       releaseDate,
@@ -765,6 +794,8 @@ function createMcpServer({
           ...(labelIds !== undefined ? { labelIds } : {}),
           ...(addLabelIds !== undefined ? { addLabelIds } : {}),
           ...(removeLabelIds !== undefined ? { removeLabelIds } : {}),
+          ...(addReviewUrls !== undefined ? { addReviewUrls } : {}),
+          ...(removeReviewUrls !== undefined ? { removeReviewUrls } : {}),
           ...(isIcebox !== undefined ? { isIcebox } : {}),
           ...(ownerIds !== undefined ? { ownerIds } : {}),
           ...(releaseDate !== undefined ? { releaseDate } : {}),

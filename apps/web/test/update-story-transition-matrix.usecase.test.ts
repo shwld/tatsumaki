@@ -27,6 +27,7 @@ function buildStory(overrides: Partial<Story>): Story {
     ownerIds: [],
     requesterId: null,
     releaseDate: null,
+    reviewUrls: [],
     position: 1,
     createdAt: "2026-03-27T00:00:00.000Z",
     updatedAt: "2026-03-27T00:00:00.000Z",

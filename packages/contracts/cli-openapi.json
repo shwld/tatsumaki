@@ -118,6 +118,12 @@
                 "type": "string",
                 "nullable": true
               },
+              "reviewUrls": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/StoryReviewUrl"
+                }
+              },
               "position": {
                 "type": "number"
               },
@@ -160,12 +166,27 @@
               "ownerIds",
               "requesterId",
               "releaseDate",
+              "reviewUrls",
               "position",
               "createdAt",
               "updatedAt"
             ]
           }
         ]
+      },
+      "StoryReviewUrl": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["github"]
+          },
+          "url": {
+            "type": "string",
+            "example": "https://github.com/acme/app/pull/1"
+          }
+        },
+        "required": ["type", "url"]
       },
       "StoryRelation": {
         "type": "object",
@@ -2174,6 +2195,18 @@
                       "type": "string"
                     }
                   },
+                  "addReviewUrls": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/StoryReviewUrl"
+                    }
+                  },
+                  "removeReviewUrls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "isIcebox": {
                     "type": "boolean"
                   },
@@ -2366,6 +2399,12 @@
                     "type": "array",
                     "items": {
                       "type": "string"
+                    }
+                  },
+                  "reviewUrls": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/StoryReviewUrl"
                     }
                   },
                   "releaseDate": {

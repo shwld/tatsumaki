@@ -14,7 +14,10 @@ import {
 } from "../../../../application/usecases/move-story-to-position";
 import { updateStoryAtPlacement } from "../../../../application/usecases/write-story-at-placement";
 import { toUpdateStoryAtPlacementErrorResponse } from "../../stories/error-responses";
-import { parseUpdateStoryRequest } from "../../stories/request-parsers";
+import {
+  parseReviewUrlFields,
+  parseUpdateStoryRequest,
+} from "../../stories/request-parsers";
 import { parseStoryNumberReference } from "../../../lib/story-number-reference";
 import { withStoryUrl } from "../../../lib/story-url";
 
@@ -89,6 +92,18 @@ export async function handleCliStoryUpdate(
     return c.json({ error: parsed.message }, 400);
   }
 
+  const reviewUrlFields = parseReviewUrlFields(payload);
+  if (!reviewUrlFields.ok) {
+    return c.json({ error: reviewUrlFields.message }, 400);
+  }
+  // Replacing the whole list would let one writer undo another.
+  if (reviewUrlFields.value.reviewUrls !== undefined) {
+    return c.json(
+      { error: "Use addReviewUrls and removeReviewUrls to change review URLs" },
+      400,
+    );
+  }
+
   let placement: StoryPlacement | null = null;
   if (payload.placement !== undefined) {
     const parsedPlacement = parseStoryPlacement(payload.placement);
@@ -111,6 +126,7 @@ export async function handleCliStoryUpdate(
       id: resolvedStoryId,
       allowedStoryPoints,
       ...parsed.value,
+      ...reviewUrlFields.value,
       moveToTopOnLeavingIcebox: true,
       placement,
       actor: {

@@ -171,7 +171,11 @@ tm story update --project <project-id> 95 --release-date 2026-12-01
 tm story update --project <project-id> 95 --clear-release-date
 tm story update --project <project-id> 95 --no-icebox
 tm story update --project <project-id> 95 --icebox
+tm story update --project <project-id> 95 --add-review-url https://github.com/owner/repo/pull/12
+tm story update --project <project-id> 95 --remove-review-url https://github.com/owner/repo/pull/12
 ```
+
+Review URLs say where the work of a story is reviewed. `tm story create` takes `--review-url <URL>`, and `tm story update` takes `--add-review-url` and `--remove-review-url`; all are repeatable and can be sent with other changes. The only type is `github` (the default of `--review-url-type`), whose URLs start with `https://github.com/`. A story keeps at most 10, and adding a saved URL or removing an unknown one changes nothing.
 
 `--story-point` must follow the project's configured point scale.
 

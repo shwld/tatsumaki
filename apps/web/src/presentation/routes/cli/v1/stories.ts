@@ -54,6 +54,7 @@ import { getPointScale } from "../../../../domain/entities/project";
 import { changeStoryBlocker } from "../../stories/blocker-handlers";
 import { handleStoryArchive } from "../../stories/archive-handler";
 import {
+  parseReviewUrlFields,
   isValidReleaseDateField,
   LABEL_NAMES_WRITE_REMOVED_MESSAGE,
   RELEASE_DATE_INVALID_MESSAGE,
@@ -227,6 +228,10 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
   if (!isValidReleaseDateField(payload.releaseDate)) {
     return c.json({ error: RELEASE_DATE_INVALID_MESSAGE }, 400);
   }
+  const reviewUrlFields = parseReviewUrlFields(payload);
+  if (!reviewUrlFields.ok) {
+    return c.json({ error: reviewUrlFields.message }, 400);
+  }
   let placement: StoryPlacement | null = null;
   if (payload.placement !== undefined) {
     const parsedPlacement = parseStoryPlacement(payload.placement);
@@ -267,6 +272,7 @@ cliV1StoriesRoute.post("/:projectId/stories", async (c) => {
       allowedStoryPoints,
       placement,
       labelIds: Array.isArray(payload.labelIds) ? payload.labelIds : [],
+      reviewUrls: reviewUrlFields.value.reviewUrls ?? [],
       ...(payload.releaseDate !== undefined
         ? { releaseDate: payload.releaseDate }
         : {}),

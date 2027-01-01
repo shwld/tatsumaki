@@ -35,6 +35,13 @@ import {
   STORY_LABEL_NOT_IN_PROJECT_ERROR,
 } from "../../../domain/repositories/story-repository";
 import {
+  INVALID_STORY_REVIEW_URL_ERROR,
+  INVALID_STORY_REVIEW_URL_TYPE_ERROR,
+  STORY_REVIEW_URL_LIMIT_ERROR,
+  STORY_REVIEW_URL_LIMITS,
+  STORY_REVIEW_URL_TYPES,
+} from "../../../domain/entities/story-review-url";
+import {
   INVALID_STORY_LABELS_ERROR,
   INVALID_STORY_OWNER_IDS_ERROR,
   INVALID_STORY_POINT_ERROR,
@@ -81,6 +88,28 @@ type UpdateStoryErrorResponse = {
   status: ErrorResponse["status"] | 403;
   code?: string;
 };
+
+function toStoryReviewUrlErrorResponse(error: unknown): ErrorResponse | null {
+  if (error === INVALID_STORY_REVIEW_URL_TYPE_ERROR) {
+    return {
+      message: `Review URL type must be one of: ${STORY_REVIEW_URL_TYPES.join(", ")}`,
+      status: 400,
+    };
+  }
+  if (error === INVALID_STORY_REVIEW_URL_ERROR) {
+    return {
+      message: `A github review URL must start with https://github.com/ and be at most ${STORY_REVIEW_URL_LIMITS.urlLength} characters`,
+      status: 400,
+    };
+  }
+  if (error === STORY_REVIEW_URL_LIMIT_ERROR) {
+    return {
+      message: `A story can have at most ${STORY_REVIEW_URL_LIMITS.perStory} review URLs`,
+      status: 400,
+    };
+  }
+  return null;
+}
 
 export function toCreateStoryAtPlacementErrorResponse(
   error: CreateStoryAtPlacementError,
@@ -226,6 +255,11 @@ export function toCreateStoryErrorResponse(
     return { message: "Story labels cannot contain blank values", status: 400 };
   }
 
+  const reviewUrlError = toStoryReviewUrlErrorResponse(error);
+  if (reviewUrlError) {
+    return reviewUrlError;
+  }
+
   if (error === INVALID_STORY_POINT_ERROR) {
     return {
       message: "Story point must be a valid integer or null",
@@ -348,6 +382,11 @@ export function toUpdateStoryErrorResponse(
 
   if (error === INVALID_STORY_LABELS_ERROR) {
     return { message: "Story labels cannot contain blank values", status: 400 };
+  }
+
+  const reviewUrlError = toStoryReviewUrlErrorResponse(error);
+  if (reviewUrlError) {
+    return reviewUrlError;
   }
 
   if (error === INVALID_STORY_POINT_ERROR) {

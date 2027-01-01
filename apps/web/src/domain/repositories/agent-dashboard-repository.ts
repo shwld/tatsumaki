@@ -1,6 +1,7 @@
 import type { Result } from "neverthrow";
 import type { ProjectMemberRole } from "../entities/project-member";
 import type { ActorChannel } from "../entities/story-timeline";
+import type { StoryReviewUrl } from "../entities/story-review-url";
 
 export const AGENT_DASHBOARD_STATUSES = [
   "Started",
@@ -30,6 +31,8 @@ export type AgentDashboardStory = {
   statusChangedAt: string;
   statusRevision: number;
   isAssignedToMe: boolean;
+  /** In the order they were added. */
+  reviewUrls: StoryReviewUrl[];
   /** The newest history entry; null for a story without any. */
   lastActivity: {
     actorName: string;

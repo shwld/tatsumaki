@@ -11,7 +11,7 @@ mod infrastructure;
 mod update;
 
 use crate::application::ports::{
-    StoryBlockerAction, StoryBlockerInput, StoryBlockerRelation, StoryCommentInput, StoryCommentListInput,
+    StoryBlockerAction, StoryBlockerInput, StoryBlockerRelation, StoryCommentInput, StoryCommentListInput, StoryReviewUrl,
     ReleaseDateUpdate, StoryCreateInput, StoryListFilter, StoryPlacement, StoryPointUpdate, StoryReorderInput, StoryUpdateInput,
     TokenStore,
 };
@@ -83,6 +83,12 @@ struct Cli {
     json: bool,
     #[command(subcommand)]
     command: Commands,
+}
+
+fn to_review_urls(urls: Vec<String>, review_url_type: &str) -> Vec<StoryReviewUrl> {
+    urls.into_iter()
+        .map(|url| StoryReviewUrl { r#type: review_url_type.to_string(), url })
+        .collect()
 }
 
 #[derive(Subcommand, Debug)]
@@ -190,6 +196,12 @@ enum StorySubcommand {
         /// Planned date of a release marker (YYYY-MM-DD)
         #[arg(long, value_name = "YYYY-MM-DD")]
         release_date: Option<String>,
+        /// Where the work is reviewed, such as a pull request (repeatable)
+        #[arg(long = "review-url", value_name = "URL")]
+        review_urls: Vec<String>,
+        /// Type of the review URLs given
+        #[arg(long, default_value = "github")]
+        review_url_type: String,
         #[command(flatten)]
         placement: StoryPlacementArgs,
     },
@@ -233,6 +245,15 @@ enum StorySubcommand {
         /// Remove every label
         #[arg(long, conflicts_with_all = ["labels", "add_labels", "remove_labels"])]
         clear_labels: bool,
+        /// Add a review URL, keeping the others (repeatable)
+        #[arg(long = "add-review-url", value_name = "URL")]
+        add_review_urls: Vec<String>,
+        /// Remove a review URL (repeatable)
+        #[arg(long = "remove-review-url", value_name = "URL")]
+        remove_review_urls: Vec<String>,
+        /// Type of the review URLs added
+        #[arg(long, default_value = "github")]
+        review_url_type: String,
         /// Position among the stories outside the Icebox (with --no-icebox: where the story lands
         /// when it leaves the Icebox; without a position it goes first)
         #[command(flatten)]
@@ -989,6 +1010,8 @@ async fn run() -> Result<(), (CliError, i32)> {
                     story_point,
                     labels,
                     release_date,
+                    review_urls,
+                    review_url_type,
                     placement,
                 } => {
                     let project = require_project(project)?;
@@ -1002,6 +1025,7 @@ async fn run() -> Result<(), (CliError, i32)> {
                         story_point,
                         placement: placement.into_placement(),
                         label_ids,
+                        review_urls: to_review_urls(review_urls, &review_url_type),
                         release_date,
                     };
                     let body = service.create_story(&base_url, &project, &input).await?;
@@ -1037,6 +1061,9 @@ async fn run() -> Result<(), (CliError, i32)> {
                     add_labels,
                     remove_labels,
                     clear_labels,
+                    add_review_urls,
+                    remove_review_urls,
+                    review_url_type,
                     placement,
                 } => {
                     let project = require_project(project)?;
@@ -1084,6 +1111,8 @@ async fn run() -> Result<(), (CliError, i32)> {
                         label_ids,
                         add_label_ids,
                         remove_label_ids,
+                        add_review_urls: to_review_urls(add_review_urls, &review_url_type),
+                        remove_review_urls,
                         release_date: if clear_release_date {
                             Some(ReleaseDateUpdate::Clear)
                         } else {
