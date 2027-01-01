@@ -7,15 +7,19 @@ import {
   authFor,
   googleClient,
   isAccessSignInEnabled,
+  signInCodeSender,
 } from "../sign-in-config";
+import { emailCodeRoute } from "./email-code";
 
-/** ログイン画面が出す手段と、Google でのログインの入口。認証の前に呼ぶ。 */
+/** ログイン画面が出す手段と、自前のログインの入口。認証の前に呼ぶ。 */
 export const signInRoute = new Hono<Env>()
+  .route("/email-code", emailCodeRoute)
   .get("/methods", (c) =>
     c.json({
       methods: [
         ...(isAccessSignInEnabled(c.env) ? ["access"] : []),
         ...(googleClient(c.env) ? ["google"] : []),
+        ...(signInCodeSender(c.env) ? ["email_code"] : []),
       ],
     }),
   )

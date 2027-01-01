@@ -1,3 +1,4 @@
+import type { EmailBinding } from "./infrastructure/email/sign-in-code-senders";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import {
   OAuthProvider,
@@ -62,7 +63,7 @@ import { serveLandingPage } from "./presentation/serve-landing-page";
 import { PlanningPokerDO } from "./durable-objects/planning-poker-do";
 import { StoryMapDO } from "./durable-objects/story-map-do";
 import {
-  googleClient,
+  hasOwnSignIn,
   isAccessSignInEnabled,
 } from "./presentation/sign-in-config";
 import {
@@ -118,6 +119,13 @@ export type Bindings = {
   AUTH_ALLOWED_EMAILS?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** ステージングとプレビューだけ "true"。公式ホスト版でもメールのコードを許す。 */
+  AUTH_NONPRODUCTION?: string;
+  /** "cloudflare"(既定)か、開発用の "log"。 */
+  EMAIL_SENDER?: string;
+  EMAIL_FROM?: string;
+  /** Cloudflare Email Service の send_email binding。 */
+  EMAIL?: EmailBinding;
   PLANNING_POKER_DO: DurableObjectNamespace;
   STORY_MAP_DO: DurableObjectNamespace;
   CONTROL_PLANE?: ControlPlaneRpc;
@@ -363,7 +371,7 @@ const oauthDefaultHandler = {
         // Access のほかに手段があるときは、ログイン画面で選んで同意画面に戻る。
         const returnTo = encodeURIComponent(url.pathname + url.search);
         const loginPath =
-          isAccessSignInEnabled(env) && !googleClient(env)
+          isAccessSignInEnabled(env) && !hasOwnSignIn(env)
             ? ACCESS_LOGIN_PATH
             : `/login?returnTo=${returnTo}`;
         return Response.redirect(new URL(loginPath, request.url), 302);
