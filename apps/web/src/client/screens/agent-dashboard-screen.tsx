@@ -24,6 +24,7 @@ import { useToast } from "../contexts/toast-context";
 import {
   useAgentDashboard,
   useDecideAcceptance,
+  useDecidingStoryIds,
 } from "../hooks/use-agent-dashboard";
 import {
   parseStoryNumber,
@@ -222,7 +223,7 @@ function StorySection({
   projects,
   awaiting,
   onDecide,
-  isDeciding,
+  deciding,
   onOpen,
   narrow,
 }: {
@@ -236,7 +237,8 @@ function StorySection({
     story: AgentDashboardStory,
     status: "Accepted" | "Rejected",
   ) => void;
-  isDeciding?: boolean;
+  /** IDs of the stories being accepted or rejected. */
+  deciding?: Set<string>;
   onOpen: OpenInPane;
   /** The pane takes part of the width. */
   narrow: boolean;
@@ -306,7 +308,7 @@ function StorySection({
                     <>
                       <Button
                         size="compact"
-                        disabled={isDeciding}
+                        disabled={deciding?.has(story.id)}
                         aria-label={t(
                           "agentDashboardScreen.acceptStory",
                           named,
@@ -318,7 +320,7 @@ function StorySection({
                       <Button
                         size="compact"
                         variant="danger"
-                        disabled={isDeciding}
+                        disabled={deciding?.has(story.id)}
                         aria-label={t(
                           "agentDashboardScreen.rejectStory",
                           named,
@@ -358,6 +360,8 @@ function Dashboard({
     (message) => showToast("error", message),
     t("agentDashboardScreen.decideConflict"),
   );
+
+  const deciding = useDecidingStoryIds();
 
   const agents = [
     ...new Set([
@@ -459,7 +463,7 @@ function Dashboard({
         stories={delivered}
         projects={data.projects}
         onDecide={(story, status) => decide.mutate({ story, status })}
-        isDeciding={decide.isPending}
+        deciding={deciding}
       />
       <StorySection
         onOpen={onOpen}

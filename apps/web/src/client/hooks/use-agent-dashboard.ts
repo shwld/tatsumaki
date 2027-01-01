@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect } from "react";
 import { projectStoriesApiPath } from "../lib/story-routes";
 import { parseErrorMessage } from "../lib/parse-error-message";
@@ -35,19 +40,31 @@ export function useAgentDashboard() {
   return query;
 }
 
+type Decision = {
+  story: AgentDashboardStory;
+  status: "Accepted" | "Rejected";
+};
+
+const DECIDE_ACCEPTANCE_KEY = ["decide-acceptance"] as const;
+
+/** The stories whose Accept or Reject is on its way, and only those. */
+export function useDecidingStoryIds(): Set<string> {
+  return new Set(
+    useMutationState({
+      filters: { mutationKey: DECIDE_ACCEPTANCE_KEY, status: "pending" },
+      select: (mutation) => (mutation.state.variables as Decision).story.id,
+    }),
+  );
+}
+
 export function useDecideAcceptance(
   onError: (message: string) => void,
   conflictMessage: string,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({
-      story,
-      status,
-    }: {
-      story: AgentDashboardStory;
-      status: "Accepted" | "Rejected";
-    }) => {
+    mutationKey: DECIDE_ACCEPTANCE_KEY,
+    mutationFn: async ({ story, status }: Decision) => {
       const response = await fetch(
         `${projectStoriesApiPath(story.projectId)}/${story.storyNumber}`,
         {
