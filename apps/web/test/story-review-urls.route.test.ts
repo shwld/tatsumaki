@@ -4,6 +4,7 @@ import {
   normalizeStoryReviewUrls,
   STORY_REVIEW_URL_LIMITS,
 } from "../src/domain/entities/story-review-url";
+import { D1StoryRepository } from "../src/infrastructure/db/repositories/d1-story-repository";
 import type { McpBindings } from "./helpers/mcp-tool";
 import { createMcpToolCaller } from "./helpers/mcp-tool";
 import { issueAccessToken } from "./helpers/cli-auth";
@@ -215,6 +216,62 @@ describe("story review URLs", () => {
     ]);
     expect(results.map((result) => result.status)).toEqual([200, 200]);
     expect((await savedUrls()).sort()).toEqual([pull(1).url, pull(2).url]);
+
+    // Each history entry names only what that request added.
+    const added = (
+      await env.DB.prepare(
+        "SELECT old_value, new_value FROM story_timeline_entries WHERE field_name = 'reviewUrls'",
+      ).all<{ old_value: string; new_value: string }>()
+    ).results.map((entry) => {
+      const before = JSON.parse(entry.old_value) as string[];
+      return (JSON.parse(entry.new_value) as string[]).filter(
+        (url) => !before.includes(url),
+      );
+    });
+    expect(added.map((urls) => urls.length)).toEqual([1, 1]);
+    expect(added.flat().sort()).toEqual([pull(1).url, pull(2).url]);
+  });
+
+  it("does not write URLs when the status moved on since it was seen", async () => {
+    await create();
+    const id = (await api("/stories/1")).body.story.id;
+    const repository = new D1StoryRepository(env.DB);
+    const batch = env.DB.batch.bind(env.DB);
+    // The status leaves and comes back between the checks and the write.
+    const racing = new D1StoryRepository({
+      ...env.DB,
+      prepare: env.DB.prepare.bind(env.DB),
+      batch: async (statements: D1PreparedStatement[]) => {
+        await env.DB.prepare(
+          "UPDATE stories SET status = 'Rejected' WHERE id = ?",
+        )
+          .bind(id)
+          .run();
+        await env.DB.prepare(
+          "UPDATE stories SET status = 'Unstarted' WHERE id = ?",
+        )
+          .bind(id)
+          .run();
+        return batch(statements);
+      },
+    } as unknown as D1Database);
+    const seen = await env.DB.prepare(
+      "SELECT status_revision AS revision FROM stories WHERE id = ?",
+    )
+      .bind(id)
+      .first<{ revision: number }>();
+
+    const result = await racing.update({
+      projectId,
+      id,
+      expectedStatus: "Unstarted",
+      expectedStatusRevision: seen!.revision,
+      addReviewUrls: [{ type: "github", url: pull(1).url }],
+    });
+
+    expect(result.isErr()).toBe(true);
+    const story = await repository.findById(projectId, id);
+    expect(story._unsafeUnwrap()!.reviewUrls).toEqual([]);
   });
 
   it("does not let concurrent adds pass the limit", async () => {

@@ -198,6 +198,8 @@ type StoryGuardState = {
   status: string;
   isIcebox: number;
   iterationId: string | null;
+  /** Set when the write is only allowed if the status never changed. */
+  statusRevision?: number;
   /** Set when the write is computed from the story's position. */
   position?: number;
   /** Set when the write is only allowed while the project lets agents accept. */
@@ -213,6 +215,10 @@ function storyUnchangedGuard(storyId: string, current: StoryGuardState): SQL {
     current.position === undefined
       ? sql`1 = 1`
       : sql`target.position = ${current.position}`
+  } and ${
+    current.statusRevision === undefined
+      ? sql`1 = 1`
+      : sql`target.status_revision = ${current.statusRevision}`
   } and target.archived_at is null) and ${current.acceptance ?? sql`1 = 1`}`;
 }
 
@@ -1577,6 +1583,9 @@ export class D1StoryRepository implements StoryRepository {
       isIcebox: current.isIcebox,
       iterationId: current.iterationId,
       ...(placement ? { position: current.position } : {}),
+      ...(input.expectedStatusRevision !== undefined
+        ? { statusRevision: input.expectedStatusRevision }
+        : {}),
       acceptance: writeAllowed,
     };
     const ownerStatements =
@@ -1681,6 +1690,11 @@ export class D1StoryRepository implements StoryRepository {
                 eq(storiesTable.projectId, input.projectId),
                 ne(storiesTable.id, input.id),
                 sql`exists (select 1 from ${storiesTable} as target where target.id = ${input.id} and target.status = ${current.status} and target.is_icebox = ${current.isIcebox} and target.archived_at is null)`,
+                ...(input.expectedStatusRevision !== undefined
+                  ? [
+                      sql`exists (select 1 from ${storiesTable} as target where target.id = ${input.id} and target.status_revision = ${input.expectedStatusRevision})`,
+                    ]
+                  : []),
                 ownerIdsAreAllCurrentOwners,
                 writeAllowed,
               ),
@@ -1693,18 +1707,30 @@ export class D1StoryRepository implements StoryRepository {
       input,
       sql`${storyUnchangedGuard(input.id, guardState)} and ${ownerIdsAreAllCurrentOwners}`,
     );
+    const reviewUrlStatements = this.buildReviewUrlStatements(
+      input.id,
+      addReviewUrls,
+      removeReviewUrls,
+      input.reviewUrlCreatedBy ?? null,
+      sql`${storyUnchangedGuard(input.id, guardState)} and ${ownerIdsAreAllCurrentOwners}`,
+    );
+    // Read in the same transaction as the change, so that the history names
+    // only what this write added and removed.
+    const readReviewUrls = () =>
+      this.db
+        .select({ url: storyReviewUrlsTable.url })
+        .from(storyReviewUrlsTable)
+        .where(eq(storyReviewUrlsTable.storyId, input.id));
     const preStatements: BatchItem<"sqlite">[] = [
       ...ownerStatements,
       ...shiftStatement,
       ...labelStatements,
-      ...this.buildReviewUrlStatements(
-        input.id,
-        addReviewUrls,
-        removeReviewUrls,
-        input.reviewUrlCreatedBy ?? null,
-        sql`${storyUnchangedGuard(input.id, guardState)} and ${ownerIdsAreAllCurrentOwners}`,
-      ),
+      ...(reviewUrlStatements.length > 0
+        ? [readReviewUrls(), ...reviewUrlStatements, readReviewUrls()]
+        : []),
     ];
+    const reviewUrlsBeforeIndex =
+      ownerStatements.length + shiftStatement.length + labelStatements.length;
     // The placed story's history row doubles as the marker that the update
     // applied; the shifts below read the position it wrote and only run then.
     const placementMarkerId = ulid();
@@ -1736,11 +1762,18 @@ export class D1StoryRepository implements StoryRepository {
       updatedRows = await updateQuery;
     } else {
       try {
-        updatedRows = (
-          await this.db.batch(
-            batchStatements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
-          )
-        )[preStatements.length] as { id: string }[];
+        const results: unknown[] = await this.db.batch(
+          batchStatements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
+        );
+        updatedRows = results[preStatements.length] as { id: string }[];
+        if (reviewUrlStatements.length > 0 && updatedRows.length > 0) {
+          const urlsAt = (index: number) =>
+            (results[index] as { url: string }[]).map((row) => row.url);
+          input.onReviewUrlsWritten?.({
+            before: urlsAt(reviewUrlsBeforeIndex),
+            after: urlsAt(preStatements.length - 1),
+          });
+        }
       } catch (cause) {
         if (!placement) throw cause;
         return err(

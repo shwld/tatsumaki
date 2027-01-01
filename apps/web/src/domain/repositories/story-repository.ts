@@ -68,6 +68,8 @@ export type UpdateStoryInput = {
   addReviewUrls?: StoryReviewUrl[];
   removeReviewUrls?: string[];
   reviewUrlCreatedBy?: string;
+  /** Called with the URLs just before and after this write changed them. */
+  onReviewUrlsWritten?: (change: { before: string[]; after: string[] }) => void;
   isIcebox?: boolean;
   /** Put the story at the top of the position order in the same write that takes it out of the Icebox. */
   moveToTop?: boolean;

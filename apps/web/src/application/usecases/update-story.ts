@@ -461,6 +461,7 @@ export async function updateStory(
     }
   }
 
+  let reviewUrlChange: { before: string[]; after: string[] } | undefined;
   const result = await repository.update({
     projectId: input.projectId,
     id: input.id,
@@ -498,6 +499,9 @@ export async function updateStory(
         }
       : {}),
     reviewUrlCreatedBy: input.actor.id,
+    onReviewUrlsWritten: (change) => {
+      reviewUrlChange = change;
+    },
     ...(normalizedOwnerIds?.isOk()
       ? { ownerIds: normalizedOwnerIds.value }
       : {}),
@@ -526,9 +530,14 @@ export async function updateStory(
     return err(STORY_NOT_FOUND_ERROR);
   }
 
+  // The stories read around the write also hold other writers' URL changes.
+  const withReviewUrls = (story: Story, urls: string[]): Story => ({
+    ...story,
+    reviewUrls: urls.map((url) => ({ type: "github", url })),
+  });
   const activities: RecordStoryActivityInput[] = buildStoryActivities({
-    before: currentResult.value,
-    after: result.value,
+    before: withReviewUrls(currentResult.value, reviewUrlChange?.before ?? []),
+    after: withReviewUrls(result.value, reviewUrlChange?.after ?? []),
     actor: input.actor,
   }).map((activity) => ({
     ...activity,
