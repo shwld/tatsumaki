@@ -139,36 +139,42 @@ export async function linkGoogleToAccessUser(
   return (linked?.meta.changes ?? 0) > 0;
 }
 
+/** そのメールを別の利用者のログインの記録が使っているか。 */
+export async function isLoginEmailTaken(
+  db: D1Database,
+  { userId, email }: { userId: string; email: string },
+): Promise<boolean> {
+  return (
+    (await db
+      .prepare("SELECT id FROM auth_users WHERE id <> ?1 AND email = ?2")
+      .bind(userId, email.toLowerCase())
+      .first()) !== null
+  );
+}
+
 /**
- * ログインの記録のメールを、今回 Google が証明したものにする。招待などの
- * メールによる認可に、以前のアドレスを使わないため。別の利用者が使っていて
+ * 結び付いた Google でログインするときに、ログインの記録のメールを今回
+ * 証明されたものにする。招待などのメールによる認可に、以前のアドレスを
+ * 使わないため。停止した利用者の記録は変えない。別の利用者が使っていて
  * 変えられなければ false。
  */
 export async function useProvenEmail(
   db: D1Database,
   { userId, email, sub }: { userId: string; email: string; sub: string },
 ): Promise<boolean> {
-  // 別の利用者の sub は、このあと Better Auth が拒否する。
-  const other = await db
-    .prepare(
-      `SELECT id FROM auth_accounts
-       WHERE provider_id = 'google' AND account_id = ?1 AND user_id <> ?2`,
-    )
-    .bind(sub, userId)
-    .first();
-  if (other) return true;
-  const address = email.toLowerCase();
   await db
     .prepare(
       `UPDATE OR IGNORE auth_users SET email = ?2, updated_at = ?3
-       WHERE id = ?1 AND email <> ?2`,
+       WHERE id = ?1 AND email <> ?2
+         AND EXISTS (
+           SELECT 1 FROM auth_accounts
+           WHERE provider_id = 'google' AND user_id = ?1 AND account_id = ?4
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM users WHERE id = ?1 AND access_status = 'blocked'
+         )`,
     )
-    .bind(userId, address, Date.now())
+    .bind(userId, email.toLowerCase(), Date.now(), sub)
     .run();
-  return (
-    (await db
-      .prepare("SELECT id FROM auth_users WHERE id <> ?1 AND email = ?2")
-      .bind(userId, address)
-      .first()) === null
-  );
+  return !(await isLoginEmailTaken(db, { userId, email }));
 }

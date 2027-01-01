@@ -20,6 +20,7 @@ import {
 import {
   hasGoogleAccount,
   isBlockedUser,
+  isLoginEmailTaken,
   linkGoogleToAccessUser,
   useProvenEmail,
 } from "./auth-links";
@@ -179,14 +180,21 @@ export function authOptions(settings: AuthSettings) {
           );
           return checked;
         }
-        // 再ログインと追加では、今回の認証で確認したメールに合わせる。
-        if (
-          !(await useProvenEmail(settings.db, {
-            userId: String(user.id),
-            email: String(user.email),
-            sub: String(googleSub),
-          }))
-        ) {
+        const proven = {
+          userId: String(user.id),
+          email: String(user.email),
+          sub: String(googleSub),
+        };
+        // 追加は失敗することがあるので、ここではメールを変えない。次に
+        // その Google でログインしたときに合わせる。
+        if (source.action === "link-account") {
+          // 結び付き済みの sub は、別の利用者のものなら Better Auth が拒否する。
+          return !(await hasGoogleAccount(settings.db, { sub: proven.sub })) &&
+            (await isLoginEmailTaken(settings.db, proven))
+            ? { error: "email_in_use" }
+            : undefined;
+        }
+        if (!(await useProvenEmail(settings.db, proven))) {
           return { error: "email_in_use" };
         }
       },

@@ -348,10 +348,41 @@ describe("the email that authorizes a session", () => {
       headers,
     });
     await returnFromGoogle(start, gmail("private@gmail.com"), { headers });
+    // 追加しただけでは変えない。
+    expect(await loginEmail()).toBe("a@work.example");
+
+    await signInWithGoogle(gmail("private@gmail.com"));
     expect(await loginEmail()).toBe("private@gmail.com");
 
     await signInWithGoogle(gmail("renamed@gmail.com"));
     expect(await loginEmail()).toBe("renamed@gmail.com");
+  });
+
+  it("is left alone for a blocked user", async () => {
+    await visitThroughAccess("access|a", "a@gmail.com");
+    await signInWithGoogle(gmail("a@gmail.com"));
+    await env.DB.prepare(
+      "UPDATE users SET access_status = 'blocked' WHERE id = 'access|a'",
+    ).run();
+
+    await signInWithGoogle(gmail("renamed@gmail.com"));
+
+    expect(await loginEmail()).toBe("a@gmail.com");
+  });
+
+  it("stays as it was when adding Google fails", async () => {
+    const headers = await visitThroughAccess("access|a", "a@work.example");
+    const start = await request("/api/identity/link-google/start", {
+      headers,
+    });
+    await env.DB.prepare(
+      "UPDATE users SET access_status = 'blocked' WHERE id = 'access|a'",
+    ).run();
+
+    await returnFromGoogle(start, gmail("private@gmail.com"), { headers });
+
+    expect(await loginEmail()).toBe("a@work.example");
+    expect(await countRows("auth_accounts")).toBe(0);
   });
 
   it("refuses when another login already uses the proven email", async () => {
