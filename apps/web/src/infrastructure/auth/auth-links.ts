@@ -58,6 +58,20 @@ export async function isAllowedUser(
   );
 }
 
+export async function isBlockedUser(
+  db: D1Database,
+  userId: string,
+): Promise<boolean> {
+  return (
+    (await db
+      .prepare(
+        "SELECT id FROM users WHERE id = ?1 AND access_status = 'blocked'",
+      )
+      .bind(userId)
+      .first()) !== null
+  );
+}
+
 // 照合のあとに記録や停止状態が変わっても、古い照合先には結び付けない。
 // ?1 が利用者 ID、?2 が小文字のメール。
 const STILL_THE_ONLY_MATCH = `

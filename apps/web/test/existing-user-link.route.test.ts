@@ -291,6 +291,23 @@ describe("a blocked user", () => {
     expect(await countRows("auth_users")).toBe(0);
   });
 
+  // 停止の確認のあとに停止されても、書き込みの時点で拒否する。
+  it.each([
+    `INSERT INTO auth_users (id, name, email, email_verified, created_at, updated_at)
+     VALUES ('access|a', '', 'a@gmail.com', 1, 1, 1)`,
+    `INSERT INTO auth_accounts (id, user_id, account_id, provider_id, created_at, updated_at)
+     VALUES ('x', 'access|a', 'sub', 'google', 1, 1)`,
+    `INSERT INTO auth_sessions (id, user_id, token, expires_at, created_at, updated_at)
+     VALUES ('x', 'access|a', 'x', 9999999999999, 1, 1)`,
+  ])("gets no new login record: %s", async (statement) => {
+    await visitThroughAccess("access|a", "a@gmail.com");
+    await block();
+
+    await expect(env.DB.prepare(statement).run()).rejects.toThrow(
+      "blocked user",
+    );
+  });
+
   it("cannot start adding Google", async () => {
     const headers = await visitThroughAccess("access|a", "a@gmail.com");
     await block();

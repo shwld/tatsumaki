@@ -30,6 +30,7 @@ const VERIFY_ERRORS: Record<string, string> = {
   google_account: "google_account",
   account_ambiguous: "account_ambiguous",
   link_required: "link_required",
+  account_blocked: "account_blocked",
 };
 
 /**

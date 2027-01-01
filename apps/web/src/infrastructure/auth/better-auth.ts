@@ -19,6 +19,7 @@ import {
 } from "../../application/usecases/match-existing-user";
 import {
   hasGoogleAccount,
+  isBlockedUser,
   linkGoogleToAccessUser,
   useProvenEmail,
 } from "./auth-links";
@@ -223,6 +224,10 @@ export function authOptions(settings: AuthSettings) {
           // Google で登録した利用者はメールのコードではログインさせない
           // (ADR-0023 §7)。コードの確認後なので、持ち主以外には分からない。
           before: async (session, context) => {
+            // DB の制約でも拒否するが、画面に失敗として返すためにここでも見る。
+            if (await isBlockedUser(settings.db, session.userId)) {
+              throw new APIError("FORBIDDEN", { code: "account_blocked" });
+            }
             if (context?.path !== EMAIL_CODE_PATH) return;
             const google = await drizzle(db)
               .select({ id: authAccountsTable.id })
