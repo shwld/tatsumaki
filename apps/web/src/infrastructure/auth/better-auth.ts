@@ -30,6 +30,18 @@ const NO_TOKENS = {
   idToken: null,
 };
 
+/**
+ * Gmail でも Workspace(hd)でもないアドレスは、email_verified が真でも
+ * 過去の確認結果でしかない(Google の ID token 検証の案内)。
+ */
+function isAuthoritativeGoogleEmail(
+  email: string,
+  profile: Record<string, unknown> | undefined,
+): boolean {
+  if (/@(gmail|googlemail)\.com$/i.test(email)) return true;
+  return typeof profile?.hd === "string" && profile.hd !== "";
+}
+
 export function authOptions(settings: AuthSettings) {
   const { db, secret, origin, google } = settings;
   return {
@@ -53,6 +65,12 @@ export function authOptions(settings: AuthSettings) {
         if (source.method !== "oauth") return;
         if (user.emailVerified !== true) {
           return { error: "email_not_verified" };
+        }
+        // メールは招待の承認にも使うので、Google が持ち主を保証するものだけ受け付ける。
+        if (
+          !isAuthoritativeGoogleEmail(String(user.email), source.oauth?.profile)
+        ) {
+          return { error: "email_not_authoritative" };
         }
         if (
           source.action === "create-user" &&

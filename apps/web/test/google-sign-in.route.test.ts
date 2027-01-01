@@ -89,6 +89,8 @@ async function signInWithGoogle(
     name: "New Person",
     email: "person@allowed.example",
     email_verified: true,
+    // Workspace のアカウント。
+    hd: "allowed.example",
     ...claims,
   };
   const start = await request(
@@ -185,6 +187,42 @@ describe("Google sign-in", () => {
     expect(errorOf(response)).toBe("email_not_verified");
     expect(sessionCookie(response)).toBeUndefined();
     expect(await countRows("auth_users")).toBe(0);
+  });
+
+  it("rejects an address whose owner Google does not vouch for", async () => {
+    const response = await signInWithGoogle({ hd: undefined });
+
+    expect(errorOf(response)).toBe("email_not_authoritative");
+    expect(await countRows("auth_users")).toBe(0);
+  });
+
+  it("accepts a Gmail address without a hosted domain", async () => {
+    const response = await signInWithGoogle(
+      { email: "person@gmail.com", hd: undefined },
+      { overrides: { ...GOOGLE_ENV, HOSTED_DEPLOYMENT: "true" } },
+    );
+
+    expect(sessionCookie(response)).toBeTruthy();
+  });
+
+  it("keeps the page a signed-out visitor opened", async () => {
+    const page = "/projects/p1/invitations/i1/accept?from=mail";
+
+    const redirect = await request(page);
+    const login = new URL(redirect.headers.get("location") ?? "", ORIGIN);
+    expect(login.pathname).toBe("/login");
+    expect(login.searchParams.get("returnTo")).toBe(page);
+
+    const failed = await signInWithGoogle(
+      { email_verified: false },
+      { returnTo: page },
+    );
+    const retry = new URL(failed.headers.get("location") ?? "", ORIGIN);
+    expect(retry.searchParams.get("returnTo")).toBe(page);
+    expect(retry.searchParams.get("error")).toBe("email_not_verified");
+
+    const signedIn = await signInWithGoogle({}, { returnTo: page });
+    expect(signedIn.headers.get("location")).toBe(page);
   });
 
   it("does not link a second Google account that only shares the email", async () => {

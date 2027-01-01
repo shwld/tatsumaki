@@ -8,6 +8,8 @@ export const loginScreenJa = {
         "このアカウントでは登録できません。招待を受けたメールアドレスか、管理者に許可されたアドレスを使ってください。",
       unverified:
         "メールアドレスが確認されていない Google アカウントは使えません。",
+      notAuthoritative:
+        "Gmail か Google Workspace のアドレスの Google アカウントを使ってください。",
       notLinked:
         "このメールアドレスは別のアカウントで使われています。これまでの方法でログインしてください。",
       failed: "Google でログインできませんでした。もう一度お試しください。",
@@ -29,6 +31,8 @@ export const loginScreenEn = {
       notAllowed:
         "This account cannot sign up. Use an invited address or one your administrator allows.",
       unverified: "Google accounts without a verified email cannot be used.",
+      notAuthoritative:
+        "Use a Google account with a Gmail or Google Workspace address.",
       notLinked:
         "This email address belongs to another account. Sign in the way you did before.",
       failed: "Google sign-in failed. Please try again.",

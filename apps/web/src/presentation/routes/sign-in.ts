@@ -26,11 +26,16 @@ export const signInRoute = new Hono<Env>()
     const auth = authFor(c.env, url.origin);
     if (!auth || !googleClient(c.env)) return c.notFound();
 
+    const returnTo = safeReturnTo(c.req.query("returnTo"), url.origin);
     const { headers, response } = await auth.api.signInSocial({
       body: {
         provider: "google",
-        callbackURL: safeReturnTo(c.req.query("returnTo"), url.origin),
-        errorCallbackURL: "/login",
+        callbackURL: returnTo,
+        // 失敗して再試行しても、戻り先を失わないようにする。
+        errorCallbackURL:
+          returnTo === "/"
+            ? "/login"
+            : `/login?returnTo=${encodeURIComponent(returnTo)}`,
         disableRedirect: true,
       },
       headers: c.req.raw.headers,

@@ -1,7 +1,11 @@
 import type { Context, MiddlewareHandler } from "hono";
 import type { Bindings, Env } from "../../index";
 import { SESSION_COOKIE_NAME } from "../../infrastructure/auth/better-auth";
-import { authFor, isAccessSignInEnabled } from "../sign-in-config";
+import {
+  authFor,
+  googleClient,
+  isAccessSignInEnabled,
+} from "../sign-in-config";
 import {
   getCurrentUserFromAccessRequest,
   type CurrentUser,
@@ -101,6 +105,14 @@ export const requireAuth = (
   };
 };
 
+/** Google でログインしたあと、開こうとした画面に戻れるようにする。 */
+function loginPath(c: Context<Env>): string {
+  const { pathname, search } = new URL(c.req.url);
+  const target = `${pathname}${search}`;
+  if (target === "/" || !googleClient(c.env)) return "/login";
+  return `/login?returnTo=${encodeURIComponent(target)}`;
+}
+
 function appendCookies(c: Context<Env>, cookies: string[]) {
   for (const cookie of cookies) {
     c.header("Set-Cookie", cookie, { append: true });
@@ -109,7 +121,7 @@ function appendCookies(c: Context<Env>, cookies: string[]) {
 
 const onAuthFailure = (c: Context<Env>, options: RequireAuthOptions) => {
   if (options.redirectOnFailure && c.req.method === "GET") {
-    return c.redirect(options.redirectPath ?? "/login", 302);
+    return c.redirect(options.redirectPath ?? loginPath(c), 302);
   }
 
   return c.json({ error: "Unauthorized" }, 401);

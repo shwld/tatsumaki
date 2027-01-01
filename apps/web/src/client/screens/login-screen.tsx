@@ -7,6 +7,9 @@ import { googleSignInPath } from "../lib/google-sign-in-path";
 function signInErrorKey(error: string) {
   if (error === "signup_not_allowed") return "loginScreen.errors.notAllowed";
   if (error === "email_not_verified") return "loginScreen.errors.unverified";
+  if (error === "email_not_authoritative") {
+    return "loginScreen.errors.notAuthoritative";
+  }
   if (error === "account_not_linked") return "loginScreen.errors.notLinked";
   return "loginScreen.errors.failed";
 }
