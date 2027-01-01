@@ -285,3 +285,56 @@ describe("AccountScreen", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("AccountScreen Google link", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
+  });
+
+  const renderWithLink = (link: { available: boolean; linked: boolean }) => {
+    stubFetchRoutes({
+      "GET /api/identity/link-google": () => buildJsonResponse(link),
+    });
+    render(
+      <MemoryRouter>
+        <AuthErrorProvider>
+          <AccountScreen />
+        </AuthErrorProvider>
+      </MemoryRouter>,
+    );
+  };
+
+  it("offers adding Google while it is not linked", async () => {
+    renderWithLink({ available: true, linked: false });
+
+    const link = await screen.findByRole("link", {
+      name: "Google でも入れるようにする",
+    });
+    expect(link.getAttribute("href")).toBe("/api/identity/link-google/start");
+  });
+
+  it("shows that Google is linked", async () => {
+    renderWithLink({ available: true, linked: true });
+
+    expect(await screen.findByText("Google でも入れます。")).toBeTruthy();
+  });
+
+  it("explains why Google could not be added", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/account?error=account_already_linked_to_different_user",
+    );
+    renderWithLink({ available: true, linked: false });
+
+    expect(
+      await screen.findByText(
+        "この Google アカウントは別の利用者に結び付いています。",
+      ),
+    ).toBeTruthy();
+  });
+});

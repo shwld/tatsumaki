@@ -4,6 +4,7 @@ import {
   parseAllowedEmails,
 } from "../application/usecases/decide-sign-up";
 import { getAuth } from "../infrastructure/auth/better-auth";
+import { D1AccessIdentities } from "../infrastructure/db/repositories/d1-access-identities";
 import { hasPendingInvitationForEmail } from "../infrastructure/db/repositories/d1-sign-up-invitations";
 import {
   cloudflareEmailSender,
@@ -100,6 +101,7 @@ export function authFor(env: Bindings, origin: string) {
     secret,
     origin,
     google: googleClient(env),
+    accessIdentities: new D1AccessIdentities(env.DB),
     canSignUp: (email) =>
       canSignUp(
         email,

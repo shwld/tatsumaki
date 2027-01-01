@@ -1,7 +1,8 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, getOAuthState } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins";
+import { google as googleProvider } from "better-auth/social-providers";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import {
@@ -11,20 +12,36 @@ import {
   authUsersTable,
   authVerificationsTable,
 } from "../db/schema/auth";
-import { devSessionPlugin } from "./dev-session";
+import type { AccessIdentities } from "../../application/ports/access-identities";
+import {
+  isGmailAddress,
+  matchExistingUser,
+} from "../../application/usecases/match-existing-user";
+import {
+  hasGoogleAccount,
+  isBlockedUser,
+  isLoginEmailTaken,
+  linkGoogleToAccessUser,
+  useProvenEmail,
+} from "./auth-links";
+import { issueSessionPlugin } from "./issue-session";
 
 export const SESSION_COOKIE_NAME = "__Host-tm_session";
 export const AUTH_BASE_PATH = "/api/identity";
 
 const DAY_SECONDS = 60 * 60 * 24;
 
+type GoogleClient = { clientId: string; clientSecret: string };
+
 export type AuthSettings = {
   db: D1Database;
   secret: string;
   origin: string;
-  google: { clientId: string; clientSecret: string } | null;
+  google: GoogleClient | null;
   /** 新しい利用者を作ってよいか。 */
   canSignUp: (email: string) => Promise<boolean>;
+  /** Access が証明したメール。今の利用者を探すのに使う。 */
+  accessIdentities: AccessIdentities;
 };
 
 // Google の token は使わないので保存しない(ADR-0023 §3)。
@@ -46,6 +63,70 @@ function isAuthoritativeGoogleEmail(
   return typeof profile?.hd === "string" && profile.hd !== "";
 }
 
+const EMAIL_CODE_PATH = "/sign-in/email-otp";
+
+/** 今の利用者が @gmail.com の Google で初めて入るなら、先に結び付ける。 */
+function linkingGoogle(settings: AuthSettings, client: GoogleClient) {
+  const defaults = googleProvider(client);
+  type Token = Parameters<typeof defaults.getUserInfo>[0];
+  return {
+    ...client,
+    getUserInfo: async (token: Token) => {
+      const info = await defaults.getUserInfo(token);
+      const email = info?.user.email;
+      if (!info || !email || info.user.emailVerified !== true) return info;
+      // ログイン中の本人が追加するときは、選んだ利用者にだけ結び付ける。
+      if ((await getOAuthState())?.link) return info;
+      const sub = String(info.data.sub);
+      if (
+        !isGmailAddress(email) ||
+        (await hasGoogleAccount(settings.db, { sub }))
+      ) {
+        return info;
+      }
+      const match = await matchExistingUser(settings.accessIdentities, email);
+      if (match.kind !== "matched") return info;
+      const { userId } = match;
+      if (await linkGoogleToAccessUser(settings.db, { userId, email, sub })) {
+        console.info("Linked a Google account to an existing user", { userId });
+      }
+      return info;
+    },
+  };
+}
+
+/**
+ * 新しい利用者を作る前の確認。今の利用者に当たる人には、別の利用者を作らない。
+ * 結び付けられる人は、ここに来る前に今の利用者の行を作ってある。
+ */
+async function checkNewUser(
+  settings: AuthSettings,
+  email: string,
+  method: "oauth" | "email-otp",
+  // 運用者が結び付けるときに使うので、ログに残す。
+  googleSub?: unknown,
+): Promise<{ error: string } | undefined> {
+  const match = await matchExistingUser(settings.accessIdentities, email);
+  if (match.kind === "ambiguous") {
+    console.warn("Refused a sign-in that matches several users", {
+      method,
+      googleSub,
+    });
+    return { error: "account_ambiguous" };
+  }
+  if (match.kind === "matched") {
+    console.warn("Refused a sign-in that needs linking", {
+      method,
+      userId: match.userId,
+      googleSub,
+    });
+    return { error: "link_required" };
+  }
+  if (!(await settings.canSignUp(email))) {
+    return { error: "signup_not_allowed" };
+  }
+}
+
 export function authOptions(settings: AuthSettings) {
   const { db, secret, origin, google } = settings;
   return {
@@ -63,9 +144,9 @@ export function authOptions(settings: AuthSettings) {
         rateLimit: authRateLimitsTable,
       },
     }),
-    socialProviders: google ? { google } : {},
+    socialProviders: google ? { google: linkingGoogle(settings, google) } : {},
     plugins: [
-      devSessionPlugin(),
+      issueSessionPlugin(),
       // ADR-0023 §6。送信の制限と送信は route 側で行うので、plugin には送らせない。
       emailOTP({
         otpLength: 6,
@@ -79,14 +160,6 @@ export function authOptions(settings: AuthSettings) {
     ],
     user: {
       validateUserInfo: async ({ user, source }) => {
-        // コードはメールを受け取れた証明なので、新規登録の可否だけ確かめる。
-        if (
-          source.method === "email-otp" &&
-          source.action === "create-user" &&
-          !(await settings.canSignUp(String(user.email)))
-        ) {
-          return { error: "signup_not_allowed" };
-        }
         if (source.method !== "oauth") return;
         if (user.emailVerified !== true) {
           return { error: "email_not_verified" };
@@ -97,27 +170,73 @@ export function authOptions(settings: AuthSettings) {
         ) {
           return { error: "email_not_authoritative" };
         }
-        if (
-          source.action === "create-user" &&
-          !(await settings.canSignUp(String(user.email)))
-        ) {
-          return { error: "signup_not_allowed" };
+        const googleSub = source.oauth?.profile?.sub;
+        if (source.action === "create-user") {
+          const checked = await checkNewUser(
+            settings,
+            String(user.email),
+            "oauth",
+            googleSub,
+          );
+          return checked;
+        }
+        const proven = {
+          userId: String(user.id),
+          email: String(user.email),
+          sub: String(googleSub),
+        };
+        // 追加は失敗することがあるので、ここではメールを変えない。次に
+        // その Google でログインしたときに合わせる。
+        if (source.action === "link-account") {
+          // 結び付き済みの sub は、別の利用者のものなら Better Auth が拒否する。
+          return !(await hasGoogleAccount(settings.db, { sub: proven.sub })) &&
+            (await isLoginEmailTaken(settings.db, proven))
+            ? { error: "email_in_use" }
+            : undefined;
+        }
+        if (!(await useProvenEmail(settings.db, proven))) {
+          return { error: "email_in_use" };
         }
       },
     },
     account: {
       // メールが同じだけの別の Google アカウントは結び付けない(ADR-0023 §7)。
-      accountLinking: { disableImplicitLinking: true },
+      // 違うメールを許すのは、ログイン中の本人が追加する場合だけに効く。
+      accountLinking: {
+        disableImplicitLinking: true,
+        allowDifferentEmails: true,
+      },
       updateAccountOnSignIn: false,
     },
     databaseHooks: {
+      user: {
+        create: {
+          // コードの確認後に確かめる。今の利用者に当たる人が別の ID を
+          // 持たないように、当たる場合はここで拒否する。
+          before: async (user, context) => {
+            if (context?.path !== EMAIL_CODE_PATH) return;
+            const refused = await checkNewUser(
+              settings,
+              user.email,
+              "email-otp",
+            );
+            if (refused) {
+              throw new APIError("FORBIDDEN", { code: refused.error });
+            }
+          },
+        },
+      },
       session: {
         create: {
           // アドレスが別の人に再割り当てされても元の利用者に入れないように、
           // Google で登録した利用者はメールのコードではログインさせない
           // (ADR-0023 §7)。コードの確認後なので、持ち主以外には分からない。
           before: async (session, context) => {
-            if (context?.path !== "/sign-in/email-otp") return;
+            // DB の制約でも拒否するが、画面に失敗として返すためにここでも見る。
+            if (await isBlockedUser(settings.db, session.userId)) {
+              throw new APIError("FORBIDDEN", { code: "account_blocked" });
+            }
+            if (context?.path !== EMAIL_CODE_PATH) return;
             const google = await drizzle(db)
               .select({ id: authAccountsTable.id })
               .from(authAccountsTable)
@@ -136,6 +255,10 @@ export function authOptions(settings: AuthSettings) {
       },
       account: {
         create: {
+          before: async (account) => ({ data: { ...account, ...NO_TOKENS } }),
+        },
+        // 同じアカウントをもう一度追加すると、作成ではなく更新になる。
+        update: {
           before: async (account) => ({ data: { ...account, ...NO_TOKENS } }),
         },
       },

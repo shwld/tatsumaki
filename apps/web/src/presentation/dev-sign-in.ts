@@ -18,7 +18,7 @@ export async function devSignInCookies(
   const auth = isDevLoginEnabled(env) ? authFor(env, origin) : null;
   if (!auth) return null;
   const userId = await ensureDevAuthUser(env.DB, email, fixedId);
-  const { headers } = await auth.api.createDevSession({
+  const { headers } = await auth.api.createSessionFor({
     body: { userId },
     returnHeaders: true,
   });

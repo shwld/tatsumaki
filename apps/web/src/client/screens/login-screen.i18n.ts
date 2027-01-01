@@ -12,6 +12,10 @@ export const loginScreenJa = {
         "Gmail か Google Workspace のアドレスの Google アカウントを使ってください。",
       notLinked:
         "このメールアドレスは別のアカウントで使われています。これまでの方法でログインしてください。",
+      accountAmbiguous:
+        "このメールアドレスに当たるアカウントが複数あります。運用者に連絡してください。",
+      linkRequired:
+        "このメールアドレスのアカウントがあります。これまでの方法でログインして、アカウント画面から Google を追加してください。追加できないときは運用者に連絡してください。",
       failed: "Google でログインできませんでした。もう一度お試しください。",
     },
     emailCode: {
@@ -55,6 +59,10 @@ export const loginScreenEn = {
         "Use a Google account with a Gmail or Google Workspace address.",
       notLinked:
         "This email address belongs to another account. Sign in the way you did before.",
+      accountAmbiguous:
+        "Several accounts match this email address. Contact the operator.",
+      linkRequired:
+        "An account with this email address already exists. Sign in the way you did before and add Google from your account page. If you cannot, contact the operator.",
       failed: "Google sign-in failed. Please try again.",
     },
     emailCode: {

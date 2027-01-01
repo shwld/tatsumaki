@@ -127,7 +127,7 @@ Google でのログインを使うときは、Google Cloud で OAuth クライ�
 2. deploy に使う設定に `send_email` binding を足す(`wrangler.toml` なら `[[send_email]]` と `name = "EMAIL"`、`cloudflare.config.ts` なら同じ名前の binding)。設定に無い binding は次の deploy で外れる。
 3. Worker に `AUTH_SECRET` を secret で、`EMAIL_FROM`(送信元のアドレス)と `AUTH_ALLOWED_EMAILS` を変数で設定する。
 
-binding か `EMAIL_FROM` が欠けている間は入力欄を出さず、ログに理由を出す。コードは 6 桁で 5 分間有効、3 回まで試せる。送信はメールごとに 60 秒に 1 回と 1 時間に 5 回、IP ごとに 1 時間に 20 回まで。ローカル開発では `EMAIL_SENDER=log` でコードをログに出す(公式ホスト版では使えない)。Google で登録した利用者は、メールのコードではログインできない(Google を無効にした後も同じ)。Access でログインしていた利用者のアカウントは自動では引き継がれないので、移行の手順が出るまで Access を外さない。
+binding か `EMAIL_FROM` が欠けている間は入力欄を出さず、ログに理由を出す。コードは 6 桁で 5 分間有効、3 回まで試せる。送信はメールごとに 60 秒に 1 回と 1 時間に 5 回、IP ごとに 1 時間に 20 回まで。ローカル開発では `EMAIL_SENDER=log` でコードをログに出す(公式ホスト版では使えない)。Google で登録した利用者は、メールのコードではログインできない(Google を無効にした後も同じ)。Access でログインしていた利用者がいる場合は、[移行の手順](../../../../docs/login-migration.md)に従ってから Access を外す。
 
 ## 削除
 

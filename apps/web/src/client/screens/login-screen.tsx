@@ -14,6 +14,11 @@ function signInErrorKey(error: string) {
     return "loginScreen.errors.notAuthoritative";
   }
   if (error === "account_not_linked") return "loginScreen.errors.notLinked";
+  if (error === "account_ambiguous") {
+    return "loginScreen.errors.accountAmbiguous";
+  }
+  if (error === "link_required") return "loginScreen.errors.linkRequired";
+  if (error === "email_in_use") return "loginScreen.errors.notLinked";
   return "loginScreen.errors.failed";
 }
 
