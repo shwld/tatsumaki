@@ -32,8 +32,13 @@ describe("ToastProvider", () => {
     expect(screen.getByText("操作が完了しました")).toBeInTheDocument();
     expect(screen.getByText("✓")).toBeInTheDocument();
 
-    act(() => vi.advanceTimersByTime(5000));
+    const toast = screen.getByRole("status");
+    expect(toast).toHaveClass("ui-toast-enter");
 
+    act(() => vi.advanceTimersByTime(4000));
+    expect(toast).toHaveClass("ui-toast-leave");
+
+    act(() => vi.advanceTimersByTime(120));
     expect(screen.queryByText("操作が完了しました")).not.toBeInTheDocument();
 
     vi.useRealTimers();
@@ -52,7 +57,8 @@ describe("ToastProvider", () => {
     expect(screen.getByText("✗")).toBeInTheDocument();
   });
 
-  it("dismisses toast on close button click", () => {
+  it("dismisses toast on close button click after it fades", () => {
+    vi.useFakeTimers();
     render(
       <ToastProvider>
         <TestConsumer />
@@ -63,6 +69,9 @@ describe("ToastProvider", () => {
     expect(screen.getByText("操作が完了しました")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("閉じる"));
+    expect(screen.getByRole("status")).toHaveClass("ui-toast-leave");
+    act(() => vi.advanceTimersByTime(120));
     expect(screen.queryByText("操作が完了しました")).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 });

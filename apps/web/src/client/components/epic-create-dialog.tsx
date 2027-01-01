@@ -150,7 +150,7 @@ export function EpicCreateDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      className="ui-overlay-enter fixed inset-0 z-50 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
       aria-label={t("epicCreateDialog.title")}
@@ -158,7 +158,7 @@ export function EpicCreateDialog({
         if (event.key === "Escape" && !submitting) onClose();
       }}
     >
-      <div className="w-96 max-w-[90vw] rounded-lg border border-gray-200 bg-white p-6 shadow-xl">
+      <div className="ui-dialog-enter w-96 max-w-[90vw] rounded-lg border border-gray-200 bg-white p-6 shadow-xl">
         <h2 className="mb-2 text-base font-semibold text-gray-900">
           {t("epicCreateDialog.title")}
         </h2>

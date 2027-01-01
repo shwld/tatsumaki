@@ -39,7 +39,7 @@ export function LabelDeleteDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-gray-900/50 p-4 sm:items-center"
+      className="ui-overlay-enter fixed inset-0 z-50 flex items-end justify-center bg-gray-900/50 p-4 sm:items-center"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !isBusy) onCancel();
       }}
@@ -48,7 +48,7 @@ export function LabelDeleteDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-label-title"
-        className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl sm:p-6"
+        className="ui-dialog-enter w-full max-w-md rounded-lg bg-white p-5 shadow-xl sm:p-6"
       >
         <h2
           id="delete-label-title"

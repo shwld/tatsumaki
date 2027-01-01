@@ -253,7 +253,7 @@ export function LabelPlanRow({
                 className={`inline-flex h-6 w-11 items-center rounded-full transition-colors ${enabled ? "bg-[var(--color-primary)]" : "bg-[var(--color-secondary-border)]"}`}
               >
                 <span
-                  className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-5" : "translate-x-0.5"}`}
+                  className={`inline-block size-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${enabled ? "translate-x-5" : "translate-x-0.5"}`}
                 />
               </span>
             </button>

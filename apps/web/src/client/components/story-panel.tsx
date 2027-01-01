@@ -425,7 +425,7 @@ const StoryCardAccepted = memo(function StoryCardAccepted({
       </div>
 
       <div
-        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${
+        className={`grid transition-[grid-template-rows,opacity] duration-(--motion-standard) ease-(--ease-out) motion-reduce:transition-opacity ${
           isExpanded
             ? "grid-rows-[1fr] opacity-100"
             : "grid-rows-[0fr] opacity-0"
@@ -588,7 +588,7 @@ const StoryCardStaticMeta = memo(function StoryCardStaticMeta({
       </div>
 
       <div
-        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${
+        className={`grid transition-[grid-template-rows,opacity] duration-(--motion-standard) ease-(--ease-out) motion-reduce:transition-opacity ${
           isExpanded
             ? "grid-rows-[1fr] opacity-100"
             : "grid-rows-[0fr] opacity-0"
@@ -921,7 +921,7 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
       </div>
 
       <div
-        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${
+        className={`grid transition-[grid-template-rows,opacity] duration-(--motion-standard) ease-(--ease-out) motion-reduce:transition-opacity ${
           isExpanded
             ? "grid-rows-[1fr] opacity-100"
             : "grid-rows-[0fr] opacity-0"

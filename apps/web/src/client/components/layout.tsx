@@ -192,13 +192,13 @@ function LayoutContent({ children }: LayoutProps) {
         <div
           data-testid="app-header-container"
           data-hidden={hidden}
-          className={`shrink-0 overflow-hidden transition-[height] duration-200 motion-reduce:transition-none ${hidden ? "h-0" : "h-[var(--app-header-height,48px)]"}`}
+          className={`shrink-0 overflow-hidden transition-[height] duration-(--motion-standard) ease-(--ease-out) motion-reduce:transition-none ${hidden ? "h-0" : "h-[var(--app-header-height,48px)]"}`}
         >
           <header
             ref={headerRef}
             onFocusCapture={reveal}
             data-testid="app-header"
-            className={`border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 [@media(any-pointer:coarse)]:py-[6px] transition-transform duration-200 motion-reduce:transition-none ${hidden ? "-translate-y-full" : "translate-y-0"}`}
+            className={`border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 [@media(any-pointer:coarse)]:py-[6px] transition-transform duration-(--motion-standard) ease-(--ease-out) motion-reduce:transition-none ${hidden ? "-translate-y-full" : "translate-y-0"}`}
           >
             <div className="flex min-w-0 items-center gap-3">
               <Link
