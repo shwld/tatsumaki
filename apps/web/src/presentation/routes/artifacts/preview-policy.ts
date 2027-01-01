@@ -1,9 +1,13 @@
 import { getDomain } from "tldts";
 import type { Bindings } from "../../../index";
+import { isHostedDeployment } from "../../hosted-deployment";
 
 type PreviewPolicyEnv = Pick<
   Bindings,
-  "ENTITLEMENT_MODE" | "ARTIFACT_CONTENT_ORIGIN" | "ARTIFACT_APP_ORIGIN"
+  | "ENTITLEMENT_MODE"
+  | "HOSTED_DEPLOYMENT"
+  | "ARTIFACT_CONTENT_ORIGIN"
+  | "ARTIFACT_APP_ORIGIN"
 >;
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -70,7 +74,7 @@ export const resolveArtifactContentConfig = (
 ): ArtifactContentConfig => {
   const contentValue = env.ARTIFACT_CONTENT_ORIGIN;
   if (contentValue === undefined || contentValue === "") {
-    return env.ENTITLEMENT_MODE === "control-plane"
+    return isHostedDeployment(env)
       ? { mode: "disabled" }
       : { mode: "same-host" };
   }

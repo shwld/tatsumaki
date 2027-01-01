@@ -76,7 +76,7 @@ bun run dev
 
 `apps/web/wrangler.toml` は手動deploy用の公開reference設定で、account固有IDやsecretを含みません。`bun run deploy:web` はproduction D1 migrationを適用してから公開し、dashboard管理のvariablesを保持します。
 
-公式ホスト環境の継続deployでは、秘密値ではないbuild環境変数 `CONTROL_PLANE_SERVICE`、`CLOUDFLARE_D1_DATABASE_ID`、`CLOUDFLARE_OAUTH_KV_NAMESPACE_ID` を設定します。`deploy:worker` と `deploy:upload` はhosted resource ID、`CONTROL_PLANE` Service Binding、`ENTITLEMENT_MODE=control-plane` を含む一時configを生成します。account固有IDはGitに残さず、hosted変数を未指定の既存self-hosted configは変更しません。事前確認とCloudflare Builds設定は[詳細手順](.claude/skills/self-hosting-setup/references/cloudflare-self-hosting.md#hosted-continuous-deployment)を参照してください。
+公式ホスト環境の継続deployでは、秘密値ではないbuild環境変数 `CONTROL_PLANE_SERVICE`、`CLOUDFLARE_D1_DATABASE_ID`、`CLOUDFLARE_OAUTH_KV_NAMESPACE_ID` を設定します。`deploy:worker` と `deploy:upload` はhosted resource ID、`CONTROL_PLANE` Service Binding、`ENTITLEMENT_MODE`、`HOSTED_DEPLOYMENT=true` を含む一時configを生成します。`ENTITLEMENT_MODE` は `control-plane` で、build 変数 `DEPLOY_ENTITLEMENT_MODE=unlimited` を入れると課金の制限がなくなります。切り替えは Workers Builds の build 変数で行い、再デプロイで反映されます。切り替える前に[必須の確認](.claude/skills/self-hosting-setup/references/cloudflare-self-hosting.md#before-switching-a-hosted-deploy-to-unlimited)を済ませてください。account固有IDはGitに残さず、hosted変数を未指定の既存self-hosted configは変更しません。事前確認とCloudflare Builds設定は[詳細手順](.claude/skills/self-hosting-setup/references/cloudflare-self-hosting.md#hosted-continuous-deployment)を参照してください。
 
 References:
 

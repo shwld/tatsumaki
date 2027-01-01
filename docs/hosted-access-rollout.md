@@ -1,6 +1,6 @@
 # 公式ホスト版の Cloudflare Access 自由登録運用
 
-公式ホスト版(`ENTITLEMENT_MODE=control-plane`)で、本番の Cloudflare Access を「メール OTP で誰でも通れる」状態にする手順、確認結果、ロールバック。判断の根拠は [ADR-0011](adr/adr-0011-open-registration-free-plan.md) と [ADR-0012](adr/adr-0012-artifact-content-separate-site.md)。
+公式ホスト版(`HOSTED_DEPLOYMENT=true`)で、本番の Cloudflare Access を「メール OTP で誰でも通れる」状態にする手順、確認結果、ロールバック。判断の根拠は [ADR-0011](adr/adr-0011-open-registration-free-plan.md) と [ADR-0012](adr/adr-0012-artifact-content-separate-site.md)。
 
 ローカル Tunnel の検証手順は [local-cloudflare-access-setup.md](local-cloudflare-access-setup.md) を参照する。
 
@@ -8,7 +8,7 @@
 
 次が完了してから本番ポリシーを開く。順序は ADR-0011 の Consequences に従う。
 
-- `ENTITLEMENT_MODE=control-plane` が本番で有効
+- `HOSTED_DEPLOYMENT=true` が本番で有効(hosted のデプロイが必ず設定する)
 - オンボーディング・API key 発行・`/oauth/register` のレート制限(`ONBOARDING_RATE_LIMITER`、`API_KEY_RATE_LIMITER`、`OAUTH_REGISTER_RATE_LIMITER`)が本番 Worker にバインドされている
 - 規約同意と Turnstile(下記)が設定済み
 - `ARTIFACT_CONTENT_ORIGIN` と `ARTIFACT_APP_ORIGIN` が設定済み。未設定なら artifact の preview は無効のままになる(ADR-0012 §5)

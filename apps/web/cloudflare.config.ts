@@ -91,6 +91,7 @@ export default defineConfig(({ mode }) => {
                 worker: workerName("CONTROL_PLANE_SERVICE", controlPlane),
               }),
               ENTITLEMENT_MODE: bindings.text("control-plane"),
+              HOSTED_DEPLOYMENT: bindings.text("true"),
             }
           : {}),
       },

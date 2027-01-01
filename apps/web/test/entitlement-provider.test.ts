@@ -111,6 +111,16 @@ describe("createEntitlementProvider", () => {
     );
   });
 
+  it("imposes no limits when billing is turned off on the hosted service", () => {
+    expect(
+      createEntitlementProvider({
+        ...bindings,
+        ENTITLEMENT_MODE: "unlimited",
+        HOSTED_DEPLOYMENT: "true",
+      }),
+    ).toBeInstanceOf(UnlimitedEntitlementProvider);
+  });
+
   it("uses the RPC provider only when hosted mode and binding are both present", () => {
     expect(
       createEntitlementProvider({

@@ -41,6 +41,7 @@ try {
           ARTIFACTS: process.env.DEPLOY_ARTIFACTS_BUCKET ?? "",
         }
       : undefined,
+    entitlementMode: process.env.DEPLOY_ENTITLEMENT_MODE,
   });
   if (
     process.env.WRANGLER_CI_OVERRIDE_NAME &&
@@ -60,7 +61,7 @@ try {
   });
   try {
     console.log(
-      `Worker: ${config.name}; Control Plane: ${process.env.CONTROL_PLANE_SERVICE ?? "configured in base config or disabled"}`,
+      `Worker: ${config.name}; Control Plane: ${process.env.CONTROL_PLANE_SERVICE ?? "configured in base config or disabled"}; Entitlement mode: ${config.vars?.ENTITLEMENT_MODE ?? "unset"}`,
     );
     for (const [command, ...commandArgs] of deploymentCommands(
       mode,

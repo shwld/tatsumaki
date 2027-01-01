@@ -107,6 +107,7 @@ export type Bindings = {
   STORY_MAP_DO: DurableObjectNamespace;
   CONTROL_PLANE?: ControlPlaneRpc;
   ENTITLEMENT_MODE?: string;
+  HOSTED_DEPLOYMENT?: string;
   PROJECT_WRITE_ENFORCEMENT?: string;
   TERMS_URL?: string;
   PRIVACY_URL?: string;
