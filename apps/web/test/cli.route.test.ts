@@ -4,14 +4,13 @@ import {
   StoryDetailSchema,
   StorySummarySchema,
 } from "../src/presentation/openapi/cli-openapi";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 import { issueAccessToken } from "./helpers/cli-auth";
 
 describe("cli route", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
   });
 
   it("returns version compatibility payload", async () => {

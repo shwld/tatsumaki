@@ -1,10 +1,7 @@
 import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  createAccessJwt,
-  createAuthHeaders,
-  setupAccessBindings,
-} from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
+import { createAccessJwt, setupAccessBindings } from "./helpers/access-jwt";
 import { resetDatabase } from "./helpers/db";
 import { createDb } from "../src/infrastructure/db/client";
 import {

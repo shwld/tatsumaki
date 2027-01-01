@@ -1,12 +1,11 @@
 import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 
 describe("project api keys management routes", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
   });
 
   const fetchWithAuth = async (
@@ -15,7 +14,12 @@ describe("project api keys management routes", () => {
     overrides?: Parameters<typeof createAuthHeaders>[0],
   ) => {
     const headers = new Headers(init.headers);
-    const authHeaders = await createAuthHeaders(overrides);
+    // メールは利用者ごとに一意なので、sub を指定したら sub から作る。
+    const authHeaders = await createAuthHeaders(
+      overrides?.sub
+        ? { email: `${overrides.sub}@example.com`, ...overrides }
+        : overrides,
+    );
     for (const [key, value] of Object.entries(authHeaders)) {
       headers.set(key, value);
     }

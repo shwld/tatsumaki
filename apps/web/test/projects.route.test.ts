@@ -1,12 +1,11 @@
 import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 
 describe("project routes", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
   });
 
   it("creates a project with default sprint duration and owner role", async () => {

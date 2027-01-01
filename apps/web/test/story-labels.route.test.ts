@@ -1,6 +1,6 @@
 import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 import { D1StoryRepository } from "../src/infrastructure/db/repositories/d1-story-repository";
 
@@ -18,7 +18,6 @@ const labelNamesOf = (story: StoryPayload) =>
 describe("story labels by ID", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
   });
 
   async function api(path: string, init: RequestInit = {}) {

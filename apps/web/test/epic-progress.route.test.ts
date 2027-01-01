@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { listEpicProgress } from "../src/application/usecases/manage-epics";
 import { deriveEpicProgress } from "../src/domain/entities/epic-progress";
 import { D1EpicRepository } from "../src/infrastructure/db/repositories/d1-epic-repository";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { issueAccessToken } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
 
@@ -126,7 +126,6 @@ describe("epic progress", () => {
 
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     token = await issueAccessToken(OWNER);
     storySeq = 0;
     const response = await call("POST", "https://localhost/api/projects", {

@@ -5,6 +5,8 @@ Cloudflare Access 保護下のドメインでログインフローを検証す�
 
 > **ローカル開発専用の手順です。CI・本番環境には影響しません。**
 
+ふだんのローカル開発に Access は要らない。`wrangler.dev.toml` の設定で、`DEV_AUTH_EMAIL` の利用者として自動でログインする。この手順は、ステージングやプレビューと同じ Access の受け付けを手元で確かめるときに使う。
+
 ---
 
 ## 前提条件
@@ -80,33 +82,50 @@ Cloudflare Access は本人確認だけを担当し、tatsumaki の利用可否�
 
 ## 起動方法
 
-ターミナルを 2 つ開く:
+次の順に進める。Tunnel は最後に起動する。
 
-**ターミナル 1: アプリ起動**
+### 1. Access 検証用の環境変数を設定する
+
+```bash
+# apps/web/.dev.vars に記載する（.gitignore 済み）
+ACCESS_AUD=<Application の AUD tag>
+ACCESS_TEAM_DOMAIN=<your-team>.cloudflareaccess.com
+# 開発用の設定は Access を受け付けず、自動ログインするので、切り替える
+ACCESS_SIGN_IN=true
+DEV_AUTH_EMAIL=
+# 開発用ログインの入口を閉じる
+DEV_LOGIN=false
+# 自前のセッションを無効にする。空にしないと、発行済みのセッションが Access より先に使われる
+AUTH_SECRET=
+```
+
+`DEV_LOGIN=true` のまま公開すると、Tunnel に到達できる人が任意のメールの利用者としてログインできる。
+
+> `apps/web/.dev.vars` は wrangler が自動で読み込む。秘密情報のため Git にコミットしない。検証が終わったら、追加した行を消す。
+
+### 2. アプリを起動する
 
 ```bash
 bun run dev
 ```
 
-`wrangler dev` が `localhost:8787` で起動する。
+`wrangler dev` が `localhost:8787` で起動する。起動済みの場合は、再起動して設定を読み直す。
 
-**ターミナル 2: Tunnel 起動**
+### 3. 開発用ログインが閉じていることを確かめる
+
+別のターミナルで実行し、`404` が返ることを確認する。
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8787/api/identity/dev-login \
+  -H 'content-type: application/json' -H 'origin: http://localhost:8787' \
+  -d '{"email":"check@localhost.test"}'
+```
+
+### 4. Tunnel を起動する
 
 ```bash
 cloudflared tunnel run tatsumaki-local
 ```
-
-### wrangler dev の環境変数
-
-`wrangler dev` 実行時に Access 検証用の環境変数を渡す:
-
-```bash
-# .dev.vars ファイルに記載する（.gitignore 済み）
-ACCESS_AUD=<Application の AUD tag>
-ACCESS_TEAM_DOMAIN=<your-team>.cloudflareaccess.com
-```
-
-> `apps/web/.dev.vars` は wrangler が自動で読み込む。秘密情報のため Git にコミットしない。
 
 ---
 

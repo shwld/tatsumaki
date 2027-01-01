@@ -4,7 +4,7 @@ import { updateStory } from "../src/application/usecases/update-story";
 import { D1StoryActivityRepository } from "../src/infrastructure/db/repositories/d1-story-activity-repository";
 import { D1StoryRepository } from "../src/infrastructure/db/repositories/d1-story-repository";
 import { d1EnsureCurrentIteration } from "../src/presentation/lib/ensure-current-iteration";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { issueAccessToken } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
 import { createMcpToolCaller } from "./helpers/mcp-tool";
@@ -82,7 +82,6 @@ describe("accept limited to people", () => {
 
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     projectId = (await web("/projects", "POST", { name: "Alpha" })).body.project
       .id;
     storyId = (

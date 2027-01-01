@@ -5,7 +5,7 @@ import { D1ArtifactCleanupRepository } from "../src/infrastructure/db/repositori
 import { D1ProjectRepository } from "../src/infrastructure/db/repositories/d1-project-repository";
 import { R2ArtifactObjectStore } from "../src/infrastructure/storage/r2-artifact-object-store";
 import { handleMcpRequest } from "../src/presentation/routes/mcp";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 import { createMcpToolCaller, type McpBindings } from "./helpers/mcp-tool";
 import { projectUsage } from "./helpers/project-usage";
@@ -44,7 +44,6 @@ describe("MCP artifact file tools", () => {
 
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     const created = await SELF.fetch("https://localhost/api/projects", {
       method: "POST",
       headers: {

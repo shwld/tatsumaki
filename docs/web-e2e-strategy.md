@@ -85,7 +85,7 @@ bash scripts/test-e2e.sh
 
 - D1 は毎回 `apps/web/test-results/e2e-state` に作り直す。本番と preview には接続しない
 - Worker の OAuth 経路は HTTPS が必要なので、ブラウザと `tm` は `apps/e2e/start-server.ts` の HTTP 中継に接続する
-- Cloudflare Access のログインは、テスト用の鍵で署名した JWT をブラウザの要求に付けて代用する
+- ログインは開発用の入口 `POST /api/identity/dev-login` でセッションを作り、その cookie をブラウザに入れる。この入口は `DEV_LOGIN=true` の設定(`wrangler.dev.toml`)だけで有効で、公式ホスト版では使えない
 - `tm` は一時ディレクトリを `HOME` にして実行するので、手元の設定やログイン情報を読み書きしない
 - `tm` は拒否の理由にかかわらず `Not logged in` と表示するため、拒否の理由（401 / 403）はサーバーの応答で確認する
 - 対象外: Turnstile、control plane の有料プロジェクト作成、招待

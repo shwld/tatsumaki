@@ -4,7 +4,7 @@ import { ulid } from "ulid";
 import { createDb } from "../src/infrastructure/db/client";
 import { iterationsTable } from "../src/infrastructure/db/schema/iterations";
 import { storiesTable } from "../src/infrastructure/db/schema/stories";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 
 function iterationsApiPath(projectId: string): string {
@@ -48,7 +48,6 @@ function iterationStoryApiPath(
 describe("iteration routes", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
   });
 
   const fetchWithAuth = async (

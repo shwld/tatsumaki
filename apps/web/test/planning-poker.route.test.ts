@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { createDb } from "../src/infrastructure/db/client";
 import { storiesTable } from "../src/infrastructure/db/schema/stories";
 import { projectMembersTable } from "../src/infrastructure/db/schema/project-members";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 
 function sessionsApiPath(projectId: string): string {
@@ -38,7 +38,6 @@ function resetApiPath(projectId: string, sessionId: string): string {
 describe("planning poker routes", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
   });
 
   const fetchWithAuth = async (
@@ -373,7 +372,6 @@ describe("planning poker websocket origin", () => {
 
   it("returns 403 for a cross-origin handshake before membership checks", async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     const headers = new Headers(await createAuthHeaders());
     headers.set("Upgrade", "websocket");
     headers.set("Origin", "https://evil.example.com");

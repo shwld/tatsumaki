@@ -47,3 +47,14 @@ export async function createSessionHeaders({
   const { headers } = await test.login({ userId });
   return Object.fromEntries(headers);
 }
+
+/** 利用者(sub と email)を指定して、セッションのヘッダーを作る。 */
+export function createAuthHeaders({
+  sub = "github|test-user",
+  email = "tester@example.com",
+}: {
+  sub?: string;
+  email?: string;
+} = {}): Promise<Record<string, string>> {
+  return createSessionHeaders({ userId: sub, email });
+}

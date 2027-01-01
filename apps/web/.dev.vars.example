@@ -12,17 +12,17 @@ ARTIFACT_CONTENT_SIGNING_KEY_PREVIOUS=
 
 # Signing key for tatsumaki own sessions (ADR-0023; any long random string, 32+ chars).
 # Without it only Cloudflare Access sign-in works.
-AUTH_SECRET=
+# AUTH_SECRET=
 # Access JWTs are accepted unless this is "false".
-ACCESS_SIGN_IN=
+# ACCESS_SIGN_IN=
 
 # Sign-in methods (ADR-0023), comma separated: google, email_code (default).
 # Both need AUTH_SECRET. The official hosted deployment uses Google only.
-AUTH_METHODS=
+# AUTH_METHODS=
 # Email codes: "cloudflare" (default; needs the EMAIL send_email binding and
 # EMAIL_FROM) or "log", which prints the code for local development.
-EMAIL_SENDER=
-EMAIL_FROM=
+# EMAIL_SENDER=
+# EMAIL_FROM=
 
 # Google sign-in.
 GOOGLE_CLIENT_ID=

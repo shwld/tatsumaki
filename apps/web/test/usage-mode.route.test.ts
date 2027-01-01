@@ -1,11 +1,9 @@
-import { SELF, env } from "cloudflare:test";
+import { SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 
 describe("usage mode route", () => {
-  beforeEach(async () => {
-    await setupAccessBindings(env);
-  });
+  beforeEach(async () => {});
 
   it("requires an authenticated user", async () => {
     const response = await SELF.fetch("https://localhost/api/usage/mode");

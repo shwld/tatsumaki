@@ -1,72 +1,119 @@
-import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { env } from "cloudflare:test";
+import { beforeEach, describe, expect, it } from "vitest";
 import { normalizeUserEmail } from "../src/application/usecases/current-user-input";
-import type { Env } from "../src/index";
-import { devAuth } from "../src/presentation/middleware/dev-auth";
+import worker from "../src/index";
 import wranglerDevConfig from "../wrangler.dev.toml?raw";
+import { resetDatabase } from "./helpers/db";
 
-const TEST_ACCESS_AUD = "test-access-audience";
-const TEST_JWKS_JSON =
-  '{"keys":[{"key_ops":["verify"],"ext":true,"kty":"RSA","n":"puuPKyVCxnuIEolWMa6tTQCX-MdNi7QAdt7DhB_XOpL9vPD9gZK-3JUhVGHmCvrBFJoaBeu72i5CIQ5uFZi2xkx0_m1Wuzd0Cx3ALWIr1gv3w_n1qEAy88LRa2olF7BB74U5dFvdFZc0i1E40xZc5srcFP2QTsqwwRLX-vNjOgLJ15m_xKlXgNSgzDeIA7YZBMPBnkLbpvkMO8JI3dqzQX3mh1cS41GCQFqM9Wi66fVs-6imzMSLdvfbr3BFbn73NT6R1iaq74fHu-y3JLdk42VLymZxHT7cQMLCoyz9mi61jc0lYpOOh8MomQlFwWwBQOb9SkiwPH-mh4M8JI5cNQ","e":"AQAB","alg":"RS256","kid":"test-access-key","use":"sig"}]}';
+const ORIGIN = "https://localhost";
+const DEV_ENV = { DEV_LOGIN: "true", DEV_AUTH_EMAIL: "dev@localhost.test" };
 
-const JWT_HEADER_NAME = "Cf-Access-Jwt-Assertion";
+const request = (
+  path: string,
+  init: RequestInit = {},
+  overrides: Record<string, string> = DEV_ENV,
+) =>
+  worker.fetch(
+    new Request(`${ORIGIN}${path}`, { redirect: "manual", ...init }),
+    { ...env, ...overrides } as never,
+    { waitUntil() {}, passThroughOnException() {} } as never,
+  );
 
-const createApp = (devAuthEmail?: string) => {
-  const app = new Hono<Env>();
+const login = (email: string, overrides?: Record<string, string>) =>
+  request(
+    "/api/identity/dev-login",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ email }),
+    },
+    overrides,
+  );
 
-  app.use("*", devAuth());
-  app.get("/test", (c) => {
-    const jwt = c.req.header(JWT_HEADER_NAME);
-    return c.json({ hasJwt: !!jwt, jwt });
+const cookieOf = (response: Response) =>
+  response.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+
+const signedInEmail = async (response: Response) =>
+  ((await response.json()) as { email?: string }).email;
+
+beforeEach(() => resetDatabase(env.DB));
+
+describe("development sign-in", () => {
+  it("signs in as DEV_AUTH_EMAIL without any Access value", async () => {
+    const overrides = {
+      ...DEV_ENV,
+      ACCESS_AUD: "",
+      ACCESS_TEAM_DOMAIN: "",
+      ACCESS_SIGN_IN: "false",
+    };
+    const first = await request("/api/onboarding", {}, overrides);
+    expect(first.status).toBe(200);
+    const cookie = cookieOf(first);
+    expect(cookie).toContain("__Host-tm_session=");
+    expect(await signedInEmail(first)).toBe("dev@localhost.test");
+
+    // 発行したセッションを使い回し、作り直さない。
+    const second = await request(
+      "/api/onboarding",
+      { headers: { cookie } },
+      overrides,
+    );
+    expect(second.status).toBe(200);
+    expect(second.headers.getSetCookie()).toEqual([]);
   });
 
-  return {
-    fetch: (url: string, init?: RequestInit) =>
-      app.fetch(new Request(url, init), {
-        DB: {} as D1Database,
-        ASSETS: {} as Fetcher,
-        ACCESS_AUD: TEST_ACCESS_AUD,
-        ACCESS_TEAM_DOMAIN: "test-team.cloudflareaccess.com",
-        ACCESS_JWKS_JSON: TEST_JWKS_JSON,
-        DEV_AUTH_EMAIL: devAuthEmail,
-      }),
-  };
-};
-
-describe("dev auth middleware", () => {
-  describe("when DEV_AUTH_EMAIL is set", () => {
-    it("injects JWT header when none is present", async () => {
-      const app = createApp("dev@localhost.test");
-      const response = await app.fetch("https://localhost/test");
-
-      expect(response.status).toBe(200);
-      const body = (await response.json()) as { hasJwt: boolean; jwt: string };
-      expect(body.hasJwt).toBe(true);
-      expect(body.jwt).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
-    });
-
-    it("does not override existing JWT header", async () => {
-      const app = createApp("dev@localhost.test");
-      const existingJwt = "existing.jwt.token";
-      const response = await app.fetch("https://localhost/test", {
-        headers: { [JWT_HEADER_NAME]: existingJwt },
-      });
-
-      expect(response.status).toBe(200);
-      const body = (await response.json()) as { hasJwt: boolean; jwt: string };
-      expect(body.jwt).toBe(existingJwt);
-    });
+  it("keeps the ID of an existing user with that address", async () => {
+    await env.DB.prepare(
+      `INSERT INTO users (id, display_name, email, access_status)
+       VALUES ('dev|local', 'dev', 'dev@localhost.test', 'allowed')`,
+    ).run();
+    await request("/api/onboarding");
+    const row = await env.DB.prepare("SELECT id FROM auth_users").first();
+    expect(row).toEqual({ id: "dev|local" });
   });
 
-  describe("when DEV_AUTH_EMAIL is not set", () => {
-    it("does not inject JWT header", async () => {
-      const app = createApp(undefined);
-      const response = await app.fetch("https://localhost/test");
+  it("keeps the development user whose profile address was changed", async () => {
+    await env.DB.prepare(
+      `INSERT INTO users (id, display_name, email, access_status)
+       VALUES ('dev|local', 'dev', 'other@example.com', 'allowed')`,
+    ).run();
+    await request("/api/onboarding");
+    const rows = await env.DB.prepare("SELECT id FROM auth_users").all();
+    expect(rows.results).toEqual([{ id: "dev|local" }]);
+  });
 
-      expect(response.status).toBe(200);
-      const body = (await response.json()) as { hasJwt: boolean; jwt: string };
-      expect(body.hasJwt).toBe(false);
+  it("uses the development user ID that the seed script writes to", async () => {
+    await request("/api/onboarding");
+    const row = await env.DB.prepare("SELECT id FROM auth_users").first();
+    expect(row).toEqual({ id: "dev|local" });
+  });
+
+  it("signs in as the posted address", async () => {
+    const response = await login("newcomer@localhost.test", {
+      DEV_LOGIN: "true",
     });
+    expect(response.status).toBe(200);
+    const me = await request(
+      "/api/onboarding",
+      { headers: { cookie: cookieOf(response) } },
+      { DEV_LOGIN: "true" },
+    );
+    expect(await signedInEmail(me)).toBe("newcomer@localhost.test");
+  });
+
+  it.each([
+    ["the variable is not set", { DEV_AUTH_EMAIL: "dev@localhost.test" }],
+    ["hosted", { ...DEV_ENV, HOSTED_DEPLOYMENT: "true" }],
+    [
+      "billed by the Control Plane",
+      { ...DEV_ENV, ENTITLEMENT_MODE: "control-plane" },
+    ],
+  ])("is unavailable when %s", async (_name, overrides) => {
+    const posted = await login("newcomer@localhost.test", overrides);
+    expect(posted.status).toBe(404);
+    const automatic = await request("/api/onboarding", {}, overrides);
+    expect(automatic.status).toBe(401);
+    expect(automatic.headers.getSetCookie()).toEqual([]);
   });
 });
 

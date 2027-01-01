@@ -1,7 +1,7 @@
 import { SELF, env as testEnv } from "cloudflare:test";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 import { requireProjectWritable } from "../src/presentation/middleware/project-write-gate";
 import { projectUsage } from "./helpers/project-usage";
@@ -11,7 +11,6 @@ let userId = "";
 
 beforeEach(async () => {
   await resetDatabase(testEnv.DB);
-  await setupAccessBindings(testEnv);
   const response = await SELF.fetch("https://localhost/api/projects", {
     method: "POST",
     headers: {

@@ -5,7 +5,7 @@ import { ulid } from "ulid";
 import { createDb } from "../src/infrastructure/db/client";
 import { iterationsTable } from "../src/infrastructure/db/schema/iterations";
 import { projectMembersTable } from "../src/infrastructure/db/schema/project-members";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import {
   decisionRedirect,
   issueAccessToken,
@@ -27,7 +27,6 @@ type TokenResponse = {
 describe("MCP OAuth", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     await clearOAuthKv();
   });
 
@@ -1371,7 +1370,6 @@ describe("MCP story and label operations", () => {
 
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     await clearOAuthKv();
     projectId = await createProject("Parity Project");
     token = await issueMcpAccessToken();

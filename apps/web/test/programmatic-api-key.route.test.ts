@@ -5,7 +5,7 @@ import { createDb } from "../src/infrastructure/db/client";
 import { projectApiKeysTable } from "../src/infrastructure/db/schema/project-api-keys";
 import { projectMembersTable } from "../src/infrastructure/db/schema/project-members";
 import { usersTable } from "../src/infrastructure/db/schema/users";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 
 const ALL_SCOPES = [
@@ -30,7 +30,6 @@ type IssuedKey = {
 describe("programmatic API with a project API key", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
   });
 
   const webFetch = async (path: string, method = "GET", body?: unknown) =>

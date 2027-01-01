@@ -1,7 +1,7 @@
 import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ulid } from "ulid";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { issueAccessToken, issueTokens } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
 
@@ -82,7 +82,6 @@ describe("AI agent attribution", () => {
 
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     projectId = (
       (await web("/projects", {
         method: "POST",
