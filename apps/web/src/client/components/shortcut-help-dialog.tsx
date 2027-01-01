@@ -23,14 +23,14 @@ export function ShortcutHelpDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="ui-overlay-enter fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       role="dialog"
       aria-modal="true"
       aria-label={t("storyMultiPanelScreen.shortcutDialog.label")}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-lg bg-white p-4 shadow-xl"
+        className="ui-dialog-enter w-full max-w-lg rounded-lg bg-white p-4 shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">

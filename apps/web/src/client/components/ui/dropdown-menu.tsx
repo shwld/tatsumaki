@@ -31,7 +31,7 @@ function DropdownMenuContent({
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 overflow-x-hidden overflow-y-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-[var(--color-text)] shadow-md",
+          "ui-popper z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 overflow-x-hidden overflow-y-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-[var(--color-text)] shadow-md",
           className,
         )}
         {...props}

@@ -292,7 +292,6 @@ function ProjectStoryPanels() {
   const [createReleaseDate, setCreateReleaseDate] = useState("");
   const [createSubmitting, setCreateSubmitting] = useState(false);
   const createSubmittingRef = useRef(false);
-  const createFormRef = useRef<HTMLFormElement>(null);
   const createTargetPanelRef = useRef(createTargetPanel);
   createTargetPanelRef.current = createTargetPanel;
   const [createError, setCreateError] = useState<InlineCreateError | null>(
@@ -1989,7 +1988,6 @@ function ProjectStoryPanels() {
             >
               <form
                 key={targetPanel}
-                ref={createFormRef}
                 className="flex flex-col gap-2"
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -2049,7 +2047,7 @@ function ProjectStoryPanels() {
                     setCreateTitle(value);
                     if (createError) setCreateError(null);
                   }}
-                  onEnterKey={() => createFormRef.current?.requestSubmit()}
+                  onEnterKey={(textarea) => textarea.form?.requestSubmit()}
                 />
                 {isRelease ? (
                   <div className="flex flex-col gap-1">

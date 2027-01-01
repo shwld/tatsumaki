@@ -31,6 +31,8 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 let nextId = 0;
 
 const TOAST_DURATION_MS = 4000;
+/** `--motion-fast`: how long a toast takes to fade before it is removed. */
+const TOAST_LEAVE_MS = 120;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -43,13 +45,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // Stable, so that a new toast does not restart the timers of the others.
+  const dismiss = useCallback(
+    (id: number) => setToasts((prev) => prev.filter((t) => t.id !== id)),
+    [],
+  );
+
   return (
     <ToastContext.Provider value={{ toasts, showToast }}>
       {children}
-      <ToastContainer
-        toasts={toasts}
-        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
-      />
+      <ToastContainer toasts={toasts} onDismiss={dismiss} />
     </ToastContext.Provider>
   );
 }
@@ -91,10 +96,16 @@ function ToastItem({
   onDismiss: (id: number) => void;
 }) {
   const { t } = useTranslation();
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => onDismiss(toast.id), TOAST_DURATION_MS);
+    const timer = setTimeout(() => setLeaving(true), TOAST_DURATION_MS);
     return () => clearTimeout(timer);
-  }, [toast.id, onDismiss]);
+  }, [toast.id]);
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(() => onDismiss(toast.id), TOAST_LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [leaving, toast.id, onDismiss]);
 
   const bgClass =
     toast.kind === "success"
@@ -106,7 +117,7 @@ function ToastItem({
   return (
     <div
       role="status"
-      className={`flex items-center gap-2 rounded-md border px-4 py-3 text-sm shadow-md ${bgClass}`}
+      className={`${leaving ? "ui-toast-leave" : "ui-toast-enter"} flex items-center gap-2 rounded-md border px-4 py-3 text-sm shadow-md ${bgClass}`}
     >
       <span aria-hidden="true">{iconLabel}</span>
       <span>{toast.message}</span>
@@ -114,8 +125,9 @@ function ToastItem({
         <button
           type="button"
           onClick={() => {
+            if (leaving) return;
             toast.action?.run();
-            onDismiss(toast.id);
+            setLeaving(true);
           }}
           className="underline"
         >
@@ -125,7 +137,7 @@ function ToastItem({
       <button
         type="button"
         className="ml-2 text-current opacity-60 hover:opacity-100"
-        onClick={() => onDismiss(toast.id)}
+        onClick={() => setLeaving(true)}
         aria-label={t("layout.notifications.close")}
       >
         ×

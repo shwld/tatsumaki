@@ -28,6 +28,54 @@
   --color-link: #17626a;
   --color-link-hover: #104c53;
   --color-skeleton: #e2e8f0;
+
+  /* 動きの共通値。使い方は docs/guidelines/web-ui-style.md の「動き」。 */
+  --motion-fast: 120ms;
+  --motion-standard: 180ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-scale: 0.97;
+  --motion-shift: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-scale: 1;
+    --motion-shift: 0px;
+  }
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(var(--motion-scale));
+  }
+}
+
+@keyframes ui-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(var(--motion-scale));
+  }
+}
+
+@keyframes ui-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
 }
 
 :root[data-theme="dark"] {
@@ -180,6 +228,9 @@ body {
     line-height: 20px;
     text-align: center;
     cursor: pointer;
+    transition-property: background-color, border-color, color, transform;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out);
   }
 
   .ui-button--primary {
@@ -213,7 +264,12 @@ body {
     }
   }
 
+  .ui-button:not(:disabled, .ui-button--compact, .ui-button--icon):active {
+    transform: scale(var(--motion-scale));
+  }
+
   .ui-button:disabled {
+    transition: none;
     border-color: transparent;
     background-color: var(--color-disabled);
     color: var(--color-on-disabled);
@@ -232,6 +288,39 @@ body {
     min-height: 32px;
     min-width: 32px;
     padding-inline: 0;
+  }
+
+  /* Radix の Content。閉じる動きが終わるまで Radix が要素を残す。 */
+  .ui-popper {
+    transform-origin: var(
+      --radix-dropdown-menu-content-transform-origin,
+      var(--radix-popover-content-transform-origin)
+    );
+  }
+
+  .ui-popper[data-state="open"] {
+    animation: ui-pop-in var(--motion-standard) var(--ease-out);
+  }
+
+  .ui-popper[data-state="closed"] {
+    animation: ui-pop-out var(--motion-fast) var(--ease-in) forwards;
+  }
+
+  .ui-overlay-enter {
+    animation: ui-fade-in var(--motion-standard) var(--ease-out);
+  }
+
+  .ui-dialog-enter {
+    animation: ui-pop-in var(--motion-standard) var(--ease-out);
+  }
+
+  .ui-toast-enter {
+    animation: ui-rise-in var(--motion-standard) var(--ease-out);
+  }
+
+  .ui-toast-leave {
+    animation: ui-fade-out var(--motion-fast) var(--ease-in) forwards;
+    pointer-events: none;
   }
 
   .ui-link {

@@ -13,7 +13,7 @@ type AutoGrowSingleLineTextareaProps = Omit<
 > & {
   value: string;
   onChange: (value: string) => void;
-  onEnterKey?: () => void | Promise<void>;
+  onEnterKey?: (textarea: HTMLTextAreaElement) => void | Promise<void>;
   onEscapeKey?: () => void;
 };
 
@@ -49,7 +49,7 @@ export const AutoGrowSingleLineTextarea = forwardRef<
         return;
       }
       event.preventDefault();
-      void onEnterKey?.();
+      void onEnterKey?.(event.currentTarget);
     }
     if (event.key === "Escape") {
       onEscapeKey?.();
