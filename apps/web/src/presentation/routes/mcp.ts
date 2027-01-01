@@ -74,7 +74,10 @@ import {
 import { registerCurrentUserTool } from "./mcp/current-user-tool";
 import { registerLabelTools } from "./mcp/label-tools";
 import { registerStoryRelationTools } from "./mcp/story-relation-tools";
-import { registerDecisionTools } from "./mcp/decision-tools";
+import {
+  DECISION_INSTRUCTIONS,
+  registerDecisionTools,
+} from "./mcp/decision-tools";
 import { registerEpicTools } from "./mcp/epic-tools";
 import { registerStoryMapTools } from "./mcp/story-map-tools";
 import { registerArtifactTools } from "./mcp/artifact-tools";
@@ -109,10 +112,13 @@ function createMcpServer({
   origin,
   actor,
 }: McpRequestContext): McpServer {
-  const server = new McpServer({
-    name: "tatsumaki",
-    version: "0.0.1",
-  });
+  const server = new McpServer(
+    {
+      name: "tatsumaki",
+      version: "0.0.1",
+    },
+    { instructions: DECISION_INSTRUCTIONS },
+  );
 
   for (const archived of [true, false]) {
     server.registerTool(

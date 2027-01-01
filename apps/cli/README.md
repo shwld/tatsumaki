@@ -292,7 +292,7 @@ tm epic enable --project <project-id> <label-id> --revision 3
 
 ## Decisions
 
-`tm decision` asks a person to decide something about a story and receives the answer. Every command prints JSON.
+`tm decision` asks a person to decide something about a story and receives the answer. Every command prints JSON. For when an agent should ask and how it collects answers, see the [Decisions section of the tatsumaki skill](../../agent-integrations/shared/skills/tatsumaki/SKILL.md#decisions).
 
 ```bash
 tm decision request --project <project-id> 95 --question "Which color?" \
