@@ -42,7 +42,12 @@ export default defineConfig(({ mode }) => {
     worker: {
       name,
       compatibilityDate: "2025-03-05",
-      compatibilityFlags: ["global_fetch_strictly_public", "nodejs_compat"],
+      compatibilityFlags: [
+        "global_fetch_strictly_public",
+        "nodejs_compat",
+        // Better Auth の redirect を、未処理の rejection と誤って報告しないため。
+        "unhandled_rejection_after_microtask_checkpoint",
+      ],
       entrypoint: "src/index.ts",
       workersDev: true,
       ...(routes.length > 0 ? { domains: routes } : {}),

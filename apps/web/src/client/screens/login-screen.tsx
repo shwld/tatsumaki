@@ -2,17 +2,45 @@ import { useTranslation } from "react-i18next";
 import { buttonClassName } from "../components/ui/button";
 import { useSignInMethods } from "../hooks/use-sign-in-methods";
 import { useTheme } from "../hooks/use-theme";
+import { googleSignInPath } from "../lib/google-sign-in-path";
+
+function signInErrorKey(error: string) {
+  if (error === "signup_not_allowed") return "loginScreen.errors.notAllowed";
+  if (error === "email_not_verified") return "loginScreen.errors.unverified";
+  if (error === "account_not_linked") return "loginScreen.errors.notLinked";
+  return "loginScreen.errors.failed";
+}
 
 export function LoginScreen() {
   const { t } = useTranslation();
   useTheme();
-  const accessEnabled = useSignInMethods().includes("access");
+  const methods = useSignInMethods();
+  const accessEnabled = methods.includes("access");
+  const params = new URLSearchParams(window.location.search);
+  // Google でのログインに失敗すると、理由を error に付けて戻ってくる。
+  const error = params.get("error");
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-gray-100 px-4">
       <div className="w-full max-w-sm space-y-4 rounded-md border border-gray-200 bg-white p-6 text-center">
         <h1 className="text-xl font-semibold text-gray-900">tatsumaki</h1>
         <p className="text-sm text-gray-600">{t("loginScreen.prompt")}</p>
+        {error ? (
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+            {t(signInErrorKey(error))}
+          </p>
+        ) : null}
+        {methods.includes("google") ? (
+          <a
+            href={googleSignInPath(params.get("returnTo"))}
+            className={buttonClassName(
+              accessEnabled ? { variant: "secondary" } : undefined,
+              "w-full",
+            )}
+          >
+            {t("loginScreen.google")}
+          </a>
+        ) : null}
         {accessEnabled ? (
           <>
             <a

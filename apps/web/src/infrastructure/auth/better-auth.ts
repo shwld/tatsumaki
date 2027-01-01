@@ -14,8 +14,24 @@ export const AUTH_BASE_PATH = "/api/identity";
 
 const DAY_SECONDS = 60 * 60 * 24;
 
-/** ログインの手段は #597 / #598 で足す。ここはセッションの土台だけを持つ。 */
-export function authOptions(db: D1Database, secret: string, origin: string) {
+export type AuthSettings = {
+  db: D1Database;
+  secret: string;
+  origin: string;
+  google: { clientId: string; clientSecret: string } | null;
+  /** 新しい利用者を作ってよいか。 */
+  canSignUp: (email: string) => Promise<boolean>;
+};
+
+// Google の token は使わないので保存しない(ADR-0023 §3)。
+const NO_TOKENS = {
+  accessToken: null,
+  refreshToken: null,
+  idToken: null,
+};
+
+export function authOptions(settings: AuthSettings) {
+  const { db, secret, origin, google } = settings;
   return {
     secret,
     baseURL: origin,
@@ -31,6 +47,34 @@ export function authOptions(db: D1Database, secret: string, origin: string) {
         rateLimit: authRateLimitsTable,
       },
     }),
+    socialProviders: google ? { google } : {},
+    user: {
+      validateUserInfo: async ({ user, source }) => {
+        if (source.method !== "oauth") return;
+        if (user.emailVerified !== true) {
+          return { error: "email_not_verified" };
+        }
+        if (
+          source.action === "create-user" &&
+          !(await settings.canSignUp(String(user.email)))
+        ) {
+          return { error: "signup_not_allowed" };
+        }
+      },
+    },
+    account: {
+      // メールが同じだけの別の Google アカウントは結び付けない(ADR-0023 §7)。
+      accountLinking: { disableImplicitLinking: true },
+      updateAccountOnSignIn: false,
+    },
+    databaseHooks: {
+      account: {
+        create: {
+          before: async (account) => ({ data: { ...account, ...NO_TOKENS } }),
+        },
+      },
+    },
+    onAPIError: { errorURL: `${origin}/login` },
     session: { expiresIn: 30 * DAY_SECONDS, updateAge: DAY_SECONDS },
     rateLimit: { storage: "database" },
     advanced: {
@@ -38,6 +82,7 @@ export function authOptions(db: D1Database, secret: string, origin: string) {
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
       // useSecureCookies は名前の前に __Secure- を足すので使わず、属性を直接指定する。
       useSecureCookies: false,
+      defaultCookieAttributes: { secure: true },
       cookies: {
         session_token: {
           name: SESSION_COOKIE_NAME,
@@ -59,8 +104,9 @@ const instances = new WeakMap<object, Map<string, Auth>>();
 
 /** D1 の binding は接続を持たないので、isolate の中で env と origin ごとに使い回す。 */
 export function getAuth(
-  env: { DB: D1Database; AUTH_SECRET: string },
+  env: object,
   origin: string,
+  settings: () => AuthSettings,
 ): Auth {
   let byOrigin = instances.get(env);
   if (!byOrigin) {
@@ -69,7 +115,7 @@ export function getAuth(
   }
   let auth = byOrigin.get(origin);
   if (!auth) {
-    auth = betterAuth(authOptions(env.DB, env.AUTH_SECRET, origin));
+    auth = betterAuth(authOptions(settings()));
     byOrigin.set(origin, auth);
   }
   return auth;

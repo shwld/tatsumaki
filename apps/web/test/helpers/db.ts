@@ -1,4 +1,8 @@
 import { createDb } from "../../src/infrastructure/db/client";
+import {
+  authUsersTable,
+  authVerificationsTable,
+} from "../../src/infrastructure/db/schema/auth";
 import { projectLabelsTable } from "../../src/infrastructure/db/schema/project-labels";
 import {
   projectInvitationsTable,
@@ -65,4 +69,7 @@ export async function resetDatabase(db: D1Database): Promise<void> {
   await client.delete(iterationsTable);
   await client.delete(projectsTable);
   await client.delete(usersTable);
+  // onboarding 前の利用者は users に行がないので、別に消す。
+  await client.delete(authUsersTable);
+  await client.delete(authVerificationsTable);
 }

@@ -49,4 +49,46 @@ describe("LoginScreen", () => {
     expect(fetchSpy).toHaveBeenCalledWith("/api/identity/methods");
     fetchSpy.mockRestore();
   });
+
+  it.each([
+    [["google"], ["Google でログイン"]],
+    [
+      ["access", "google"],
+      ["Google でログイン", "ログイン", "パスワードリセットを開始する"],
+    ],
+  ])("shows the links for %s", async (methods, names) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ methods }));
+    render(<LoginScreen />);
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("link").map((link) => link.textContent),
+      ).toEqual(names),
+    );
+    fetchSpy.mockRestore();
+  });
+
+  it("passes the return path to Google and explains a failure", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/login?returnTo=%2Foauth%2Fauthorize%3Fstate%3D1&error=signup_not_allowed",
+    );
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ methods: ["google"] }));
+    render(<LoginScreen />);
+
+    const link = await screen.findByRole("link", { name: "Google でログイン" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/api/identity/google?returnTo=%2Foauth%2Fauthorize%3Fstate%3D1",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "このアカウントでは登録できません",
+    );
+    fetchSpy.mockRestore();
+    window.history.replaceState(null, "", "/");
+  });
 });

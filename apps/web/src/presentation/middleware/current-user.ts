@@ -1,9 +1,7 @@
 import type { Context, MiddlewareHandler } from "hono";
 import type { Bindings, Env } from "../../index";
-import {
-  getAuth,
-  SESSION_COOKIE_NAME,
-} from "../../infrastructure/auth/better-auth";
+import { SESSION_COOKIE_NAME } from "../../infrastructure/auth/better-auth";
+import { authFor, isAccessSignInEnabled } from "../sign-in-config";
 import {
   getCurrentUserFromAccessRequest,
   type CurrentUser,
@@ -13,11 +11,6 @@ type RequireAuthOptions = {
   redirectOnFailure?: boolean;
   redirectPath?: string;
 };
-
-/** 移行が終わるまで Access JWT も受け付ける。"false" を設定したときだけ止める。 */
-export function isAccessSignInEnabled(env: Bindings): boolean {
-  return env.ACCESS_SIGN_IN !== "false";
-}
 
 export function hasSessionCookie(request: Request): boolean {
   return (
@@ -54,13 +47,12 @@ async function readCurrentUser(
   env: Bindings,
 ): Promise<Resolved> {
   let setCookies: string[] = [];
-  const secret = env.AUTH_SECRET;
-  if (secret && hasSessionCookie(request)) {
+  const auth = hasSessionCookie(request)
+    ? authFor(env, new URL(request.url).origin)
+    : null;
+  if (auth) {
     try {
-      const { headers, response } = await getAuth(
-        { DB: env.DB, AUTH_SECRET: secret },
-        new URL(request.url).origin,
-      ).api.getSession({
+      const { headers, response } = await auth.api.getSession({
         headers: request.headers,
         returnHeaders: true,
         // WebSocket の応答には cookie を付けられないので、延長は次の通常の要求に任せる。

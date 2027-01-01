@@ -29,7 +29,15 @@ export async function createSessionHeaders({
 
   const { AUTH_SECRET } = env as unknown as { AUTH_SECRET: string };
   const auth = betterAuth({
-    ...authOptions(env.DB, AUTH_SECRET, origin),
+    ...authOptions({
+      db: env.DB,
+      secret: AUTH_SECRET,
+      origin,
+      google: null,
+      canSignUp: async () => true,
+    }),
+    // 利用者を直接作るので、OAuth の登録の確認は外す。
+    user: undefined,
     plugins: [testUtils()],
   });
   const { test } = await auth.$context;

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   createContext,
   useCallback,
@@ -7,6 +8,7 @@ import {
 } from "react";
 import { useSignInMethods } from "../hooks/use-sign-in-methods";
 import { saveReturnTo } from "../lib/api-error";
+import { googleSignInPath } from "../lib/google-sign-in-path";
 
 type AuthErrorState =
   | { kind: "none" }
@@ -62,7 +64,9 @@ export function useAuthError(): AuthErrorContextValue {
 }
 
 function SessionExpiredBanner() {
-  const loginPath = useSignInMethods().includes("access")
+  const { t } = useTranslation();
+  const methods = useSignInMethods();
+  const loginPath = methods.includes("access")
     ? "/cdn-cgi/access/login"
     : "/login";
   return (
@@ -79,6 +83,17 @@ function SessionExpiredBanner() {
           log in again
         </a>{" "}
         to continue your work.
+        {methods.includes("google") ? (
+          <>
+            {" "}
+            <a
+              href={googleSignInPath(window.location.pathname)}
+              className="font-semibold underline hover:text-amber-900"
+            >
+              {t("loginScreen.google")}
+            </a>
+          </>
+        ) : null}
       </p>
     </div>
   );
