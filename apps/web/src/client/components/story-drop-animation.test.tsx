@@ -13,7 +13,7 @@ const drop = async (kind: StoryDropKind, { attached = true } = {}) => {
   const animate = vi.fn(() => ({ finished: Promise.resolve() }));
   overlay.animate = animate as unknown as HTMLElement["animate"];
 
-  await createStoryDropAnimation(() => kind)({
+  await createStoryDropAnimation(() => ({ kind, restoreScroll: () => {} }))({
     active: { id: "a", node: original },
     dragOverlay: { node: overlay, rect: { left: 100, top: 200 } },
     transform: { x: 30, y: 40, scaleX: 1, scaleY: 1 },

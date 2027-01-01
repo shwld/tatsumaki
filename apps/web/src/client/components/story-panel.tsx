@@ -1035,6 +1035,7 @@ const SortableStoryItem = memo(function SortableStoryItem({
   return (
     <li
       ref={setNodeRef}
+      data-sortable-story-id={story.id}
       className={isDragging ? "opacity-50" : ""}
       style={{
         transform: movesAcrossPanels

@@ -104,8 +104,9 @@ import {
 import { describeStoryMultiPanelDrop } from "../lib/story-multi-panel-drop-allowed";
 import { usePrefersReducedMotion } from "../lib/motion";
 import {
+  captureScroll,
   createStoryDropAnimation,
-  type StoryDropKind,
+  type StoryDrop,
 } from "../lib/story-drop-animation";
 import {
   insertStoryAtPlacement,
@@ -1430,21 +1431,24 @@ function ProjectStoryPanels() {
   }, []);
 
   const reducedMotion = usePrefersReducedMotion();
-  const dropKindRef = useRef<StoryDropKind>("land");
+  const dropRef = useRef<StoryDrop>({ kind: "land", restoreScroll: () => {} });
   const dropAnimation = useMemo(
-    () => createStoryDropAnimation(() => dropKindRef.current),
+    () => createStoryDropAnimation(() => dropRef.current),
     [],
   );
-  const rememberDropKind = (event: DragEndEvent) => {
+  const rememberDrop = (event: DragEndEvent) => {
     const drop = describeStoryMultiPanelDrop({
       ...dropAllowanceBase,
       activeStoryId: String(event.active.id),
       overId: event.over?.id,
     });
-    dropKindRef.current =
-      !readOnly && drop.allowed && drop.sourcePanel !== drop.targetPanel
-        ? "fade"
-        : "land";
+    dropRef.current = {
+      kind:
+        !readOnly && drop.allowed && drop.sourcePanel !== drop.targetPanel
+          ? "fade"
+          : "land",
+      restoreScroll: captureScroll(String(event.active.id)),
+    };
   };
 
   const resetDndBodyCursor = useCallback(() => {
@@ -2710,13 +2714,13 @@ function ProjectStoryPanels() {
                 onDragMove={handleDndDragTarget}
                 onDragOver={handleDndDragTarget}
                 onDragEnd={(event) => {
-                  rememberDropKind(event);
+                  rememberDrop(event);
                   resetDndBodyCursor();
                   if (readOnly) return;
                   void handleDragEnd(event);
                 }}
                 onDragCancel={() => {
-                  dropKindRef.current = "land";
+                  dropRef.current = { kind: "land", restoreScroll: () => {} };
                   resetDndBodyCursor();
                 }}
               >

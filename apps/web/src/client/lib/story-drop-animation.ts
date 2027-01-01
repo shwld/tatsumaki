@@ -13,6 +13,29 @@ type DropAnimationFunction = Extract<
   (...args: never[]) => unknown
 >;
 
+/**
+ * dnd kit は着地の関数を呼ぶ前に、元のカードが画面外だと `scrollIntoView` する。
+ * 並べ替えの描画前なので古い位置へ戻ってしまう。離した時点の位置を覚えて戻す。
+ */
+export function captureScroll(storyId: string): () => void {
+  const card = document.querySelector(`[data-sortable-story-id="${storyId}"]`);
+  const saved: [Element, number, number][] = [];
+  for (let node = card?.parentElement; node; node = node.parentElement) {
+    saved.push([node, node.scrollTop, node.scrollLeft]);
+  }
+  return () => {
+    for (const [node, top, left] of saved) {
+      if (node.scrollTop !== top) node.scrollTop = top;
+      if (node.scrollLeft !== left) node.scrollLeft = left;
+    }
+  };
+}
+
+export type StoryDrop = {
+  kind: StoryDropKind;
+  restoreScroll: () => void;
+};
+
 const keepOriginalDimmed = defaultDropAnimationSideEffects({
   styles: { active: { opacity: "0.5" } },
 });
@@ -28,11 +51,13 @@ function afterRepaint(): Promise<void> {
 }
 
 export function createStoryDropAnimation(
-  getKind: () => StoryDropKind,
+  getDrop: () => StoryDrop,
 ): DropAnimationFunction {
   return async (args) => {
     const { active, dragOverlay, transform, measuringConfiguration } = args;
     const overlay = dragOverlay.node;
+    const { kind, restoreScroll } = getDrop();
+    restoreScroll();
     if (typeof overlay.animate !== "function") return;
 
     const fade = () =>
@@ -42,7 +67,7 @@ export function createStoryDropAnimation(
         fill: "forwards",
       }).finished;
 
-    if (getKind() === "fade") {
+    if (kind === "fade") {
       await fade();
       return;
     }
