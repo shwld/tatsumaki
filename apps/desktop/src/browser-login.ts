@@ -112,3 +112,29 @@ fetch(${JSON.stringify(url)}, {
   body: ${JSON.stringify(JSON.stringify(value))},
 }).then((response) => response.ok)`;
 }
+
+/**
+ * 承認されたログインを画面に反映する。交換の応答を待つ間に接続先が変わったら、
+ * 画面を移動せず、失敗も知らせない。
+ */
+export async function finishBrowserLogin({
+  isCurrent,
+  exchange,
+  open,
+}: {
+  isCurrent: () => boolean;
+  exchange: () => Promise<boolean>;
+  open: () => Promise<void>;
+}): Promise<void> {
+  if (!isCurrent()) return;
+  let accepted: boolean;
+  try {
+    accepted = await exchange();
+  } catch (error) {
+    if (!isCurrent()) return;
+    throw error;
+  }
+  if (!isCurrent()) return;
+  if (!accepted) throw new Error("The sign-in code was rejected");
+  await open();
+}

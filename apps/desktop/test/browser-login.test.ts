@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "bun:test";
 import {
   exchangeScript,
+  finishBrowserLogin,
   googleSignInReturnTo,
   startBrowserLogin,
 } from "../src/browser-login";
@@ -120,5 +121,59 @@ describe("exchangeScript", () => {
 
     expect(ok).toBe(false);
     expect(sent).toEqual([]);
+  });
+});
+
+describe("finishBrowserLogin", () => {
+  /** 交換の応答を保留し、その間に接続先を変えられるようにする。 */
+  const start = () => {
+    const state = { current: true, opened: false };
+    let respond: (accepted: boolean) => void = () => {};
+    let fail: (error: Error) => void = () => {};
+    const done = finishBrowserLogin({
+      isCurrent: () => state.current,
+      exchange: () =>
+        new Promise<boolean>((resolve, reject) => {
+          respond = resolve;
+          fail = reject;
+        }),
+      open: async () => {
+        state.opened = true;
+      },
+    });
+    return {
+      state,
+      done,
+      respond: (accepted: boolean) => respond(accepted),
+      fail: () => fail(new Error("navigated")),
+    };
+  };
+
+  it("opens the return page after an accepted exchange", async () => {
+    const login = start();
+    login.respond(true);
+    await login.done;
+
+    expect(login.state.opened).toBe(true);
+  });
+
+  it("reports a rejected code", async () => {
+    const login = start();
+    login.respond(false);
+
+    await expect(login.done).rejects.toThrow("rejected");
+    expect(login.state.opened).toBe(false);
+  });
+
+  it("stays put when the viewer URL changed during the exchange", async () => {
+    for (const outcome of ["accepted", "rejected", "failed"]) {
+      const login = start();
+      login.state.current = false;
+      if (outcome === "failed") login.fail();
+      else login.respond(outcome === "accepted");
+      await login.done;
+
+      expect(login.state.opened).toBe(false);
+    }
   });
 });

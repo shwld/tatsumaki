@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   type BrowserLogin,
   exchangeScript,
+  finishBrowserLogin,
   googleSignInReturnTo,
   startBrowserLogin,
 } from "./browser-login";
@@ -68,14 +69,21 @@ async function logInWithBrowser(
     browserLogin = login;
     await shell.openExternal(login.startUrl);
     const result = await login.result;
-    if (!result || browserLogin !== login || contents.isDestroyed()) return;
-    // 待つ間に別の画面へ移っていたら、そこには値を渡さない。
-    if (new URL(contents.getURL()).origin !== origin) return;
-    if (!(await contents.executeJavaScript(exchangeScript(origin, result)))) {
-      throw new Error("The sign-in code was rejected");
-    }
-    await contents.loadURL(new URL(returnTo, origin).toString());
-    BrowserWindow.fromWebContents(contents)?.focus();
+    if (!result) return;
+    await finishBrowserLogin({
+      // 待つ間に接続先や画面が変わったら、そこには値を渡さず移動もしない。
+      isCurrent: () =>
+        browserLogin === login &&
+        allowedOrigin === origin &&
+        !contents.isDestroyed() &&
+        new URL(contents.getURL()).origin === origin,
+      exchange: () =>
+        contents.executeJavaScript(exchangeScript(origin, result)),
+      open: async () => {
+        await contents.loadURL(new URL(returnTo, origin).toString());
+        BrowserWindow.fromWebContents(contents)?.focus();
+      },
+    });
   } catch (error) {
     console.error("browser sign-in failed", error);
     const japanese = app.getLocale().startsWith("ja");
