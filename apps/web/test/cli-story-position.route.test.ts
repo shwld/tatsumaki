@@ -1,6 +1,6 @@
 import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { issueAccessToken } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
 
@@ -52,7 +52,6 @@ describe("cli story positioning", () => {
 
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     const accessToken = await issueAccessToken();
     headers = {
       authorization: `Bearer ${accessToken}`,

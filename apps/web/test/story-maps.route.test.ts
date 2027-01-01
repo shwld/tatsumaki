@@ -5,7 +5,7 @@ import { createDb } from "../src/infrastructure/db/client";
 import { projectMembersTable } from "../src/infrastructure/db/schema/project-members";
 import { storiesTable } from "../src/infrastructure/db/schema/stories";
 import { projectsTable } from "../src/infrastructure/db/schema/projects";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 
 type Identity = { sub: string; email: string };
@@ -43,7 +43,6 @@ const command = (who: Identity, mapId: string, cmd: unknown) =>
 describe("story map HTTP API", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     for (const who of [MEMBER, VIEWER, OUTSIDER]) {
       await createAuthHeaders(who);
     }
@@ -272,7 +271,6 @@ describe("story map HTTP API", () => {
 describe("story map HTTP command limits", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     await createAuthHeaders(MEMBER);
     const db = createDb(env.DB);
     await db.insert(projectsTable).values({ id: P1, name: "One" });

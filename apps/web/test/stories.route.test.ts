@@ -1,7 +1,7 @@
 import { SELF, env } from "cloudflare:test";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 import { createDb } from "../src/infrastructure/db/client";
 import { iterationsTable } from "../src/infrastructure/db/schema/iterations";
@@ -57,7 +57,6 @@ function storyAttachmentContentApiPath(
 describe("story routes", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
   });
 
   const fetchWithAuth = async (

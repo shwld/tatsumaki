@@ -5,6 +5,8 @@ Cloudflare Access 保護下のドメインでログインフローを検証す�
 
 > **ローカル開発専用の手順です。CI・本番環境には影響しません。**
 
+ふだんのローカル開発に Access は要らない。`wrangler.dev.toml` の設定で、`DEV_AUTH_EMAIL` の利用者として自動でログインする。この手順は、ステージングやプレビューと同じ Access の受け付けを手元で確かめるときに使う。
+
 ---
 
 ## 前提条件
@@ -104,6 +106,9 @@ cloudflared tunnel run tatsumaki-local
 # .dev.vars ファイルに記載する（.gitignore 済み）
 ACCESS_AUD=<Application の AUD tag>
 ACCESS_TEAM_DOMAIN=<your-team>.cloudflareaccess.com
+# 開発用の設定は Access を受け付けず、自動ログインするので、両方を切り替える
+ACCESS_SIGN_IN=true
+DEV_AUTH_EMAIL=
 ```
 
 > `apps/web/.dev.vars` は wrangler が自動で読み込む。秘密情報のため Git にコミットしない。

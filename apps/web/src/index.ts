@@ -109,6 +109,8 @@ export type Bindings = {
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_JWKS_JSON?: string;
   DEV_AUTH_EMAIL?: string;
+  /** 開発とテストの設定だけ "true"。開発用ログインを使えるようにする。 */
+  DEV_LOGIN?: string;
   /** ADR-0023: 自前のセッションの署名鍵。無いとセッションを使わない。 */
   AUTH_SECRET?: string;
   /** "false" で Access JWT の受け付けを止める。 */

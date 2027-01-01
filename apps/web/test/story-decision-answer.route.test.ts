@@ -1,6 +1,6 @@
 import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { issueAccessToken } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
 import { createMcpToolCaller } from "./helpers/mcp-tool";
@@ -68,7 +68,6 @@ describe("answering decisions on the Web", () => {
 
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     projectId = (await web("/projects", "POST", { name: "Decisions" })).body
       .project.id;
     await web(`/projects/${projectId}/stories`, "POST", {

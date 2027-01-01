@@ -2,7 +2,7 @@ import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { D1ProjectRepository } from "../src/infrastructure/db/repositories/d1-project-repository";
 import { handleMcpRequest } from "../src/presentation/routes/mcp";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 import { projectUsage } from "./helpers/project-usage";
 
@@ -71,7 +71,6 @@ describe("MCP story map tools", () => {
 
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     const created = await SELF.fetch("https://localhost/api/projects", {
       method: "POST",
       headers: {

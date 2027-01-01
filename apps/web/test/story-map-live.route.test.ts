@@ -9,7 +9,7 @@ import { D1StoryMapRepository } from "../src/infrastructure/db/repositories/d1-s
 import { projectMembersTable } from "../src/infrastructure/db/schema/project-members";
 import { projectsTable } from "../src/infrastructure/db/schema/projects";
 import type { StoryMapServerMessage } from "../src/shared/story-map-live-protocol";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 
 type Identity = { sub: string; email: string };
@@ -101,7 +101,6 @@ let mapId: string;
 describe("story map live editing", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     for (const who of [OWNER, MEMBER, VIEWER, OUTSIDER]) {
       await createAuthHeaders(who);
     }

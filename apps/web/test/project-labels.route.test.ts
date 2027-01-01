@@ -1,7 +1,7 @@
 import { SELF, env } from "cloudflare:test";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 import { createDb } from "../src/infrastructure/db/client";
 import { projectLabelsTable } from "../src/infrastructure/db/schema/project-labels";
@@ -25,7 +25,6 @@ function storyApiPath(projectId: string, storyNumber: number): string {
 describe("project labels routes", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
   });
 
   const fetchWithAuth = async (

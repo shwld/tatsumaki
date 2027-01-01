@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { LAST_PROJECT_OWNER_ERROR } from "../src/domain/repositories/project-repository";
 import { D1ProjectRepository } from "../src/infrastructure/db/repositories/d1-project-repository";
 import { D1UserRepository } from "../src/infrastructure/db/repositories/d1-user-repository";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 
 const OWNER = "github|test-user";
@@ -59,7 +59,6 @@ const patchRole = async (projectId: string, userId: string, role: string) =>
 describe("last owner guard", () => {
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
   });
 
   it("rejects demoting the sole owner with 409 and keeps the role", async () => {

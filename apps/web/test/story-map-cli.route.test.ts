@@ -2,7 +2,7 @@ import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ulid } from "ulid";
 import { D1ProjectRepository } from "../src/infrastructure/db/repositories/d1-project-repository";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { issueAccessToken } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
 
@@ -47,7 +47,6 @@ describe("story map programmatic API (tm story-map)", () => {
 
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     const created = await SELF.fetch("https://localhost/api/projects", {
       method: "POST",
       headers: {

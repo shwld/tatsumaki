@@ -1,7 +1,7 @@
 import { SELF, env as testEnv } from "cloudflare:test";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 import { D1ProjectRepository } from "../src/infrastructure/db/repositories/d1-project-repository";
 import { invitationLinksRoute } from "../src/presentation/routes/invitation-links";
@@ -72,7 +72,6 @@ const pendingCount = async () =>
 
 beforeEach(async () => {
   await resetDatabase(testEnv.DB);
-  await setupAccessBindings(testEnv);
   const headers = {
     ...(await createAuthHeaders({ sub: "github|owner" })),
     "content-type": "application/json",

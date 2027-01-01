@@ -9,7 +9,7 @@ import {
   artifactUploadSessionsTable,
   artifactVersionsTable,
 } from "../src/infrastructure/db/schema/artifacts";
-import { createAuthHeaders, setupAccessBindings } from "./helpers/access-jwt";
+import { createAuthHeaders } from "./helpers/sign-in";
 import { resetDatabase } from "./helpers/db";
 import { issueAccessToken } from "./helpers/cli-auth";
 
@@ -164,7 +164,6 @@ describe("artifact API", () => {
 
   beforeEach(async () => {
     await resetDatabase(env.DB);
-    await setupAccessBindings(env);
     const response = await call("POST", "", {
       root: "https://localhost/api/projects",
       body: { name: "Artifacts" },
