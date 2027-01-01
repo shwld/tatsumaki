@@ -827,6 +827,23 @@ describe("project creation requests", () => {
     expect(await countProjects()).toBe(0);
   });
 
+  it("creates projects directly when billing is turned off", async () => {
+    const { post } = setup();
+    const env = { ENTITLEMENT_MODE: "unlimited" };
+
+    const request = await post(
+      "user-1",
+      "/project-creation-requests",
+      { name: "Alpha", idempotencyKey: "key-12345678" },
+      env,
+    );
+    expect(request.status).toBe(409);
+
+    const response = await post("user-1", "/projects", { name: "Alpha" }, env);
+    expect(response.status).toBe(201);
+    expect(await countProjects()).toBe(1);
+  });
+
   it("refuses direct project creation in control-plane mode", async () => {
     const { post } = setup();
     const response = await post("user-1", "/projects", { name: "Sneaky" });

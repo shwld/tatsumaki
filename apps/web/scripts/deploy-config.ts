@@ -34,16 +34,25 @@ type DeploymentOverrides = {
   oauthKvNamespaceId?: string;
   workerName?: string;
   r2Buckets?: Record<string, string>;
+  /** Billing on the hosted service. Unset keeps the Control Plane in charge. */
+  entitlementMode?: string;
 };
 
 const d1IdSchema = z.string().uuid();
 const kvIdSchema = z.string().regex(/^[a-f0-9]{32}$/);
+const entitlementModes = ["control-plane", "unlimited"];
 
 export function createDeploymentConfig(
   input: unknown,
   overrides: DeploymentOverrides = {},
 ) {
   const config = configSchema.parse(input);
+  const entitlementMode = overrides.entitlementMode ?? "control-plane";
+  if (!entitlementModes.includes(entitlementMode)) {
+    throw new Error(
+      `DEPLOY_ENTITLEMENT_MODE must be one of: ${entitlementModes.join(", ")}.`,
+    );
+  }
   if (overrides.workerName || overrides.r2Buckets) {
     const buckets = z
       .array(
@@ -143,7 +152,12 @@ export function createDeploymentConfig(
     ...config,
     d1_databases: d1Databases,
     kv_namespaces: kvNamespaces,
-    vars: { ...config.vars, ENTITLEMENT_MODE: "control-plane" },
+    vars: {
+      ...config.vars,
+      // Both are set on every deploy: `--keep-vars` keeps whatever is omitted.
+      ENTITLEMENT_MODE: entitlementMode,
+      HOSTED_DEPLOYMENT: "true",
+    },
     services: [
       ...(config.services ?? []).filter(
         (binding) => binding.binding !== "CONTROL_PLANE",

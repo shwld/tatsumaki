@@ -51,8 +51,8 @@ ADR-0011 により、公式ホスト版は自由登録になる。登録者は p
 
 | 環境 | `ARTIFACT_CONTENT_ORIGIN` 未設定のとき |
 | --- | --- |
-| self-hosting（`ENTITLEMENT_MODE` 未設定） | 現行方式（opaque origin sandbox、同一 host の `/artifact-content/*`）を継続する。追加 domain を強制しない |
-| 公式ホスト版（`ENTITLEMENT_MODE=control-plane`） | **fail-closed**。preview を無効にする |
+| self-hosting（`HOSTED_DEPLOYMENT` 未設定） | 現行方式（opaque origin sandbox、同一 host の `/artifact-content/*`）を継続する。追加 domain を強制しない |
+| 公式ホスト版（`HOSTED_DEPLOYMENT=true`） | **fail-closed**。preview を無効にする |
 
 公式ホスト版の無効化は次のとおり。ADR-0011 の Turnstile と同じく、設定漏れが無保護の公開にならないようにする。
 

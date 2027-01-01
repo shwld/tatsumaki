@@ -149,6 +149,23 @@ describe("artifact preview fail-closed (ADR-0012 §5)", () => {
     });
   });
 
+  it("stays closed on the official host when billing is turned off", async () => {
+    const response = await requestToken({
+      ENTITLEMENT_MODE: "unlimited",
+      HOSTED_DEPLOYMENT: "true",
+    });
+    expect(await response.json()).toMatchObject({
+      code: "ARTIFACT_PREVIEW_DISABLED",
+    });
+    expect(
+      isArtifactPreviewEnabled({
+        ENTITLEMENT_MODE: "unlimited",
+        HOSTED_DEPLOYMENT: "true",
+        ...SPLIT,
+      }),
+    ).toBe(true);
+  });
+
   it("enables preview on the official host with valid origins", () => {
     expect(
       isArtifactPreviewEnabled({ ENTITLEMENT_MODE: "control-plane", ...SPLIT }),

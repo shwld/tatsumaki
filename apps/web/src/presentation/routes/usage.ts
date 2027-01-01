@@ -59,7 +59,10 @@ export const createEntitlementProvider = (
     }
     return new ControlPlaneEntitlementProvider(bindings.CONTROL_PLANE);
   }
-  if (bindings.ENTITLEMENT_MODE !== undefined) {
+  if (
+    bindings.ENTITLEMENT_MODE !== undefined &&
+    bindings.ENTITLEMENT_MODE !== "unlimited"
+  ) {
     throw new Error(
       `Unsupported entitlement mode: ${bindings.ENTITLEMENT_MODE}`,
     );

@@ -123,7 +123,11 @@ describe("deployment configuration", () => {
     });
     expect(result).toEqual({
       ...base,
-      vars: { ...base.vars, ENTITLEMENT_MODE: "control-plane" },
+      vars: {
+        ...base.vars,
+        ENTITLEMENT_MODE: "control-plane",
+        HOSTED_DEPLOYMENT: "true",
+      },
       services: [
         { binding: "CONTROL_PLANE", service: "control-plane-production" },
       ],
@@ -134,6 +138,41 @@ describe("deployment configuration", () => {
       ],
     });
     expect(base).not.toHaveProperty("services");
+  });
+
+  it("turns billing off on a hosted deployment only when asked", () => {
+    const result = createDeploymentConfig(base, {
+      controlPlaneService: "control-plane-production",
+      entitlementMode: "unlimited",
+    });
+    expect(result.vars).toEqual({
+      ...base.vars,
+      ENTITLEMENT_MODE: "unlimited",
+      HOSTED_DEPLOYMENT: "true",
+    });
+    expect(result.services).toEqual([
+      { binding: "CONTROL_PLANE", service: "control-plane-production" },
+    ]);
+  });
+
+  it.each([
+    "",
+    "Unlimited",
+    "self-hosted",
+    "free",
+  ])("rejects the entitlement mode %j", (entitlementMode) => {
+    expect(() =>
+      createDeploymentConfig(base, {
+        controlPlaneService: "control-plane-production",
+        entitlementMode,
+      }),
+    ).toThrow("DEPLOY_ENTITLEMENT_MODE");
+  });
+
+  it("leaves self-hosted configuration alone when a mode is given", () => {
+    expect(
+      createDeploymentConfig(base, { entitlementMode: "unlimited" }),
+    ).toEqual(base);
   });
 
   it("derives distinct limiter namespaces per Worker", () => {

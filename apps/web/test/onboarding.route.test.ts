@@ -12,6 +12,7 @@ const accessHeaders = async (sub: string, email: string) => ({
 
 type MutableEnv = {
   ENTITLEMENT_MODE?: string;
+  HOSTED_DEPLOYMENT?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   ONBOARDING_CHALLENGE_BYPASS?: string;
@@ -39,6 +40,7 @@ describe("onboarding route", () => {
   beforeEach(async () => {
     await setupAccessBindings(env);
     delete mutableEnv.ENTITLEMENT_MODE;
+    delete mutableEnv.HOSTED_DEPLOYMENT;
     delete mutableEnv.TURNSTILE_SITE_KEY;
     delete mutableEnv.TURNSTILE_SECRET_KEY;
     delete mutableEnv.ONBOARDING_CHALLENGE_BYPASS;
@@ -165,6 +167,17 @@ describe("onboarding route", () => {
       code: "ONBOARDING_UNAVAILABLE",
     });
     expect(await userRows("github|new-4")).toHaveLength(0);
+  });
+
+  it("keeps refusing on the hosted service when billing is turned off", async () => {
+    mutableEnv.ENTITLEMENT_MODE = "unlimited";
+    mutableEnv.HOSTED_DEPLOYMENT = "true";
+
+    const response = await post("github|new-unlimited", {
+      acceptedTerms: true,
+    });
+    expect(response.status).toBe(503);
+    expect(await userRows("github|new-unlimited")).toHaveLength(0);
   });
 
   it("registers without a challenge on a hosted deployment that opts out (staging)", async () => {

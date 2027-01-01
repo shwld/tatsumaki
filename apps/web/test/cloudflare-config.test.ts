@@ -92,6 +92,7 @@ describe("cloudflare.config.ts", () => {
     expect(worker.env.ENTITLEMENT_MODE).toMatchObject({
       value: "control-plane",
     });
+    expect(worker.env.HOSTED_DEPLOYMENT).toMatchObject({ value: "true" });
   });
 });
 
