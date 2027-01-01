@@ -101,3 +101,5 @@
 公式ホスト版かどうかの判定は `HOSTED_DEPLOYMENT=true` に分ける。課金を止めても、Turnstile の鍵が無いときの登録拒否(ADR-0011)と、content origin が無いときの artifact preview の無効化(ADR-0012)を保つため。この変数が無くても `control-plane` の構成は公式ホスト版として扱う。
 
 制限なしの間に作ったプロジェクトには購読が無い。`control-plane` に戻すと、書き込みの制限や作成の扱いが変わりうる。戻すための移行は定めていない。
+
+`unlimited` の間は提供者を呼ばないため、削除しても購読は解約されず、管理画面への導線も無く、作成と削除の復旧も止まる。切り替えは、新規の購入を止め、課金されうる購読・開いている Checkout・未完了の作成と削除と譲渡が無いことを確認してから行う([手順](../../.claude/skills/self-hosting-setup/references/cloudflare-self-hosting.md#before-switching-a-hosted-deploy-to-unlimited))。
