@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { linkGoogleToAccessUser } from "../src/infrastructure/auth/auth-links";
 import { createAccessJwt, createAuthHeaders } from "./helpers/access-jwt";
 import { resetDatabase } from "./helpers/db";
 import {
@@ -244,6 +245,123 @@ describe("adding Google while signed in through Access", () => {
     });
 
     expect(start.status).toBe(404);
+  });
+});
+
+describe("changes between matching and linking", () => {
+  const link = (userId: string) =>
+    linkGoogleToAccessUser(env.DB, {
+      userId,
+      email: "a@gmail.com",
+      sub: "google-sub-1",
+    });
+
+  it("does not link a user who no longer has the email", async () => {
+    await visitThroughAccess("access|a", "a@gmail.com");
+    await visitThroughAccess("access|a", "moved@gmail.com");
+    await visitThroughAccess("access|b", "a@gmail.com");
+
+    expect(await link("access|a")).toBe(false);
+    expect(await countRows("auth_users")).toBe(0);
+  });
+
+  it("does not link once several users have the email", async () => {
+    await visitThroughAccess("access|a", "a@gmail.com");
+    await visitThroughAccess("access|b", "a@gmail.com");
+
+    expect(await link("access|a")).toBe(false);
+    expect(await countRows("auth_users")).toBe(0);
+  });
+});
+
+describe("a blocked user", () => {
+  const block = () =>
+    env.DB.prepare(
+      "UPDATE users SET access_status = 'blocked' WHERE id = 'access|a'",
+    ).run();
+
+  it("is not linked by a first sign-in", async () => {
+    await visitThroughAccess("access|a", "a@gmail.com");
+    await block();
+
+    const response = await signInWithGoogle(gmail("a@gmail.com"));
+
+    expect(errorOf(response)).toBe("link_required");
+    expect(await countRows("auth_users")).toBe(0);
+  });
+
+  it("cannot start adding Google", async () => {
+    const headers = await visitThroughAccess("access|a", "a@gmail.com");
+    await block();
+
+    const start = await request("/api/identity/link-google/start", {
+      headers,
+    });
+
+    expect(start.status).toBe(404);
+    expect(await countRows("auth_users")).toBe(0);
+    expect(await countRows("auth_sessions")).toBe(0);
+  });
+
+  it("cannot finish adding Google started before the block", async () => {
+    const headers = await visitThroughAccess("access|a", "a@gmail.com");
+    const start = await request("/api/identity/link-google/start", {
+      headers,
+    });
+    await block();
+
+    await returnFromGoogle(start, gmail("a@gmail.com"), { headers });
+
+    expect(await countRows("auth_accounts")).toBe(0);
+  });
+});
+
+describe("the email that authorizes a session", () => {
+  const loginEmail = async () =>
+    (
+      await env.DB.prepare(
+        "SELECT email FROM auth_users WHERE id = 'access|a'",
+      ).first<{ email: string }>()
+    )?.email;
+
+  it("is the one Google proved, not the Access one", async () => {
+    const headers = await visitThroughAccess("access|a", "a@work.example");
+    const start = await request("/api/identity/link-google/start", {
+      headers,
+    });
+    await returnFromGoogle(start, gmail("private@gmail.com"), { headers });
+    expect(await loginEmail()).toBe("private@gmail.com");
+
+    await signInWithGoogle(gmail("renamed@gmail.com"));
+    expect(await loginEmail()).toBe("renamed@gmail.com");
+  });
+
+  it("refuses when another login already uses the proven email", async () => {
+    await visitThroughAccess("access|a", "a@gmail.com");
+    await signInWithGoogle(gmail("a@gmail.com"));
+    await visitThroughAccess("access|b", "b@gmail.com");
+    await signInWithGoogle(gmail("b@gmail.com", "google-sub-2"));
+
+    const response = await signInWithGoogle(gmail("b@gmail.com"));
+
+    expect(errorOf(response)).toBe("email_in_use");
+    expect(sessionCookie(response)).toBeUndefined();
+  });
+
+  it("keeps no Google tokens when the same account is added again", async () => {
+    const headers = await visitThroughAccess("access|a", "a@gmail.com");
+    for (let i = 0; i < 2; i += 1) {
+      const start = await request("/api/identity/link-google/start", {
+        headers,
+      });
+      await returnFromGoogle(start, gmail("a@gmail.com"), { headers });
+    }
+
+    expect(
+      await env.DB.prepare(
+        "SELECT access_token, refresh_token, id_token FROM auth_accounts",
+      ).first(),
+    ).toEqual({ access_token: null, refresh_token: null, id_token: null });
   });
 });
 

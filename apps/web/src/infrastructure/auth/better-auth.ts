@@ -17,7 +17,11 @@ import {
   isGmailAddress,
   matchExistingUser,
 } from "../../application/usecases/match-existing-user";
-import { hasGoogleAccount, linkGoogleToAccessUser } from "./auth-links";
+import {
+  hasGoogleAccount,
+  linkGoogleToAccessUser,
+  useProvenEmail,
+} from "./auth-links";
 import { issueSessionPlugin } from "./issue-session";
 
 export const SESSION_COOKIE_NAME = "__Host-tm_session";
@@ -91,7 +95,7 @@ function linkingGoogle(settings: AuthSettings, client: GoogleClient) {
 
 /**
  * 新しい利用者を作る前の確認。今の利用者に当たる人には、別の利用者を作らない。
- * メールのコードは受信できた証明なので、そのまま今の利用者に入れる。
+ * メールのコードは受信できた証明なので、そのまま今の利用者の ID を返す。
  */
 async function checkNewUser(
   settings: AuthSettings,
@@ -99,7 +103,7 @@ async function checkNewUser(
   method: "oauth" | "email-otp",
   // 運用者が結び付けるときに使うので、ログに残す。
   googleSub?: unknown,
-) {
+): Promise<{ error: string } | { userId?: string }> {
   const match = await matchExistingUser(settings.accessIdentities, email);
   if (match.kind === "ambiguous") {
     console.warn("Refused a sign-in that matches several users", {
@@ -109,7 +113,9 @@ async function checkNewUser(
     return { error: "account_ambiguous" };
   }
   if (match.kind === "matched") {
-    if (method === "email-otp" && !match.hasLogin) return;
+    if (method === "email-otp" && !match.hasLogin && match.allowed) {
+      return { userId: match.userId };
+    }
     console.warn("Refused a sign-in that needs linking", {
       method,
       userId: match.userId,
@@ -120,6 +126,7 @@ async function checkNewUser(
   if (!(await settings.canSignUp(email))) {
     return { error: "signup_not_allowed" };
   }
+  return {};
 }
 
 export function authOptions(settings: AuthSettings) {
@@ -155,10 +162,6 @@ export function authOptions(settings: AuthSettings) {
     ],
     user: {
       validateUserInfo: async ({ user, source }) => {
-        // コードはメールを受け取れた証明なので、新規登録の可否だけ確かめる。
-        if (source.method === "email-otp" && source.action === "create-user") {
-          return checkNewUser(settings, String(user.email), "email-otp");
-        }
         if (source.method !== "oauth") return;
         if (user.emailVerified !== true) {
           return { error: "email_not_verified" };
@@ -169,13 +172,25 @@ export function authOptions(settings: AuthSettings) {
         ) {
           return { error: "email_not_authoritative" };
         }
+        const googleSub = source.oauth?.profile?.sub;
         if (source.action === "create-user") {
-          return checkNewUser(
+          const checked = await checkNewUser(
             settings,
             String(user.email),
             "oauth",
-            source.oauth?.profile?.sub,
+            googleSub,
           );
+          return "error" in checked ? checked : undefined;
+        }
+        // 再ログインと追加では、今回の認証で確認したメールに合わせる。
+        if (
+          !(await useProvenEmail(settings.db, {
+            userId: String(user.id),
+            email: String(user.email),
+            sub: String(googleSub),
+          }))
+        ) {
+          return { error: "email_in_use" };
         }
       },
     },
@@ -191,18 +206,22 @@ export function authOptions(settings: AuthSettings) {
     databaseHooks: {
       user: {
         create: {
-          // 今の利用者がコードで初めて入るときは、その利用者の ID を使う。
+          // コードの確認後に 1 回だけ照合し、その結果で拒否か ID を決める。
           before: async (user, context) => {
             if (context?.path !== EMAIL_CODE_PATH) return;
-            const match = await matchExistingUser(
-              settings.accessIdentities,
+            const checked = await checkNewUser(
+              settings,
               user.email,
+              "email-otp",
             );
-            if (match.kind !== "matched") return;
+            if ("error" in checked) {
+              throw new APIError("FORBIDDEN", { code: checked.error });
+            }
+            if (!checked.userId) return;
             console.info("Linked an email code to an existing user", {
-              userId: match.userId,
+              userId: checked.userId,
             });
-            return { data: { ...user, id: match.userId } };
+            return { data: { ...user, id: checked.userId } };
           },
         },
       },
@@ -231,6 +250,10 @@ export function authOptions(settings: AuthSettings) {
       },
       account: {
         create: {
+          before: async (account) => ({ data: { ...account, ...NO_TOKENS } }),
+        },
+        // 同じアカウントをもう一度追加すると、作成ではなく更新になる。
+        update: {
           before: async (account) => ({ data: { ...account, ...NO_TOKENS } }),
         },
       },

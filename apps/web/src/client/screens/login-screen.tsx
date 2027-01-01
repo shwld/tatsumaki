@@ -18,6 +18,7 @@ function signInErrorKey(error: string) {
     return "loginScreen.errors.accountAmbiguous";
   }
   if (error === "link_required") return "loginScreen.errors.linkRequired";
+  if (error === "email_in_use") return "loginScreen.errors.notLinked";
   return "loginScreen.errors.failed";
 }
 

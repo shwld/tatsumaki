@@ -3,6 +3,7 @@ import type { Env } from "../../index";
 import {
   ensureAuthUser,
   hasGoogleAccount,
+  isAllowedUser,
 } from "../../infrastructure/auth/auth-links";
 import { isFromAnotherSite } from "../lib/is-from-another-site";
 import { getCurrentUserFromAccessRequest } from "../middleware/access-auth";
@@ -24,6 +25,7 @@ async function linkableUser(request: Request, env: Env["Bindings"]) {
   // 画面に出ている利用者と違うアカウントには結び付けない。
   const { user } = await resolveCurrentUser(request, env);
   if (user?.id !== access.id) return null;
+  if (!(await isAllowedUser(env.DB, access.id))) return null;
   return { auth, id: access.id, email: access.email };
 }
 

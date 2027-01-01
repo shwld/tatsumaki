@@ -26,15 +26,19 @@ export class D1AccessIdentities implements AccessIdentities {
   async findByEmail(email: string): Promise<AccessUser[]> {
     const { results } = await this.db
       .prepare(
-        `SELECT a.user_id, u.id IS NOT NULL AS has_login
-         FROM access_identities a LEFT JOIN auth_users u ON u.id = a.user_id
+        `SELECT a.user_id, l.id IS NOT NULL AS has_login,
+           u.access_status = 'allowed' AS allowed
+         FROM access_identities a
+         JOIN users u ON u.id = a.user_id
+         LEFT JOIN auth_users l ON l.id = a.user_id
          WHERE a.email = ?1 LIMIT 2`,
       )
       .bind(email.toLowerCase())
-      .all<{ user_id: string; has_login: number }>();
+      .all<{ user_id: string; has_login: number; allowed: number }>();
     return results.map((row) => ({
       userId: row.user_id,
       hasLogin: row.has_login === 1,
+      allowed: row.allowed === 1,
     }));
   }
 }

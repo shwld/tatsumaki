@@ -2,6 +2,8 @@ export type AccessUser = {
   userId: string;
   /** 自前のログインの記録(auth_users)がすでにあるか。 */
   hasLogin: boolean;
+  /** 停止されていない。 */
+  allowed: boolean;
 };
 
 export interface AccessIdentities {
