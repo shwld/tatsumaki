@@ -24,6 +24,7 @@ const VERIFY_ERRORS: Record<string, string> = {
   OTP_EXPIRED: "expired_code",
   TOO_MANY_ATTEMPTS: "too_many_attempts",
   signup_not_allowed: "signup_not_allowed",
+  google_account: "google_account",
 };
 
 /** メールのコードでのログイン。認証の前に呼ぶ。 */

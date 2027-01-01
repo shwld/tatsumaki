@@ -29,6 +29,8 @@ export const loginScreenJa = {
         expired: "コードの有効期限が切れました。もう一度送ってください。",
         tooManyAttempts:
           "入力の回数が上限に達しました。コードをもう一度送ってください。",
+        googleAccount:
+          "このメールアドレスは Google でログインするアカウントです。Google でログインしてください。",
         failed: "ログインできませんでした。もう一度お試しください。",
       },
     },
@@ -68,6 +70,8 @@ export const loginScreenEn = {
         invalidCode: "That code is not correct.",
         expired: "The code has expired. Request a new one.",
         tooManyAttempts: "Too many attempts. Request a new code.",
+        googleAccount:
+          "This account signs in with Google. Use Sign in with Google.",
         failed: "Sign-in failed. Please try again.",
       },
     },

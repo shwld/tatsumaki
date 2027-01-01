@@ -9,6 +9,7 @@ const ERROR_KEYS: Record<string, string> = {
   expired_code: "loginScreen.emailCode.errors.expired",
   too_many_attempts: "loginScreen.emailCode.errors.tooManyAttempts",
   signup_not_allowed: "loginScreen.errors.notAllowed",
+  google_account: "loginScreen.emailCode.errors.googleAccount",
 };
 
 const INPUT_CLASS =

@@ -309,6 +309,8 @@ describe("Google sign-in", () => {
     "https://evil.example/",
     "//evil.example",
     "/\\evil.example",
+    "/.//evil.example",
+    "/a/..//evil.example",
   ])("does not return to %s", async (returnTo) => {
     const response = await signInWithGoogle({}, { returnTo });
 

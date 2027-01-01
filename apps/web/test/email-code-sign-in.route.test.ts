@@ -93,6 +93,35 @@ describe("email code sign-in", () => {
     expect(await count("auth_users")).toBe(1);
   });
 
+  it("keeps a Google account closed to email codes", async () => {
+    await requestCode("person@allowed.example");
+    await verify("person@allowed.example", sentCode());
+    await env.DB.prepare(
+      `INSERT INTO auth_accounts
+         (id, user_id, account_id, provider_id, created_at, updated_at)
+       SELECT 'a1', id, 'google-sub-1', 'google', 1, 1 FROM auth_users`,
+    ).run();
+    await env.DB.prepare("DELETE FROM auth_sessions").run();
+    await env.DB.prepare("DELETE FROM auth_rate_limits").run();
+
+    await requestCode("person@allowed.example");
+    const response = await verify("person@allowed.example", sentCode());
+    expect(await response.json()).toEqual({ error: "google_account" });
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect(await count("auth_sessions")).toBe(0);
+  });
+
+  it("signs an email code user in again", async () => {
+    await requestCode("person@allowed.example");
+    await verify("person@allowed.example", sentCode());
+    await env.DB.prepare("DELETE FROM auth_rate_limits").run();
+
+    await requestCode("person@allowed.example");
+    const response = await verify("person@allowed.example", sentCode());
+    expect(response.status).toBe(200);
+    expect(await count("auth_users")).toBe(1);
+  });
+
   it("does not redirect to another site", async () => {
     await requestCode("person@allowed.example");
     const response = await verify(
