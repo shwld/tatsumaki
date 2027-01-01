@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -172,6 +178,123 @@ describe("AgentDashboardScreen", () => {
         }),
       );
     });
+  });
+
+  it("locks only the row being decided, until its list is reloaded", async () => {
+    const rows = [
+      story(1, "Delivered", "own"),
+      story(2, "Delivered", "own"),
+      story(5, "Delivered", "own"),
+    ];
+    let listed = rows;
+    const respond = new Map<string, (response: Response) => void>();
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      if (init?.method !== "PATCH") {
+        return Response.json({ ...DASHBOARD, stories: listed });
+      }
+      return new Promise<Response>((resolve) => {
+        respond.set(String(input), resolve);
+      });
+    });
+    renderScreen();
+    await screen.findByRole("link", { name: "#1 Story 1" });
+    const accept = (number: number) =>
+      screen.getByRole("button", {
+        name: i18n.t("agentDashboardScreen.acceptStory", {
+          project: "Alpha",
+          number,
+          title: `Story ${number}`,
+        }),
+      });
+    const reject = (number: number) =>
+      screen.getByRole("button", {
+        name: i18n.t("agentDashboardScreen.rejectStory", {
+          project: "Alpha",
+          number,
+          title: `Story ${number}`,
+        }),
+      });
+
+    fireEvent.click(accept(1));
+    await waitFor(() => expect(accept(1)).toBeDisabled());
+    expect(reject(1)).toBeDisabled();
+    expect(accept(2)).toBeEnabled();
+    expect(reject(2)).toBeEnabled();
+
+    fireEvent.click(accept(2));
+    await waitFor(() => expect(respond.size).toBe(2));
+    expect(accept(1)).toBeDisabled();
+    expect(accept(5)).toBeEnabled();
+
+    // The first is done while the second is still on its way.
+    listed = rows.slice(1);
+    respond.get("/api/projects/own/stories/1")!(Response.json({}));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("link", { name: "#1 Story 1" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(accept(2)).toBeDisabled();
+
+    // Only the refused one says so, and it can be tried again.
+    respond.get("/api/projects/own/stories/2")!(
+      new Response(null, { status: 409 }),
+    );
+    await waitFor(() => expect(accept(2)).toBeEnabled());
+    expect(
+      screen.getAllByText(i18n.t("agentDashboardScreen.decideConflict")),
+    ).toHaveLength(1);
+    expect(accept(5)).toBeEnabled();
+  });
+
+  it("keeps both rows locked until the reload that follows both", async () => {
+    const rows = [story(1, "Delivered", "own"), story(2, "Delivered", "own")];
+    const patched = new Map<string, (response: Response) => void>();
+    const reloads: ((response: Response) => void)[] = [];
+    let holdReloads = false;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      if (init?.method === "PATCH") {
+        return new Promise<Response>((resolve) => {
+          patched.set(String(input), resolve);
+        });
+      }
+      if (!holdReloads) {
+        return Response.json({ ...DASHBOARD, stories: rows });
+      }
+      return new Promise<Response>((resolve) => {
+        reloads.push(resolve);
+      });
+    });
+    renderScreen();
+    await screen.findByRole("link", { name: "#1 Story 1" });
+    const accept = (number: number) =>
+      screen.getByRole("button", {
+        name: i18n.t("agentDashboardScreen.acceptStory", {
+          project: "Alpha",
+          number,
+          title: `Story ${number}`,
+        }),
+      });
+
+    fireEvent.click(accept(1));
+    fireEvent.click(accept(2));
+    await waitFor(() => expect(patched.size).toBe(2));
+    holdReloads = true;
+    patched.get("/api/projects/own/stories/1")!(Response.json({}));
+    await waitFor(() => expect(reloads).toHaveLength(1));
+    patched.get("/api/projects/own/stories/2")!(Response.json({}));
+    // The second reload replaces the first one, which predates that write.
+    await waitFor(() => expect(reloads).toHaveLength(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(accept(1)).toBeDisabled();
+    expect(accept(2)).toBeDisabled();
+
+    reloads[1]!(Response.json({ ...DASHBOARD, stories: [] }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("link", { name: "#1 Story 1" }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it("tells apart the same story number and title of two projects", async () => {
