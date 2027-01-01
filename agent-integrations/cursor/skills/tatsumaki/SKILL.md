@@ -68,7 +68,7 @@ In such a run, once you are entrusted with the work (for example implementing a 
 
 ### Start of work: collect answers first
 
-Every time you start working, look for answers nobody has received yet:
+Every time you start working, look for answers nobody has received yet. Skip this when you were only asked to read: acknowledging and commenting are writes.
 
 ```bash
 tm --json decision list --project <project> --status answered
@@ -77,7 +77,7 @@ tm --json decision ack --project <project> <number> --revision <answer.revision>
 tm --json story comment --project <project> <story-number> --body "Decision <number> answered: <summary>"
 ```
 
-While `hasMore` is true, list again with `--after <last number>`. Read each answer with `get`, acknowledge it, record a summary of it as a story comment, and go back to that story. Pass the `answer.revision` you read to `ack`: a person can replace an answer until it is acknowledged, and the revision keeps you from missing the newer one.
+The list covers the whole project. While `hasMore` is true, list again with `--after <last number>`. Handle only the decisions on stories within the work you were entrusted with (all of them if that is the whole project), and leave the others unacknowledged: acknowledging one hides it from the agent that is waiting for it. For each one that is yours, read the answer with `get`, acknowledge it, record a summary of it as a story comment, and go back to that story. Pass the `answer.revision` you read to `ack`: a person can replace an answer until it is acknowledged, and the revision keeps you from missing the newer one.
 
 ### Requesting
 

@@ -34,7 +34,7 @@ import {
 import { toolFailure, toolJson, type ToolResult } from "./tool-result";
 
 export const DECISION_INSTRUCTIONS = `Decisions ask a person to choose something about a story; they answer in the web app.
-- Start of work: call list_decisions with status "answered" first (while hasMore is true, call again with after). For each, read it with get_decision, call acknowledge_decision with the answer.revision you read, record a summary of the answer with create_story_comment, and go back to that story.
+- Start of work: call list_decisions with status "answered" first (while hasMore is true, call again with after). The list covers the whole project. Handle only the decisions on stories within the work you were entrusted with (all of them if that is the whole project), and leave the others unacknowledged: acknowledging one hides it from the agent waiting for it. Skip this when you were only asked to read. For each one that is yours, read it with get_decision, call acknowledge_decision with the answer.revision you read, record a summary of the answer with create_story_comment, and go back to that story.
 - Requesting: if a person is talking with you, ask them directly instead. Use request_decision only when the answer changes the work and deciding it yourself could not be undone or would change what the user is after. Look up what can be looked up; make small, reversible choices yourself and note them on the story. Never request one while the same story has an open decision. Put the question in one sentence, the background in context, and the choices in components.
 - After requesting: stop that story, show that it is waiting with a comment or its status, and move on to other work.
 - Withdrawing: when an answer is no longer needed, call cancel_decision instead of leaving it open.`;
@@ -172,7 +172,7 @@ export function registerDecisionTools(
       title: "List Decisions",
       annotations: readOnlyToolAnnotations,
       description:
-        'List the decisions asked in a project, oldest first. status "answered" gives the answers no agent has received yet; check it first every time you start working. While hasMore is true, call again with after set to the last number.',
+        'List the decisions asked in a project, oldest first. status "answered" gives the answers no agent has received yet; check it first every time you start working, and take only the decisions of the work you were entrusted with. While hasMore is true, call again with after set to the last number.',
       inputSchema: z.object({
         projectId: projectIdField,
         status: z.enum(DECISION_STATUSES).optional(),

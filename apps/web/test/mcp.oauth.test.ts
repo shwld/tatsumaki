@@ -478,6 +478,8 @@ describe("MCP OAuth", () => {
       "request_decision",
       "same story has an open decision",
       "cancel_decision",
+      "leave the others unacknowledged",
+      "only asked to read",
     ]) {
       expect(server.instructions).toContain(point);
     }
