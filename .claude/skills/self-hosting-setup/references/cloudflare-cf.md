@@ -115,7 +115,9 @@ curl -s -o /dev/null -w "%{http_code}" https://<HOST>/artifact-content/invalid/i
 
 secret は deploy で消えない。署名鍵は作り直さない。鍵を入れ替えるときは、古い値を `ARTIFACT_CONTENT_SIGNING_KEY_PREVIOUS` に登録してから新しい値にする。
 
-`AUTH_SECRET`(自前のセッションの署名鍵、ADR-0023)は任意。ログイン手段が追加されるまでは未設定でよく、未設定なら Cloudflare Access だけで利用者を認証する。`ACCESS_SIGN_IN` に `false` を設定すると Access の受け付けを止める。
+`AUTH_SECRET`(自前のセッションの署名鍵、ADR-0023)は任意。未設定なら Cloudflare Access だけで利用者を認証する。`ACCESS_SIGN_IN` に `false` を設定すると Access の受け付けを止める。
+
+Google でのログインを使うときは、Google Cloud で OAuth クライアント(ウェブアプリケーション)を作り、承認済みのリダイレクト URI に `https://<本体の host>/api/identity/callback/google` を登録する。Worker に `AUTH_SECRET`、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` を secret で、`AUTH_METHODS=google` を変数で設定する。値が欠けている間はボタンを出さず、ログに欠けている名前を出す。ログインできるのは Gmail か Google Workspace のアドレスの Google アカウントだけである。新しく登録できるのは、`AUTH_ALLOWED_EMAILS`(アドレスか `@ドメイン` をカンマで並べる)に一致するメールと、そのメール宛ての招待がある人だけである。招待リンクだけを持つ人は、許可リストにも入れる。
 
 ## 削除
 

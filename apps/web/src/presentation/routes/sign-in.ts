@@ -1,31 +1,78 @@
 import { Hono } from "hono";
 import type { Env } from "../../index";
-import { getAuth } from "../../infrastructure/auth/better-auth";
 import { ACCESS_LOGOUT_PATH } from "../cloudflare-access";
+import { hasSessionCookie } from "../middleware/current-user";
+import { safeReturnTo } from "../lib/safe-return-to";
 import {
-  hasSessionCookie,
+  authFor,
+  googleClient,
   isAccessSignInEnabled,
-} from "../middleware/current-user";
+} from "../sign-in-config";
 
-/** ログイン画面が出す手段。認証の前に呼ぶ。 */
-export const signInMethodsRoute = new Hono<Env>().get("/methods", (c) =>
-  c.json({ methods: isAccessSignInEnabled(c.env) ? ["access"] : [] }),
-);
+/** ログイン画面が出す手段と、Google でのログインの入口。認証の前に呼ぶ。 */
+export const signInRoute = new Hono<Env>()
+  .get("/methods", (c) =>
+    c.json({
+      methods: [
+        ...(isAccessSignInEnabled(c.env) ? ["access"] : []),
+        ...(googleClient(c.env) ? ["google"] : []),
+      ],
+    }),
+  )
+  .get("/google", async (c) => {
+    // 他の site からログインを始めさせない。
+    if (isFromAnotherSite(c.req.raw)) return c.text("Forbidden", 403);
+    const url = new URL(c.req.url);
+    const auth = authFor(c.env, url.origin);
+    if (!auth || !googleClient(c.env)) return c.notFound();
+
+    const returnTo = safeReturnTo(c.req.query("returnTo"), url.origin);
+    const { headers, response } = await auth.api.signInSocial({
+      body: {
+        provider: "google",
+        callbackURL: returnTo,
+        // 失敗して再試行しても、戻り先を失わないようにする。
+        errorCallbackURL:
+          returnTo === "/"
+            ? "/login"
+            : `/login?returnTo=${encodeURIComponent(returnTo)}`,
+        disableRedirect: true,
+      },
+      headers: c.req.raw.headers,
+      returnHeaders: true,
+    });
+    if (!response.url) return c.notFound();
+    for (const cookie of headers.getSetCookie()) {
+      c.header("Set-Cookie", cookie, { append: true });
+    }
+    c.header("Cache-Control", "no-store");
+    return c.redirect(response.url, 302);
+  })
+  // Better Auth の handler は、この callback にだけ公開する。
+  .get("/callback/google", async (c) => {
+    const auth = authFor(c.env, new URL(c.req.url).origin);
+    if (!auth || !googleClient(c.env)) return c.notFound();
+    return auth.handler(c.req.raw);
+  });
+
+function isFromAnotherSite(request: Request): boolean {
+  const site = request.headers.get("sec-fetch-site");
+  return site !== null && site !== "same-origin" && site !== "none";
+}
 
 /** 画面のリンクから開くログアウト。自前のセッションを消してから Access へ送る。 */
 export const logoutRoute = new Hono<Env>().get("/", async (c) => {
   // 他の site からの遷移でログアウトさせない。
-  const site = c.req.header("sec-fetch-site");
-  if (site && site !== "same-origin" && site !== "none") {
-    return c.text("Forbidden", 403);
-  }
+  if (isFromAnotherSite(c.req.raw)) return c.text("Forbidden", 403);
 
-  const secret = c.env.AUTH_SECRET;
-  if (secret && hasSessionCookie(c.req.raw)) {
-    const { headers } = await getAuth(
-      { DB: c.env.DB, AUTH_SECRET: secret },
-      new URL(c.req.url).origin,
-    ).api.signOut({ headers: c.req.raw.headers, returnHeaders: true });
+  const auth = hasSessionCookie(c.req.raw)
+    ? authFor(c.env, new URL(c.req.url).origin)
+    : null;
+  if (auth) {
+    const { headers } = await auth.api.signOut({
+      headers: c.req.raw.headers,
+      returnHeaders: true,
+    });
     for (const cookie of headers.getSetCookie()) {
       c.header("Set-Cookie", cookie, { append: true });
     }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export type SignInMethod = "access";
+export type SignInMethod = "access" | "google";
 
 // 応答を待つ間と読めないときは、移行期間の既定である Access を出す。
 const DEFAULT_METHODS: SignInMethod[] = ["access"];
@@ -18,7 +18,9 @@ export function useSignInMethods(): SignInMethod[] {
         const body: unknown = await response.json();
         const next = (body as { methods?: unknown }).methods;
         if (active && Array.isArray(next)) {
-          setMethods(next.filter((method) => method === "access"));
+          setMethods(
+            next.filter((method) => method === "access" || method === "google"),
+          );
         }
       } catch {
         // 既定のまま表示する。

@@ -62,11 +62,14 @@ import { serveLandingPage } from "./presentation/serve-landing-page";
 import { PlanningPokerDO } from "./durable-objects/planning-poker-do";
 import { StoryMapDO } from "./durable-objects/story-map-do";
 import {
+  googleClient,
   isAccessSignInEnabled,
+} from "./presentation/sign-in-config";
+import {
   requireAuth,
   resolveCurrentUser,
 } from "./presentation/middleware/current-user";
-import { logoutRoute, signInMethodsRoute } from "./presentation/routes/sign-in";
+import { logoutRoute, signInRoute } from "./presentation/routes/sign-in";
 import {
   getAppEntitlementDenial,
   rejectBlockedUser,
@@ -109,6 +112,12 @@ export type Bindings = {
   AUTH_SECRET?: string;
   /** "false" で Access JWT の受け付けを止める。 */
   ACCESS_SIGN_IN?: string;
+  /** "google" などをカンマで並べる。公式ホスト版は無視して Google だけにする。 */
+  AUTH_METHODS?: string;
+  /** セルフホストで新規登録を許すメールアドレスか "@ドメイン"。 */
+  AUTH_ALLOWED_EMAILS?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   PLANNING_POKER_DO: DurableObjectNamespace;
   STORY_MAP_DO: DurableObjectNamespace;
   CONTROL_PLANE?: ControlPlaneRpc;
@@ -155,7 +164,7 @@ app.use("/invite", async (c, next) => {
 
 const api = new Hono<Env>();
 api.route("/", healthRoute);
-api.route("/identity", signInMethodsRoute);
+api.route("/identity", signInRoute);
 
 const protectedApi = new Hono<Env>();
 protectedApi.use("*", captureActorChannel("web"));
@@ -351,9 +360,12 @@ const oauthDefaultHandler = {
         env,
       );
       if (!currentUser) {
-        const loginPath = isAccessSignInEnabled(env)
-          ? ACCESS_LOGIN_PATH
-          : "/login";
+        // Access のほかに手段があるときは、ログイン画面で選んで同意画面に戻る。
+        const returnTo = encodeURIComponent(url.pathname + url.search);
+        const loginPath =
+          isAccessSignInEnabled(env) && !googleClient(env)
+            ? ACCESS_LOGIN_PATH
+            : `/login?returnTo=${returnTo}`;
         return Response.redirect(new URL(loginPath, request.url), 302);
       }
       const denial = await getAppEntitlementDenial(env.DB, currentUser.id);
