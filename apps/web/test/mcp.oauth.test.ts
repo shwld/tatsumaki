@@ -12,6 +12,7 @@ import {
   submitConsent,
 } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
+import { createSessionHeaders } from "./helpers/sign-in";
 import { projectUsage } from "./helpers/project-usage";
 import { handleMcpRequest } from "../src/presentation/routes/mcp";
 
@@ -159,6 +160,16 @@ describe("MCP OAuth", () => {
         redirect: "manual",
       });
     }
+
+    it("accepts tatsumakis own session on the consent page", async () => {
+      const url = await buildAuthorizeUrl();
+      const response = await SELF.fetch(url, {
+        headers: await createSessionHeaders(),
+        redirect: "manual",
+      });
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain("Claude Code");
+    });
 
     it("shows the consent page without issuing a code", async () => {
       const url = await buildAuthorizeUrl();

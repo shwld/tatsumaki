@@ -87,6 +87,15 @@ describe("own sessions", () => {
     expect(response.status).toBe(401);
   });
 
+  it("rejects an expired session", async () => {
+    const headers = await createSessionHeaders();
+    await env.DB.prepare("UPDATE auth_sessions SET expires_at = 0").run();
+
+    const response = await fetchWith("/api/projects", headers);
+
+    expect(response.status).toBe(401);
+  });
+
   it("guards writes made with the session cookie from other origins", async () => {
     const headers = await createSessionHeaders();
 
