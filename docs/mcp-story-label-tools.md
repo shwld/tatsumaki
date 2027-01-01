@@ -32,6 +32,8 @@ MCP server（`/programmatic-api/mcp`）のツールと `tm` コマンドの対�
 | `decision ack` / `cancel` | `acknowledge_decision` / `cancel_decision` | ack は回答済みのみで、読んだ回答の `answer.revision` を渡す（省略すると、上書きされた回答は受信済みにできない）。cancel は未回答と回答済みのみ。同じ操作の繰り返しは成功する |
 | `decision wait` | なし | `tm` が API をポーリングする。MCP では次の実行で `list_decisions` を呼ぶ |
 
+エージェントが decision をいつ出し、回答をどう拾うかは [tatsumaki スキルの「Decisions」節](../agent-integrations/shared/skills/tatsumaki/SKILL.md#decisions)を参照する。MCP ではサーバーの instructions とツールの説明で同じ指針を返す。
+
 `placement` は Icebox 外での位置で、CLI の位置指定と次のように対応する。
 
 | CLI | `placement` |

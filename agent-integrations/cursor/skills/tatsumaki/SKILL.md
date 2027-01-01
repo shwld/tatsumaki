@@ -12,7 +12,7 @@ Use this skill to operate tatsumaki as a product workflow, not as a generic shel
 - Treat tatsumaki work as story, project, and work-item management.
 - Use `tm` for tatsumaki state. Do not use provider CLIs such as `gh issue view` as the source of truth for tatsumaki work-items.
 - Prefer machine-readable output. Use `--json` for reads whenever the command supports it.
-- Ask for explicit user confirmation before write operations, including creating, updating, moving, closing, or deleting stories and work-items.
+- Ask for explicit user confirmation before write operations, including creating, updating, moving, closing, or deleting stories and work-items. The only exception is in [Decisions](#decisions).
 
 ## Preflight
 
@@ -54,9 +54,56 @@ If `tm` is missing, tell the user that the supported install path is downloading
 ## Write Workflow
 
 1. Show the intended tatsumaki target and mutation in plain language.
-2. Ask for confirmation before running the write command.
+2. Ask for confirmation before running the write command, except for the writes that [Decisions](#decisions) allows in an unattended run.
 3. Run the smallest `tm` command that performs the requested change.
 4. Re-read with `tm --json` where possible and report the resulting state.
+
+## Decisions
+
+A decision asks a person to choose something about a story. The person answers it as a form in the Web; an agent cannot answer one. Its status is `open`, `answered`, `acknowledged` (an agent received the answer), or `cancelled`.
+
+In a session where a person is talking with you, ask them directly instead of requesting a decision. Request one only in a run with nobody present (a scheduled run, or work a person handed over and left) when you cannot continue without their judgment.
+
+In such a run, once you are entrusted with the work (for example implementing a story), these writes are part of that work and need no confirmation: `decision request`, `decision ack`, `decision cancel`, and the story comments this section asks for. Every other write follows the [Write Workflow](#write-workflow).
+
+### Start of work: collect answers first
+
+Every time you start working, look for answers nobody has received yet. Skip this when you were only asked to read: acknowledging and commenting are writes.
+
+```bash
+tm --json decision list --project <project> --status answered
+tm --json decision get --project <project> <number>
+tm --json decision ack --project <project> <number> --revision <answer.revision>
+tm --json story comment --project <project> <story-number> --body "Decision <number> answered: <summary>"
+```
+
+The list covers the whole project. While `hasMore` is true, list again with `--after <last number>`. Handle only the decisions on stories within the work you were entrusted with (all of them if that is the whole project), and leave the others unacknowledged: acknowledging one hides it from the agent that is waiting for it. For each one that is yours, read the answer with `get`, acknowledge it, record a summary of it as a story comment, and go back to that story. Pass the `answer.revision` you read to `ack`: a person can replace an answer until it is acknowledged, and the revision keeps you from missing the newer one.
+
+### Requesting
+
+- Request a decision only when the answer changes the work, and deciding it yourself could not be undone or would change what the user is after. Look up what can be looked up. Make small, reversible choices yourself and note them on the story.
+- Never request a second one while the same story has an open decision. Check first.
+- Put the question in one sentence, the background needed to answer in `--context` (Markdown), and the choices in the form.
+
+```bash
+tm --json decision list --project <project> --status open
+tm --json decision request --project <project> <story-number> \
+  --question "<one sentence>" \
+  --context "<what the person needs to know>" \
+  --components '[{"type":"choice","id":"choice","label":"Choice","required":true,"options":[{"id":"a","label":"A","recommended":true},{"id":"b","label":"B"}]}]'
+```
+
+### Waiting
+
+After requesting, stop working on that story, show that it is waiting with a story comment or its status, and move on to other work. In an unattended run, do not wait: a later run collects the answer. `tm decision wait --project <project> <number>` is for when a person is present and you were asked to wait.
+
+### Withdrawing
+
+When the situation changes and an answer is no longer needed, withdraw the decision instead of leaving it open:
+
+```bash
+tm --json decision cancel --project <project> <number>
+```
 
 ## Artifacts
 

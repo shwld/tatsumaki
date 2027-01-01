@@ -455,6 +455,64 @@ describe("MCP OAuth", () => {
     expect(currentUser).toEqual(await whoami.json());
   });
 
+  it("gives clients the decision guidance as instructions and tool descriptions", async () => {
+    const accessToken = await issueMcpAccessToken();
+
+    const initialized = await fetchMcp(accessToken, {
+      jsonrpc: "2.0",
+      id: "initialize",
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "test", version: "0.0.0" },
+      },
+    });
+    const { result: server } = (await parseMcpResult(initialized)) as {
+      result: { instructions?: string };
+    };
+    for (const point of [
+      'list_decisions with status "answered"',
+      "acknowledge_decision",
+      "create_story_comment",
+      "request_decision",
+      "same story has an open decision",
+      "cancel_decision",
+      "leave the others unacknowledged",
+      "only asked to read",
+    ]) {
+      expect(server.instructions).toContain(point);
+    }
+
+    const listed = await fetchMcp(accessToken, {
+      jsonrpc: "2.0",
+      id: "tools",
+      method: "tools/list",
+      params: {},
+    });
+    const { result } = (await parseMcpResult(listed)) as {
+      result: { tools: { name: string; description: string }[] };
+    };
+    const descriptionOf = (name: string) =>
+      result.tools.find((tool) => tool.name === name)?.description;
+    expect(descriptionOf("request_decision")).toContain(
+      "choices that can be undone",
+    );
+    expect(descriptionOf("request_decision")).toContain(
+      "already has an open decision",
+    );
+    expect(descriptionOf("request_decision")).toContain("stop that story");
+    expect(descriptionOf("list_decisions")).toContain(
+      "every time you start working",
+    );
+    expect(descriptionOf("acknowledge_decision")).toContain(
+      "create_story_comment",
+    );
+    expect(descriptionOf("cancel_decision")).toContain(
+      "Do not leave such a decision open",
+    );
+  });
+
   it("annotates every MCP tool with a title and a read-only or destructive hint", async () => {
     const accessToken = await issueMcpAccessToken();
 
