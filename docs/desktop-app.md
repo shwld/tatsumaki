@@ -30,6 +30,16 @@
 - URL 変更は `File > Settings...` の settings window から行う
 - `tm desktop refetch` 用の desktop IPC は viewer 再取得通知として維持する
 
+## Google ログイン(ADR-0023 §9)
+
+Google は埋め込みの画面でのログインを拒否するので、Google のボタンを押したときだけシステムのブラウザを使う。
+
+1. アプリは verifier と state を作り、`127.0.0.1` の空きポートで待ち受けて、`/api/identity/desktop/start` をブラウザで開く。
+2. ブラウザで未ログインならログインし、確認画面で「承認」を押す。サーバーは 60 秒有効の 1 回限りのコードを作り、待ち受けに戻す。
+3. アプリは画面の中から `/api/identity/desktop/exchange` にコードと verifier を送り、その画面のセッション cookie を受け取る。
+
+待ち受けは 5 分で閉じる。メールのコードと Cloudflare Access のログインは、今までどおり画面の中で行う。
+
 ## 実行
 
 ビルドと配布物の生成には Node.js 22.22.2 以上の 22 系、24.15 以上の 24 系、または 26 以上が必要。
@@ -38,6 +48,7 @@
 bun install --cwd apps/desktop
 bun run --cwd apps/desktop build
 bun run --cwd apps/desktop dev
+(cd apps/desktop && bun test)
 ```
 
 ## macOS 配布ビルド

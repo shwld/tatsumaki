@@ -16,7 +16,7 @@ const SCOPE_DESCRIPTIONS: Record<string, string> = {
   mcp: "tatsumaki のプロジェクト・ストーリーの閲覧と操作（あなたの権限の範囲内）",
 };
 
-function escapeHtml(value: string) {
+export function escapeHtml(value: string) {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -40,7 +40,7 @@ function htmlResponse(body: string, status = 200, formAction = "'self'") {
   });
 }
 
-function page(
+export function page(
   title: string,
   content: string,
   status = 200,
@@ -58,7 +58,7 @@ function page(
 // (agent.meta.ai -> muse.ai), so a 302 back to the client cannot be allowed by
 // an origin list. The decision is answered with a page that navigates instead;
 // that navigation is not a form submission.
-function clientRedirectPage(location: string) {
+export function clientRedirectPage(location: string) {
   const target = escapeHtml(location);
   return page(
     "リダイレクト中",

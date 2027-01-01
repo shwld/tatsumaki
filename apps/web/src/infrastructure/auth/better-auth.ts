@@ -11,7 +11,7 @@ import {
   authUsersTable,
   authVerificationsTable,
 } from "../db/schema/auth";
-import { devSessionPlugin } from "./dev-session";
+import { issueSessionPlugin } from "./issue-session";
 
 export const SESSION_COOKIE_NAME = "__Host-tm_session";
 export const AUTH_BASE_PATH = "/api/identity";
@@ -65,7 +65,7 @@ export function authOptions(settings: AuthSettings) {
     }),
     socialProviders: google ? { google } : {},
     plugins: [
-      devSessionPlugin(),
+      issueSessionPlugin(),
       // ADR-0023 §6。送信の制限と送信は route 側で行うので、plugin には送らせない。
       emailOTP({
         otpLength: 6,

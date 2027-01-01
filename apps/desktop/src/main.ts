@@ -1,6 +1,12 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
+import {
+  type BrowserLogin,
+  exchangeScript,
+  googleSignInReturnTo,
+  startBrowserLogin,
+} from "./browser-login";
 import { ConfigStore, validateHttpsUrl } from "./config-store";
 import { DesktopIpcServer } from "./desktop-ipc";
 
@@ -11,6 +17,7 @@ let settingsWindow: BrowserWindow | null = null;
 let allowedOrigin = "";
 let desktopIpcServer: DesktopIpcServer | null = null;
 let cancelPendingLoad: (() => void) | null = null;
+let browserLogin: BrowserLogin | null = null;
 
 function isAllowedNavigation(url: string): boolean {
   try {
@@ -37,10 +44,48 @@ function lockWebContentsNavigation(webContents: Electron.WebContents): void {
   });
 
   webContents.on("will-navigate", (event, url) => {
+    const returnTo = googleSignInReturnTo(url, allowedOrigin);
+    if (returnTo !== null) {
+      event.preventDefault();
+      void logInWithBrowser(webContents, returnTo);
+      return;
+    }
     if (!isAllowedNavigation(url)) {
       event.preventDefault();
     }
   });
+}
+
+async function logInWithBrowser(
+  contents: Electron.WebContents,
+  returnTo: string,
+): Promise<void> {
+  const origin = allowedOrigin;
+  // 押し直したら、前の待ち受けはやめる。
+  browserLogin?.cancel();
+  try {
+    const login = await startBrowserLogin(origin);
+    browserLogin = login;
+    await shell.openExternal(login.startUrl);
+    const result = await login.result;
+    if (!result || browserLogin !== login || contents.isDestroyed()) return;
+    // 待つ間に別の画面へ移っていたら、そこには値を渡さない。
+    if (new URL(contents.getURL()).origin !== origin) return;
+    if (!(await contents.executeJavaScript(exchangeScript(result)))) {
+      throw new Error("The sign-in code was rejected");
+    }
+    await contents.loadURL(new URL(returnTo, origin).toString());
+    BrowserWindow.fromWebContents(contents)?.focus();
+  } catch (error) {
+    console.error("browser sign-in failed", error);
+    const japanese = app.getLocale().startsWith("ja");
+    dialog.showErrorBox(
+      "tatsumaki",
+      japanese
+        ? "ログインできませんでした。もう一度お試しください。"
+        : "Sign-in failed. Please try again.",
+    );
+  }
 }
 
 function sendToHost(channel: string, payload: unknown): void {

@@ -9,11 +9,13 @@ import {
   isAccessSignInEnabled,
   signInCodeSender,
 } from "../sign-in-config";
+import { desktopLoginRoute } from "./desktop-login";
 import { devLoginRoute } from "./dev-login";
 import { emailCodeRoute } from "./email-code";
 
 /** ログイン画面が出す手段と、自前のログインの入口。認証の前に呼ぶ。 */
 export const signInRoute = new Hono<Env>()
+  .route("/desktop", desktopLoginRoute)
   .route("/dev-login", devLoginRoute)
   .route("/email-code", emailCodeRoute)
   .get("/methods", (c) =>
