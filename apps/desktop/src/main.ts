@@ -71,7 +71,7 @@ async function logInWithBrowser(
     if (!result || browserLogin !== login || contents.isDestroyed()) return;
     // 待つ間に別の画面へ移っていたら、そこには値を渡さない。
     if (new URL(contents.getURL()).origin !== origin) return;
-    if (!(await contents.executeJavaScript(exchangeScript(result)))) {
+    if (!(await contents.executeJavaScript(exchangeScript(origin, result)))) {
       throw new Error("The sign-in code was rejected");
     }
     await contents.loadURL(new URL(returnTo, origin).toString());
@@ -98,6 +98,11 @@ function loadHostUrl(baseUrl: string): Promise<boolean> {
   const normalized = validateHttpsUrl(baseUrl).toString();
   const previousOrigin = allowedOrigin;
   allowedOrigin = new URL(normalized).origin;
+  // 接続先を変えたら、前の接続先のログインは続けない。
+  if (allowedOrigin !== previousOrigin) {
+    browserLogin?.cancel();
+    browserLogin = null;
+  }
   const contents = hostWindow?.webContents;
   if (!contents) return Promise.resolve(true);
 

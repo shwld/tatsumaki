@@ -45,18 +45,38 @@ const signIn = () =>
     email: "desktop@example.com",
   });
 
+/** 承認画面を開き、その nonce を返す。 */
+async function openConsent(headers: Record<string, string>) {
+  const page = await request(await startPath(), { headers });
+  return (await page.text()).match(/name="nonce" value="([^"]+)"/)?.[1] ?? "";
+}
+
+const submit = (
+  headers: Record<string, string>,
+  nonce: string,
+  decision: "approve" | "deny" = "approve",
+  origin = ORIGIN,
+) =>
+  request("/api/identity/desktop/start", {
+    method: "POST",
+    headers: { ...headers, origin },
+    body: new URLSearchParams({ nonce, decision }),
+  });
+
 /** ブラウザで承認し、アプリに戻る URL を返す。 */
 async function decide(
   headers: Record<string, string>,
   decision: "approve" | "deny" = "approve",
-  origin = ORIGIN,
 ) {
-  return request("/api/identity/desktop/start", {
-    method: "POST",
-    headers: { ...headers, origin },
-    body: new URLSearchParams({ ...(await params()), decision }),
-  });
+  return submit(headers, await openConsent(headers), decision);
 }
+
+const codeCount = async () =>
+  (
+    await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM desktop_login_codes",
+    ).first<{ n: number }>()
+  )?.n;
 
 const callbackOf = async (response: Response) => {
   const url = (await response.text()).match(/url=([^"]+)"/)?.[1] ?? "";
@@ -95,10 +115,7 @@ describe("desktop sign-in", () => {
 
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("desktop@example.com");
-    const codes = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM desktop_login_codes",
-    ).first<{ n: number }>();
-    expect(codes?.n).toBe(0);
+    expect(await codeCount()).toBe(0);
   });
 
   it("gives the app a session for the approving user, once", async () => {
@@ -142,8 +159,10 @@ describe("desktop sign-in", () => {
   });
 
   it("refuses an approval or exchange from another origin", async () => {
-    const approval = await decide(
-      await signIn(),
+    const headers = await signIn();
+    const approval = await submit(
+      headers,
+      await openConsent(headers),
       "approve",
       "https://evil.example",
     );
@@ -154,6 +173,47 @@ describe("desktop sign-in", () => {
       "https://evil.example",
     );
     expect(response.status).toBe(403);
+  });
+
+  it("issues no code when the account changed after the screen", async () => {
+    const nonce = await openConsent(await signIn());
+    const other = await createSessionHeaders({
+      userId: "other-user",
+      email: "other@example.com",
+    });
+
+    expect((await submit(other, nonce)).status).toBe(400);
+    expect(await codeCount()).toBe(0);
+  });
+
+  it("issues one code per screen, and none after it expired", async () => {
+    const headers = await signIn();
+    const nonce = await openConsent(headers);
+    expect((await submit(headers, nonce)).status).toBe(200);
+    expect((await submit(headers, nonce)).status).toBe(400);
+    expect(await codeCount()).toBe(1);
+
+    const expired = await openConsent(headers);
+    await env.DB.prepare("UPDATE oauth_consent_nonces SET expires_at = ?1")
+      .bind(Date.now() - 1)
+      .run();
+    expect((await submit(headers, expired)).status).toBe(400);
+    expect(await codeCount()).toBe(1);
+  });
+
+  it("does not extend the browser session it only reads", async () => {
+    const headers = await signIn();
+    // 延長の時期を過ぎたセッションにする。
+    const expiresAt = Date.now() + 60 * 60 * 1000;
+    await env.DB.prepare("UPDATE auth_sessions SET expires_at = ?1")
+      .bind(expiresAt)
+      .run();
+
+    expect((await decide(headers)).status).toBe(200);
+    const row = await env.DB.prepare(
+      "SELECT expires_at FROM auth_sessions",
+    ).first<{ expires_at: number }>();
+    expect(row?.expires_at).toBe(expiresAt);
   });
 
   it("rejects a malformed start request", async () => {

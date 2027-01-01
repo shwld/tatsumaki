@@ -95,13 +95,19 @@ export async function startBrowserLogin(
   };
 }
 
-/** 画面の中で実行し、その画面にセッション cookie を受け取る。 */
-export function exchangeScript(value: {
-  code: string;
-  verifier: string;
-}): string {
-  return `fetch("/api/identity/desktop/exchange", {
+/**
+ * 画面の中で実行し、その画面にセッション cookie を受け取る。実行は読み込みの
+ * 完了まで待たされるので、画面の origin は実行する時にも確かめ、送り先は固定する。
+ */
+export function exchangeScript(
+  origin: string,
+  value: { code: string; verifier: string },
+): string {
+  const url = new URL("/api/identity/desktop/exchange", origin).toString();
+  return `location.origin === ${JSON.stringify(new URL(origin).origin)} &&
+fetch(${JSON.stringify(url)}, {
   method: "POST",
+  redirect: "error",
   headers: { "content-type": "application/json" },
   body: ${JSON.stringify(JSON.stringify(value))},
 }).then((response) => response.ok)`;

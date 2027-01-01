@@ -5,6 +5,7 @@ import {
   issueDesktopLoginCode,
   redeemDesktopLoginCode,
 } from "../../application/usecases/desktop-login";
+import { D1DesktopConsents } from "../../infrastructure/db/repositories/d1-desktop-consents";
 import { D1DesktopLoginCodes } from "../../infrastructure/db/repositories/d1-desktop-login-codes";
 import { rejectCrossOriginWrites } from "../middleware/same-origin";
 import { clientRedirectPage, escapeHtml, page } from "../oauth-consent";
@@ -17,9 +18,11 @@ const startSchema = z.object({
   state: SECRET,
   port: z.coerce.number().int().min(1024).max(65535),
 });
-const approveSchema = startSchema.extend({
+const approveSchema = z.object({
+  nonce: z.uuid(),
   decision: z.enum(["approve", "deny"]),
 });
+const CONSENT_TTL_MS = 600_000;
 const exchangeSchema = z.object({ code: SECRET, verifier: SECRET });
 
 const invalidRequest = () =>
@@ -32,7 +35,11 @@ const invalidRequest = () =>
 /** このブラウザの、自前のセッションの利用者。 */
 async function signedInUser(request: Request, env: Env["Bindings"]) {
   const auth = authFor(env, new URL(request.url).origin);
-  const session = await auth?.api.getSession({ headers: request.headers });
+  // 延長の cookie を返さないので、ここではセッションを延長しない。
+  const session = await auth?.api.getSession({
+    headers: request.headers,
+    query: { disableRefresh: true },
+  });
   return session?.user ?? null;
 }
 
@@ -51,18 +58,22 @@ export const desktopLoginRoute = new Hono<Env>()
       return c.redirect(`/login?returnTo=${encodeURIComponent(returnTo)}`, 302);
     }
 
-    const hidden = Object.entries(query.data)
-      .map(
-        ([name, value]) =>
-          `<input type="hidden" name="${name}" value="${escapeHtml(String(value))}">`,
-      )
-      .join("");
+    // 表示したアカウントと要求を、1 回限りの nonce に結び付ける。
+    const nonce = crypto.randomUUID();
+    const now = Date.now();
+    await new D1DesktopConsents(c.env.DB).save(
+      nonce,
+      { userId: user.id, request: url.search },
+      now,
+      now + CONSENT_TTL_MS,
+    );
     return page(
       "デスクトップアプリのログイン",
       `<h1>デスクトップアプリにログインしますか？</h1>
 <dl><dt>サインイン中のアカウント</dt><dd>${escapeHtml(user.email)}</dd></dl>
 <p>このコンピューターの tatsumaki デスクトップアプリで、今ログインを始めた場合だけ承認してください。</p>
-<form method="post" action="/api/identity/desktop/start">${hidden}
+<form method="post" action="/api/identity/desktop/start">
+<input type="hidden" name="nonce" value="${nonce}">
 <div class="actions">
 <button type="submit" name="decision" value="deny">拒否</button>
 <button type="submit" name="decision" value="approve" class="approve">承認</button>
@@ -71,12 +82,27 @@ export const desktopLoginRoute = new Hono<Env>()
     );
   })
   .post("/start", rejectCrossOriginWrites(), async (c) => {
+    const url = new URL(c.req.url);
+    if (c.req.header("origin") !== url.origin) {
+      return c.text("Forbidden", 403);
+    }
     const form = approveSchema.safeParse(await c.req.parseBody());
     if (!form.success) return invalidRequest();
     const user = await signedInUser(c.req.raw, c.env);
     if (!user) return invalidRequest();
+    const consent = await new D1DesktopConsents(c.env.DB).take(
+      form.data.nonce,
+      Date.now(),
+    );
+    // 表示のあとでアカウントが変わっていたら、コードを出さない。
+    if (!consent || consent.userId !== user.id) return invalidRequest();
+    const request = startSchema.safeParse(
+      Object.fromEntries(new URLSearchParams(consent.request)),
+    );
+    if (!request.success) return invalidRequest();
 
-    const { challenge, state, port, decision } = form.data;
+    const { challenge, state, port } = request.data;
+    const { decision } = form.data;
     // 戻り先はこのコンピューターの待ち受けだけで、port のほかは変えられない。
     const callback = new URL(`http://127.0.0.1:${port}/callback`);
     callback.searchParams.set("state", state);

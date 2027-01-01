@@ -90,10 +90,35 @@ describe("startBrowserLogin", () => {
 });
 
 describe("exchangeScript", () => {
-  it("embeds the values as data", () => {
-    const script = exchangeScript({ code: '"); alert(1); ("', verifier: "v" });
+  const run = async (pageOrigin: string, code: string) => {
+    const sent: { url: string; init: RequestInit }[] = [];
+    const script = exchangeScript(ORIGIN, { code, verifier: "v" });
+    const ok = await new Function("location", "fetch", `return ${script}`)(
+      { origin: pageOrigin },
+      async (url: string, init: RequestInit) => {
+        sent.push({ url, init });
+        return { ok: true };
+      },
+    );
+    return { ok, sent };
+  };
 
-    expect(script).not.toContain('body: ""); alert(1)');
-    expect(() => new Function(`return ${script}`)).not.toThrow();
+  it("sends the values as data to the fixed origin", async () => {
+    const { ok, sent } = await run(ORIGIN, '"); alert(1); ("');
+
+    expect(ok).toBe(true);
+    expect(sent[0]?.url).toBe(`${ORIGIN}/api/identity/desktop/exchange`);
+    expect(sent[0]?.init.redirect).toBe("error");
+    expect(JSON.parse(String(sent[0]?.init.body))).toEqual({
+      code: '"); alert(1); ("',
+      verifier: "v",
+    });
+  });
+
+  it("sends nothing when the page became another origin", async () => {
+    const { ok, sent } = await run("https://other.example", "code");
+
+    expect(ok).toBe(false);
+    expect(sent).toEqual([]);
   });
 });
