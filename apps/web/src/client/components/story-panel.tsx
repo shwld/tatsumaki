@@ -269,7 +269,7 @@ const StoryCardRelease = memo(function StoryCardRelease({
           <button
             type="button"
             aria-label={`Reorder ${story.title}`}
-            className="ui-focus ui-hit-target inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center text-purple-400 hover:text-purple-600 active:cursor-grabbing dark:text-purple-300 dark:hover:text-purple-200"
+            className="ui-focus ui-hit-target inline-flex h-5 w-5 shrink-0 cursor-grab touch-none select-none items-center justify-center text-purple-400 hover:text-purple-600 active:cursor-grabbing dark:text-purple-300 dark:hover:text-purple-200"
             {...dragHandleProps}
           >
             :::
@@ -527,7 +527,7 @@ const StoryCardStaticMeta = memo(function StoryCardStaticMeta({
               <button
                 type="button"
                 aria-label={`Reorder ${story.title}`}
-                className="ui-focus ui-hit-target inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center text-gray-400 hover:text-gray-600 active:cursor-grabbing"
+                className="ui-focus ui-hit-target inline-flex h-5 w-5 shrink-0 cursor-grab touch-none select-none items-center justify-center text-gray-400 hover:text-gray-600 active:cursor-grabbing"
                 {...dragHandleProps}
               >
                 :::
@@ -740,7 +740,7 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
               <button
                 type="button"
                 aria-label={`Reorder ${story.title}`}
-                className="ui-focus ui-hit-target inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center text-gray-400 hover:text-gray-600 active:cursor-grabbing"
+                className="ui-focus ui-hit-target inline-flex h-5 w-5 shrink-0 cursor-grab touch-none select-none items-center justify-center text-gray-400 hover:text-gray-600 active:cursor-grabbing"
                 {...dragHandleProps}
               >
                 :::

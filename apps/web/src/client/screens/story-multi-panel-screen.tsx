@@ -12,7 +12,8 @@ import {
   type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -248,7 +249,14 @@ function ProjectStoryPanels() {
   const { mode: currentBacklogViewMode, toggleMode: toggleCurrentBacklogMode } =
     useCurrentBacklogViewMode(user?.id);
   const breakpoint = useBreakpoint();
-  const sensors = useSensors(useSensor(PointerSensor));
+  // A finger has to rest on the handle, so that a brush past it moves nothing.
+  // Other parts of a row keep scrolling the list.
+  const sensors = useSensors(
+    useSensor(MouseSensor),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 150, tolerance: 8 },
+    }),
+  );
 
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState<string | null>(null);

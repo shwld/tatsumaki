@@ -373,6 +373,33 @@ describe("StoryMultiPanelScreen UI contracts", () => {
     expect(screen.queryByText("Current story")).toBeNull();
   });
 
+  it("starts a touch drag only after a finger rests on the handle", async () => {
+    vi.stubGlobal("fetch", createStoryMultiPanelFetchMock());
+    renderStoryMultiPanel();
+    const handle = await screen.findByRole("button", {
+      name: "Reorder Current story",
+    });
+    // Without this the browser takes the finger for a scroll.
+    expect(handle).toHaveClass("touch-none");
+
+    fireEvent.touchStart(handle, { touches: [{ clientX: 0, clientY: 0 }] });
+    expect(handle).not.toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(handle).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.touchEnd(handle);
+  });
+
+  it("starts a mouse drag as soon as the handle is pressed", async () => {
+    vi.stubGlobal("fetch", createStoryMultiPanelFetchMock());
+    renderStoryMultiPanel();
+    const handle = await screen.findByRole("button", {
+      name: "Reorder Current story",
+    });
+
+    fireEvent.mouseDown(handle);
+    await waitFor(() => expect(handle).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.mouseUp(handle);
+  });
+
   it("shows Current/Backlog by default and keeps Done/Icebox hidden", async () => {
     vi.stubGlobal("fetch", createStoryMultiPanelFetchMock());
     renderStoryMultiPanel();
