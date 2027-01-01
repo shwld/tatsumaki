@@ -1,5 +1,6 @@
 import { err, ok, type Result } from "neverthrow";
 import { PRESET_POINT_SCALES } from "./project";
+import type { StoryReviewUrl } from "./story-review-url";
 
 export const STORY_TYPES = ["feature", "bug", "chore", "release"] as const;
 export const DEFAULT_STORY_POINTS = PRESET_POINT_SCALES.fibonacci;
@@ -195,6 +196,8 @@ export type Story = {
   ownerIds: string[];
   requesterId: string | null;
   releaseDate: string | null;
+  /** In the order they were added. */
+  reviewUrls: StoryReviewUrl[];
   position: number;
   createdAt: string;
   updatedAt: string;

@@ -47,6 +47,13 @@ impl StoryPlacement {
         }
     }
 }
+/// Where the work of a story is reviewed.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct StoryReviewUrl {
+    pub r#type: String,
+    pub url: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StoryCreateInput {
     pub title: String,
@@ -56,6 +63,7 @@ pub struct StoryCreateInput {
     pub story_point: Option<i64>,
     pub placement: Option<StoryPlacement>,
     pub label_ids: Vec<String>,
+    pub review_urls: Vec<StoryReviewUrl>,
     /// Planned date (YYYY-MM-DD) of a release marker.
     pub release_date: Option<String>,
 }
@@ -73,6 +81,8 @@ pub struct StoryUpdateInput {
     pub label_ids: Option<Vec<String>>,
     pub add_label_ids: Vec<String>,
     pub remove_label_ids: Vec<String>,
+    pub add_review_urls: Vec<StoryReviewUrl>,
+    pub remove_review_urls: Vec<String>,
     pub release_date: Option<ReleaseDateUpdate>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

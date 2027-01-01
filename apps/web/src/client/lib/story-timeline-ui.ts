@@ -12,6 +12,7 @@ const TIMELINE_FIELD_LABELS: Record<StoryTimelineField, string> = {
   status: "ステータス",
   storyPoint: "ポイント",
   labels: "ラベル",
+  reviewUrls: "レビュー URL",
   story: "ストーリー",
   decision: "要判断",
 };
@@ -23,6 +24,7 @@ const TIMELINE_FIELD_LABELS_EN: Record<StoryTimelineField, string> = {
   status: "Status",
   storyPoint: "Points",
   labels: "Labels",
+  reviewUrls: "Review URLs",
   story: "Story",
   decision: "Decision",
 };
@@ -51,7 +53,7 @@ function formatTimelineValue(
     return value ?? (english ? "Unset" : "未設定");
   }
 
-  if (fieldName === "labels") {
+  if (fieldName === "labels" || fieldName === "reviewUrls") {
     if (!value) {
       return english ? "None" : "なし";
     }

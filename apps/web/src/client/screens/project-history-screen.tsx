@@ -52,6 +52,7 @@ function getActionLabel(entry: ProjectHistoryEntry, t: TFunction): string {
         "status",
         "storyPoint",
         "labels",
+        "reviewUrls",
         "story",
       ];
       const field = knownFields.includes(entry.fieldName)

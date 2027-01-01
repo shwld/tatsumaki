@@ -34,6 +34,7 @@ function makeStory(overrides: Partial<Story> = {}): Story {
     ownerIds: [],
     requesterId: null,
     releaseDate: null,
+    reviewUrls: [],
     position: 1,
     createdAt: NOW,
     updatedAt: NOW,

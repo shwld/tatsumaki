@@ -111,6 +111,56 @@ function isNonEmptyStringArray(value: unknown): value is string[] {
   );
 }
 
+const isReviewUrlList = (
+  value: unknown,
+): value is { type: string; url: string }[] =>
+  Array.isArray(value) &&
+  value.every(
+    (entry) =>
+      isRecord(entry) &&
+      typeof entry.type === "string" &&
+      typeof entry.url === "string",
+  );
+
+/**
+ * The review URL fields of the agent-facing API. The web app's `/api` only
+ * reads review URLs, so its request parsers leave these out.
+ */
+export function parseReviewUrlFields(
+  body: Record<string, unknown>,
+): ParseResult<{
+  reviewUrls?: { type: string; url: string }[];
+  addReviewUrls?: { type: string; url: string }[];
+  removeReviewUrls?: string[];
+}> {
+  const { reviewUrls, addReviewUrls, removeReviewUrls } = body;
+  for (const [name, value] of Object.entries({ reviewUrls, addReviewUrls })) {
+    if (value !== undefined && !isReviewUrlList(value)) {
+      return {
+        ok: false,
+        message: `${name} must be an array of objects with a type and a url`,
+      };
+    }
+  }
+  if (
+    removeReviewUrls !== undefined &&
+    (!Array.isArray(removeReviewUrls) ||
+      removeReviewUrls.some((url) => typeof url !== "string"))
+  ) {
+    return { ok: false, message: "removeReviewUrls must be an array of URLs" };
+  }
+  return {
+    ok: true,
+    value: {
+      ...(isReviewUrlList(reviewUrls) ? { reviewUrls } : {}),
+      ...(isReviewUrlList(addReviewUrls) ? { addReviewUrls } : {}),
+      ...(Array.isArray(removeReviewUrls)
+        ? { removeReviewUrls: removeReviewUrls as string[] }
+        : {}),
+    },
+  };
+}
+
 export function parseCreateStoryRequest(
   body: unknown,
 ): ParseResult<CreateStoryRequest> {

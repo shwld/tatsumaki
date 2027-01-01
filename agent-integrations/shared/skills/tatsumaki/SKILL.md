@@ -58,6 +58,8 @@ If `tm` is missing, tell the user that the supported install path is downloading
 3. Run the smallest `tm` command that performs the requested change.
 4. Re-read with `tm --json` where possible and report the resulting state.
 
+When you open a pull request for a story, link it with `tm story update --project <project> <story-number> --add-review-url <pull request URL>`. It can go in the same update as other changes to the story.
+
 ## Decisions
 
 A decision asks a person to choose something about a story. The person answers it as a form in the Web; an agent cannot answer one. Its status is `open`, `answered`, `acknowledged` (an agent received the answer), or `cancelled`.

@@ -1,3 +1,4 @@
+import { STORY_REVIEW_URL_TYPES } from "../../domain/entities/story-review-url";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { STORY_STATUSES, STORY_TYPES } from "../../domain/entities/story";
 import type { ArtifactErrorCode } from "../../application/usecases/artifacts/errors";
@@ -86,6 +87,13 @@ export const StorySummarySchema = z
   })
   .openapi("StorySummary");
 
+const StoryReviewUrlSchema = z
+  .object({
+    type: z.enum(STORY_REVIEW_URL_TYPES),
+    url: z.string().openapi({ example: "https://github.com/acme/app/pull/1" }),
+  })
+  .openapi("StoryReviewUrl");
+
 const StoryRelationSchema = z
   .object({
     id: z.string(),
@@ -106,6 +114,7 @@ export const StoryDetailSchema = StorySummarySchema.extend({
   ownerIds: z.array(z.string()),
   requesterId: z.string().nullable(),
   releaseDate: z.string().nullable(),
+  reviewUrls: z.array(StoryReviewUrlSchema),
   position: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -136,6 +145,7 @@ const storyDetailExample = (
   ownerIds: [],
   requesterId: null,
   releaseDate: null,
+  reviewUrls: [],
   position: 1,
   createdAt: "2026-01-01 00:00:00",
   updatedAt: "2026-01-01 00:00:00",
@@ -204,6 +214,7 @@ const StoryCreateBodySchema = z.object({
   isIcebox: z.boolean().optional(),
   storyPoint: z.number().int().nullable().optional(),
   labelIds: z.array(z.string()).optional(),
+  reviewUrls: z.array(StoryReviewUrlSchema).optional(),
   releaseDate: ReleaseDateSchema.optional(),
   placement: StoryPlacementSchema.optional(),
 });
@@ -222,6 +233,8 @@ const StoryUpdateBodySchema = z.object({
   labelIds: z.array(z.string()).optional(),
   addLabelIds: z.array(z.string()).optional(),
   removeLabelIds: z.array(z.string()).optional(),
+  addReviewUrls: z.array(StoryReviewUrlSchema).optional(),
+  removeReviewUrls: z.array(z.string()).optional(),
   isIcebox: z.boolean().optional(),
   ownerIds: z.array(z.string()).optional(),
   status: StoryStatusEnumSchema.optional(),

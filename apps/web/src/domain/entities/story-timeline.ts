@@ -17,6 +17,7 @@ export const STORY_ACTIVITY_FIELDS = [
   "storyPoint",
   "labels",
   "labelIds",
+  "reviewUrls",
   "story",
   "decision",
 ] as const;

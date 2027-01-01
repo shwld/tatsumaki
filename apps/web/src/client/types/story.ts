@@ -78,6 +78,7 @@ export type StoryTimelineField =
   | "status"
   | "storyPoint"
   | "labels"
+  | "reviewUrls"
   | "story"
   | "decision";
 

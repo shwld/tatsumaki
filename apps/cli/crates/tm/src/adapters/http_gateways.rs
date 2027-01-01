@@ -298,6 +298,9 @@ fn story_create_payload(input: &StoryCreateInput) -> serde_json::Value {
     "isIcebox": input.is_icebox,
     "labelIds": input.label_ids
   });
+  if !input.review_urls.is_empty() {
+    payload["reviewUrls"] = serde_json::json!(input.review_urls);
+  }
   if let Some(story_point) = input.story_point {
     payload["storyPoint"] = story_point.into();
   }
@@ -371,6 +374,12 @@ fn story_update_payload(input: &StoryUpdateInput) -> serde_json::Value {
   if !input.remove_label_ids.is_empty() {
     payload.insert("removeLabelIds".to_string(), input.remove_label_ids.clone().into());
   }
+  if !input.add_review_urls.is_empty() {
+    payload.insert("addReviewUrls".to_string(), serde_json::json!(input.add_review_urls));
+  }
+  if !input.remove_review_urls.is_empty() {
+    payload.insert("removeReviewUrls".to_string(), input.remove_review_urls.clone().into());
+  }
   if let Some(release_date) = &input.release_date {
     payload.insert(
       "releaseDate".to_string(),
@@ -417,7 +426,7 @@ impl HttpStoryGateway {
 #[cfg(test)]
 mod tests {
   use super::{story_comment_list_query, story_create_payload, story_reorder_payload, story_update_payload};
-  use crate::application::ports::{ReleaseDateUpdate, StoryCreateInput, StoryGateway, StoryPlacement, StoryPointUpdate, StoryReorderInput, StoryUpdateInput};
+  use crate::application::ports::{ReleaseDateUpdate, StoryCreateInput, StoryGateway, StoryPlacement, StoryPointUpdate, StoryReorderInput, StoryReviewUrl, StoryUpdateInput};
 
   #[tokio::test]
   async fn archive_and_unarchive_use_the_authenticated_api() {
@@ -484,6 +493,8 @@ mod tests {
       label_ids: None,
       add_label_ids: Vec::new(),
       remove_label_ids: Vec::new(),
+      add_review_urls: Vec::new(),
+      remove_review_urls: Vec::new(),
       release_date: None,
     }
   }
@@ -496,6 +507,41 @@ mod tests {
     });
 
     assert_eq!(payload, serde_json::json!({ "title": "Updated title" }));
+  }
+
+  #[test]
+  fn story_payloads_send_review_urls_only_when_given() {
+    let pull = StoryReviewUrl {
+      r#type: "github".to_string(),
+      url: "https://github.com/a/b/pull/1".to_string(),
+    };
+    let payload = story_update_payload(&StoryUpdateInput {
+      add_review_urls: vec![pull.clone()],
+      remove_review_urls: vec!["https://github.com/a/b/pull/2".to_string()],
+      ..empty_update()
+    });
+    assert_eq!(
+      payload,
+      serde_json::json!({
+        "addReviewUrls": [{ "type": "github", "url": "https://github.com/a/b/pull/1" }],
+        "removeReviewUrls": ["https://github.com/a/b/pull/2"],
+      })
+    );
+
+    let mut input = StoryCreateInput {
+      title: "t".to_string(),
+      r#type: "feature".to_string(),
+      description: "d".to_string(),
+      is_icebox: false,
+      story_point: None,
+      placement: None,
+      label_ids: vec![],
+      review_urls: vec![],
+      release_date: None,
+    };
+    assert!(story_create_payload(&input).get("reviewUrls").is_none());
+    input.review_urls = vec![pull];
+    assert_eq!(story_create_payload(&input)["reviewUrls"][0]["url"], "https://github.com/a/b/pull/1");
   }
 
   #[test]
@@ -604,6 +650,7 @@ mod tests {
       story_point: None,
       placement: None,
       label_ids: vec![],
+      review_urls: vec![],
       release_date: None,
     };
     let payload = story_create_payload(&input);

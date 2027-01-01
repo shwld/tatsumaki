@@ -8,6 +8,10 @@ import type {
   StoryStatus,
   StoryType,
 } from "../entities/story";
+import type {
+  StoryReviewUrl,
+  STORY_REVIEW_URL_LIMIT_ERROR,
+} from "../entities/story-review-url";
 
 export type StoryBlockerPair = {
   blockingStoryId: string;
@@ -37,6 +41,8 @@ export type CreateStoryInput = {
   requesterId: string | null;
   releaseDate?: string | null;
   placement?: StoryPlacementTarget;
+  reviewUrls?: StoryReviewUrl[];
+  reviewUrlCreatedBy?: string;
 };
 
 export type UpdateStoryInput = {
@@ -58,6 +64,10 @@ export type UpdateStoryInput = {
   /** Applied atomically so concurrent edits do not remove each other's labels. */
   addLabelIds?: string[];
   removeLabelIds?: string[];
+  /** Like labels, edited by adding and removing so that no edit is overwritten. */
+  addReviewUrls?: StoryReviewUrl[];
+  removeReviewUrls?: string[];
+  reviewUrlCreatedBy?: string;
   isIcebox?: boolean;
   /** Put the story at the top of the position order in the same write that takes it out of the Icebox. */
   moveToTop?: boolean;
@@ -166,7 +176,8 @@ export type StoryRepositoryError =
   | typeof STORY_STATUS_CHANGED_CONCURRENTLY_ERROR
   | typeof STORY_ARCHIVED_ERROR
   | typeof STORY_LABEL_NOT_IN_PROJECT_ERROR
-  | typeof INVALID_STORY_IS_ICEBOX_ERROR;
+  | typeof INVALID_STORY_IS_ICEBOX_ERROR
+  | typeof STORY_REVIEW_URL_LIMIT_ERROR;
 
 export interface StoryRepository {
   findAcceptancePolicy(

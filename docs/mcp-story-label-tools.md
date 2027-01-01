@@ -13,8 +13,8 @@ MCP server（`/programmatic-api/mcp`）のツールと `tm` コマンドの対�
 | `project get` | `get_project` | 呼び出した人の `currentUserRole` も返す |
 | `story list` | `list_stories` | `--iteration current` は `iterationScope: "current"`、`--icebox` は `icebox: true`、`--label` は `labelIds` |
 | `story get` | `get_story` | |
-| `story create` | `create_story` | `storyPoint`、`releaseDate`、`placement` を指定できる |
-| `story update` | `update_story` | 担当者は `ownerIds`（空配列で全解除） |
+| `story create` | `create_story` | `storyPoint`、`releaseDate`、`placement` を指定できる。`--review-url` は `reviewUrls`（`{ type, url }` の配列） |
+| `story update` | `update_story` | 担当者は `ownerIds`（空配列で全解除）。`--add-review-url` は `addReviewUrls`（`{ type, url }` の配列）、`--remove-review-url` は `removeReviewUrls`（URL の配列） |
 | `story status` | `update_story_status` | |
 | `story comment` | `create_story_comment` | |
 | `story comments` | `list_story_comments` | 既定は古い順で30件（最大100件）。`hasMore` の間は、`nextCursor` を `cursor`（`tm` は `--cursor`）に渡し、同じ順で続きを取る |

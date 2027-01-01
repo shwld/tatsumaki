@@ -66,6 +66,13 @@ import { projectLabelsTable } from "../schema/project-labels";
 import { projectMembersTable } from "../schema/project-members";
 import { storyBlockersTable } from "../schema/story-blockers";
 import { storyLabelsTable } from "../schema/story-labels";
+import { storyReviewUrlsTable } from "../schema/story-review-urls";
+import {
+  STORY_REVIEW_URL_LIMIT_ERROR,
+  STORY_REVIEW_URL_LIMITS,
+  type StoryReviewUrl,
+  type StoryReviewUrlType,
+} from "../../../domain/entities/story-review-url";
 import {
   storyOwnersTable,
   storyPriorityHistoryTable,
@@ -77,6 +84,7 @@ type StoryPriorityHistoryRow = typeof storyPriorityHistoryTable.$inferSelect;
 type StoryBlockerRow = typeof storyBlockersTable.$inferSelect;
 
 type StoryLabelsByStoryId = ReadonlyMap<string, StoryLabel[]>;
+type ReviewUrlsByStoryId = ReadonlyMap<string, StoryReviewUrl[]>;
 
 function toStoryRelation(row: {
   id: string;
@@ -98,6 +106,7 @@ function toStory(
   row: StoryRow,
   ownerIdsByStoryId: ReadonlyMap<string, string[]>,
   labelsByStoryId: StoryLabelsByStoryId,
+  reviewUrlsByStoryId: ReviewUrlsByStoryId,
 ): Story {
   const rawStoryPoint = row.storyPoint;
   const storyPoint =
@@ -128,6 +137,7 @@ function toStory(
     ownerIds: ownerIdsByStoryId.get(row.id) ?? [],
     requesterId: row.requesterId,
     releaseDate: row.releaseDate ?? null,
+    reviewUrls: reviewUrlsByStoryId.get(row.id) ?? [],
     position: row.position,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -142,6 +152,7 @@ function toStorySummary(
   row: StoryRow,
   ownerIdsByStoryId: ReadonlyMap<string, string[]>,
   labelsByStoryId: StoryLabelsByStoryId,
+  reviewUrlsByStoryId: ReviewUrlsByStoryId,
 ): Story {
   const rawStoryPoint = row.storyPoint;
   const storyPoint =
@@ -172,6 +183,7 @@ function toStorySummary(
     ownerIds: ownerIdsByStoryId.get(row.id) ?? [],
     requesterId: row.requesterId,
     releaseDate: row.releaseDate ?? null,
+    reviewUrls: reviewUrlsByStoryId.get(row.id) ?? [],
     position: row.position,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -687,6 +699,92 @@ export class D1StoryRepository implements StoryRepository {
     return labelsByStoryId;
   }
 
+  private async listReviewUrlsByStoryIds(
+    storyIds: string[],
+  ): Promise<Map<string, StoryReviewUrl[]>> {
+    const reviewUrlsByStoryId = new Map<string, StoryReviewUrl[]>();
+    for (const chunk of chunkArray(storyIds, D1_MAX_BIND_PARAMS)) {
+      const rows = await this.db
+        .select({
+          storyId: storyReviewUrlsTable.storyId,
+          type: storyReviewUrlsTable.type,
+          url: storyReviewUrlsTable.url,
+        })
+        .from(storyReviewUrlsTable)
+        .where(inArray(storyReviewUrlsTable.storyId, chunk))
+        .orderBy(asc(storyReviewUrlsTable.storyId), sql`rowid`)
+        .all();
+      for (const row of rows) {
+        const current = reviewUrlsByStoryId.get(row.storyId) ?? [];
+        current.push({ type: row.type as StoryReviewUrlType, url: row.url });
+        reviewUrlsByStoryId.set(row.storyId, current);
+      }
+    }
+    return reviewUrlsByStoryId;
+  }
+
+  /**
+   * True while the story would keep within the limit after the change. It reads
+   * the same before, during and after the statements that apply the change, so
+   * each of them can be guarded by it.
+   */
+  private reviewUrlLimitGuard(
+    storyId: string,
+    add: StoryReviewUrl[],
+    remove: string[],
+  ): SQL {
+    if (add.length === 0) return sql`1 = 1`;
+    return sql`(select count(*) from (select ${storyReviewUrlsTable.url} from ${storyReviewUrlsTable} where ${storyReviewUrlsTable.storyId} = ${storyId} and ${storyReviewUrlsTable.url} not in (select value from json_each(${JSON.stringify(remove)})) union select json_extract(value, '$.url') from json_each(${JSON.stringify(add)}))) <= ${STORY_REVIEW_URL_LIMITS.perStory}`;
+  }
+
+  private async exceedsReviewUrlLimit(
+    storyId: string,
+    add: StoryReviewUrl[],
+    remove: string[],
+  ): Promise<boolean> {
+    if (add.length === 0) return false;
+    const current =
+      (await this.listReviewUrlsByStoryIds([storyId])).get(storyId) ?? [];
+    const urls = new Set(
+      current.map((entry) => entry.url).filter((url) => !remove.includes(url)),
+    );
+    for (const entry of add) urls.add(entry.url);
+    return urls.size > STORY_REVIEW_URL_LIMITS.perStory;
+  }
+
+  private buildReviewUrlStatements(
+    storyId: string,
+    add: StoryReviewUrl[],
+    remove: string[],
+    createdBy: string | null,
+    guard: SQL = sql`1 = 1`,
+  ): BatchItem<"sqlite">[] {
+    const statements: BatchItem<"sqlite">[] = [];
+    if (remove.length > 0) {
+      statements.push(
+        this.db.delete(storyReviewUrlsTable).where(
+          sql`${storyReviewUrlsTable.storyId} = ${storyId}
+              and ${storyReviewUrlsTable.url} in (select value from json_each(${JSON.stringify(remove)}))
+              and ${guard}`,
+        ),
+      );
+    }
+    if (add.length > 0) {
+      statements.push(
+        this.db
+          .insert(storyReviewUrlsTable)
+          .select(
+            sql`select lower(hex(randomblob(16))), ${storyId}, json_extract(value, '$.type'), json_extract(value, '$.url'), ${createdBy}, CURRENT_TIMESTAMP
+              from json_each(${JSON.stringify(add)})
+              where ${guard}
+              order by key`,
+          )
+          .onConflictDoNothing(),
+      );
+    }
+    return statements;
+  }
+
   private async assertLabelIdsBelongToProject(
     projectId: string,
     labelIds: string[],
@@ -783,8 +881,14 @@ export class D1StoryRepository implements StoryRepository {
     });
     const ownerIdsByStoryId = await this.listOwnerIdsByStoryIds(ids);
     const labelsByStoryId = await this.listLabelsByStoryIds(ids);
+    const reviewUrlsByStoryId = await this.listReviewUrlsByStoryIds(ids);
     const stories = rows.map((row) => {
-      return toStory(row, ownerIdsByStoryId, labelsByStoryId);
+      return toStory(
+        row,
+        ownerIdsByStoryId,
+        labelsByStoryId,
+        reviewUrlsByStoryId,
+      );
     });
 
     const relationByStoryId = new Map(
@@ -937,7 +1041,13 @@ export class D1StoryRepository implements StoryRepository {
 
     const ownerIdsByStoryId = await this.listOwnerIdsByStoryIds([row.id]);
     const labelsByStoryId = await this.listLabelsByStoryIds([row.id]);
-    const story = toStory(row, ownerIdsByStoryId, labelsByStoryId);
+    const reviewUrlsByStoryId = await this.listReviewUrlsByStoryIds([row.id]);
+    const story = toStory(
+      row,
+      ownerIdsByStoryId,
+      labelsByStoryId,
+      reviewUrlsByStoryId,
+    );
     const blockerRows = await this.db
       .select()
       .from(storyBlockersTable)
@@ -1144,6 +1254,17 @@ export class D1StoryRepository implements StoryRepository {
     }
 
     const storyId = ulid();
+    const reviewUrls = input.reviewUrls ?? [];
+    if (await this.exceedsReviewUrlLimit(storyId, reviewUrls, [])) {
+      return err(STORY_REVIEW_URL_LIMIT_ERROR);
+    }
+    // Written in the batch that inserts the story.
+    const reviewUrlStatements = this.buildReviewUrlStatements(
+      storyId,
+      reviewUrls,
+      [],
+      input.reviewUrlCreatedBy ?? null,
+    );
     const placement = input.isIcebox ? undefined : input.placement;
 
     // The number and position are read by the writes themselves, in one batch
@@ -1197,6 +1318,7 @@ export class D1StoryRepository implements StoryRepository {
             NOT_IN_BACKLOG_POSITION,
             sql`1 = 1`,
           ),
+          ...reviewUrlStatements,
         ] as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
       } catch (cause) {
         return err(
@@ -1213,9 +1335,10 @@ export class D1StoryRepository implements StoryRepository {
           })
           .where(shiftStories),
         insertStory,
+        ...reviewUrlStatements,
       ]);
     } else {
-      await insertStory;
+      await this.db.batch([insertStory, ...reviewUrlStatements]);
     }
     const inserted = { id: storyId };
 
@@ -1353,6 +1476,18 @@ export class D1StoryRepository implements StoryRepository {
       return err(STORY_STATUS_CHANGED_CONCURRENTLY_ERROR);
     }
 
+    const addReviewUrls = input.addReviewUrls ?? [];
+    const removeReviewUrls = input.removeReviewUrls ?? [];
+    if (
+      await this.exceedsReviewUrlLimit(
+        input.id,
+        addReviewUrls,
+        removeReviewUrls,
+      )
+    ) {
+      return err(STORY_REVIEW_URL_LIMIT_ERROR);
+    }
+
     const shouldUpdateStatusTimestamp =
       input.status !== undefined && input.status !== current.status;
     const nextStatus = (input.status ?? current.status) as StoryStatus;
@@ -1433,6 +1568,8 @@ export class D1StoryRepository implements StoryRepository {
     const acceptanceOpen = input.requireOpenAcceptance
       ? sql`exists (select 1 from ${projectsTable} where ${projectsTable.id} = ${input.projectId} and ${projectsTable.acceptancePolicy} = 'anyone')`
       : sql`1 = 1`;
+    // Every statement of the write checks both, so a refusal leaves nothing.
+    const writeAllowed = sql`${acceptanceOpen} and ${this.reviewUrlLimitGuard(input.id, addReviewUrls, removeReviewUrls)}`;
     // A placement is computed from the position read above, so a concurrent
     // reorder of this story must fail the write instead of corrupting the order.
     const guardState: StoryGuardState = {
@@ -1440,7 +1577,7 @@ export class D1StoryRepository implements StoryRepository {
       isIcebox: current.isIcebox,
       iterationId: current.iterationId,
       ...(placement ? { position: current.position } : {}),
-      acceptance: acceptanceOpen,
+      acceptance: writeAllowed,
     };
     const ownerStatements =
       input.ownerIds === undefined
@@ -1523,7 +1660,7 @@ export class D1StoryRepository implements StoryRepository {
           // Owners are replaced before this statement in the same batch; the
           // story only updates when that replacement took effect.
           ownerIdsAreAllCurrentOwners,
-          acceptanceOpen,
+          writeAllowed,
         ),
       )
       .returning({ id: storiesTable.id });
@@ -1545,7 +1682,7 @@ export class D1StoryRepository implements StoryRepository {
                 ne(storiesTable.id, input.id),
                 sql`exists (select 1 from ${storiesTable} as target where target.id = ${input.id} and target.status = ${current.status} and target.is_icebox = ${current.isIcebox} and target.archived_at is null)`,
                 ownerIdsAreAllCurrentOwners,
-                acceptanceOpen,
+                writeAllowed,
               ),
             ),
         ]
@@ -1560,6 +1697,13 @@ export class D1StoryRepository implements StoryRepository {
       ...ownerStatements,
       ...shiftStatement,
       ...labelStatements,
+      ...this.buildReviewUrlStatements(
+        input.id,
+        addReviewUrls,
+        removeReviewUrls,
+        input.reviewUrlCreatedBy ?? null,
+        sql`${storyUnchangedGuard(input.id, guardState)} and ${ownerIdsAreAllCurrentOwners}`,
+      ),
     ];
     // The placed story's history row doubles as the marker that the update
     // applied; the shifts below read the position it wrote and only run then.
@@ -1632,6 +1776,15 @@ export class D1StoryRepository implements StoryRepository {
         )
         .get();
       if (latest?.archivedAt) return err(STORY_ARCHIVED_ERROR);
+      if (
+        await this.exceedsReviewUrlLimit(
+          input.id,
+          addReviewUrls,
+          removeReviewUrls,
+        )
+      ) {
+        return err(STORY_REVIEW_URL_LIMIT_ERROR);
+      }
       return err(
         input.expectedStatus !== undefined
           ? STORY_STATUS_CHANGED_CONCURRENTLY_ERROR
@@ -1709,10 +1862,17 @@ export class D1StoryRepository implements StoryRepository {
       const summaryIds = stories.map((story) => story.id);
       const ownerIdsByStoryId = await this.listOwnerIdsByStoryIds(summaryIds);
       const labelsByStoryId = await this.listLabelsByStoryIds(summaryIds);
+      const reviewUrlsByStoryId =
+        await this.listReviewUrlsByStoryIds(summaryIds);
       return ok(
         await this.enrichSummaryBlockFlags(
           stories.map((row) => {
-            return toStorySummary(row, ownerIdsByStoryId, labelsByStoryId);
+            return toStorySummary(
+              row,
+              ownerIdsByStoryId,
+              labelsByStoryId,
+              reviewUrlsByStoryId,
+            );
           }),
         ),
       );
