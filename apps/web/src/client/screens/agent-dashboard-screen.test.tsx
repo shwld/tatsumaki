@@ -417,6 +417,38 @@ describe("AgentDashboardScreen story pane", () => {
     expect(await titleField()).toBeDisabled();
   });
 
+  it("leaves accept and reject to the guarded buttons of the list", async () => {
+    renderAt("/agent-dashboard?story=own:1");
+    await titleField();
+
+    for (const name of ["受け入れ済み", "リジェクト"]) {
+      expect(screen.getByRole("option", { name })).toBeDisabled();
+    }
+  });
+
+  it("keeps the focus inside a pane that covers the screen", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    renderAt();
+    const link = await row(1);
+    link.focus();
+    fireEvent.click(link);
+    await titleField();
+
+    const dialog = screen.getByRole("dialog", { name: "ストーリーの詳細" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(link.closest("[inert]")).not.toBeNull();
+    expect(dialog.closest("[inert]")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(link.closest("[inert]")).toBeNull();
+    expect(link).toHaveFocus();
+    vi.unstubAllGlobals();
+  });
+
   it("reloads the list after a change made in the pane", async () => {
     renderAt("/agent-dashboard?story=own:1");
     const field = await titleField();

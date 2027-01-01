@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { useAuthError } from "../contexts/auth-error-context";
@@ -11,6 +11,50 @@ import { projectStoryDetailPath } from "../lib/story-routes";
 import { LoadingSkeleton, SkeletonForm } from "./loading-skeleton";
 import { StoryAccordionDetail } from "./story-accordion-detail";
 import { Button } from "./ui/button";
+
+/**
+ * Accept and reject are left to the list: it refuses them when the story was
+ * delivered again after it was shown, which this detail cannot tell.
+ */
+const DECIDED_IN_THE_LIST = ["Accepted", "Rejected"] as const;
+
+/** Below Tailwind's `lg` the pane covers the whole screen. */
+const COVERING = "(max-width: 1023.98px)";
+
+function useCovering(): boolean {
+  const [covering, setCovering] = useState(
+    () => window.matchMedia?.(COVERING).matches ?? false,
+  );
+  useEffect(() => {
+    const query = window.matchMedia?.(COVERING);
+    if (!query) return;
+    const update = () => setCovering(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return covering;
+}
+
+/** Takes everything around the element out of reach of keyboard and pointer. */
+function makeSurroundingsInert(element: HTMLElement): () => void {
+  const made: Element[] = [];
+  for (
+    let node = element;
+    node !== document.body && node.parentElement;
+    node = node.parentElement
+  ) {
+    for (const sibling of node.parentElement.children) {
+      // Messages that are announced stay.
+      if (sibling === node || sibling.hasAttribute("aria-live")) continue;
+      if (sibling.hasAttribute("inert")) continue;
+      sibling.setAttribute("inert", "");
+      made.push(sibling);
+    }
+  }
+  return () => {
+    for (const sibling of made) sibling.removeAttribute("inert");
+  };
+}
 
 /** Esc in one of these belongs to what is being typed. */
 const TEXT_ENTRY =
@@ -36,16 +80,30 @@ export function StoryPane({
     if (errorStatus === 401) notifySessionExpired();
   }, [errorStatus, notifySessionExpired]);
 
+  const covering = useCovering();
+  const opener = useRef<HTMLElement | null>(null);
+
+  // The order of these three matters: what opened the pane is read before the
+  // list turns inert, and focused again after it no longer is.
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
+    opener.current = document.activeElement as HTMLElement | null;
     pane.current?.focus({ preventScroll: true });
-    return () => {
+  }, []);
+
+  useEffect(() => {
+    if (!covering || !pane.current) return;
+    return makeSurroundingsInert(pane.current);
+  }, [covering]);
+
+  useEffect(
+    () => () => {
       // Only when the focus would otherwise be lost with the pane.
       if (document.activeElement === document.body) {
-        opener?.focus({ preventScroll: true });
+        opener.current?.focus({ preventScroll: true });
       }
-    };
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -68,6 +126,8 @@ export function StoryPane({
     <aside
       ref={pane}
       tabIndex={-1}
+      role={covering ? "dialog" : undefined}
+      aria-modal={covering || undefined}
       aria-label={t("agentDashboardScreen.pane.label")}
       className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-white lg:sticky lg:inset-auto lg:top-2 lg:z-auto lg:mt-2 lg:max-h-[calc(100dvh-1rem)] lg:w-[26rem] lg:shrink-0 lg:self-start lg:border-l lg:border-gray-200 xl:w-[34rem]"
     >
@@ -92,6 +152,7 @@ export function StoryPane({
           <StoryAccordionDetail
             story={story}
             onStoryChanged={reloadDashboard}
+            unavailableStatuses={DECIDED_IN_THE_LIST}
           />
         </ProjectUsageOfProject>
       ) : error ? (

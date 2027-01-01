@@ -76,6 +76,8 @@ type StoryAccordionDetailProps = {
   onStoryUpdated?: (story: Story) => void;
   /** Called once the server has kept a change to the story or its history. */
   onStoryChanged?: () => void;
+  /** Statuses that cannot be chosen here. */
+  unavailableStatuses?: readonly StoryStatus[];
 };
 
 type PanelStoriesPage = {
@@ -88,6 +90,7 @@ function StoryAccordionDetailComponent({
   mentionCandidates = [],
   onStoryUpdated,
   onStoryChanged,
+  unavailableStatuses,
 }: StoryAccordionDetailProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage === "en" ? "en-US" : "ja-JP";
@@ -964,7 +967,11 @@ function StoryAccordionDetailComponent({
           }}
         >
           {selectableStatuses.map((status) => (
-            <option key={status} value={status}>
+            <option
+              key={status}
+              value={status}
+              disabled={unavailableStatuses?.includes(status)}
+            >
               {t(`storyAccordion.status.options.${status}`)}
             </option>
           ))}
