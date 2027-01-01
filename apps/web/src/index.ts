@@ -330,6 +330,13 @@ class McpOAuthApiHandler extends WorkerEntrypoint<OAuthBindings> {
   }
 }
 
+function withCookies(response: Response, cookies: string[]): Response {
+  if (cookies.length === 0) return response;
+  const copy = new Response(response.body, response);
+  for (const cookie of cookies) copy.headers.append("Set-Cookie", cookie);
+  return copy;
+}
+
 const oauthDefaultHandler = {
   async fetch(
     request: Request,
@@ -339,7 +346,10 @@ const oauthDefaultHandler = {
     const url = new URL(request.url);
 
     if (url.pathname === "/oauth/authorize") {
-      const { user: currentUser } = await resolveCurrentUser(request, env);
+      const { user: currentUser, setCookies } = await resolveCurrentUser(
+        request,
+        env,
+      );
       if (!currentUser) {
         const loginPath = isAccessSignInEnabled(env)
           ? ACCESS_LOGIN_PATH
@@ -352,10 +362,16 @@ const oauthDefaultHandler = {
       }
 
       if (request.method === "POST") {
-        return handleConsentDecision(request, env, currentUser);
+        return withCookies(
+          await handleConsentDecision(request, env, currentUser),
+          setCookies,
+        );
       }
       if (request.method === "GET") {
-        return renderConsentPage(request, env, currentUser);
+        return withCookies(
+          await renderConsentPage(request, env, currentUser),
+          setCookies,
+        );
       }
       return new Response("Method not allowed", { status: 405 });
     }

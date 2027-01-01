@@ -108,13 +108,40 @@ describe("own sessions", () => {
     expect(response.status).toBe(403);
   });
 
-  it("keeps the session cookie to the app host", async () => {
-    const headers = await createSessionHeaders();
-    await env.DB.prepare(
+  // 2 日前に作られたことにして、次の要求で延長されるようにする。
+  const ageSessions = () =>
+    env.DB.prepare(
       "UPDATE auth_sessions SET expires_at = expires_at - ?, updated_at = updated_at - ?",
     )
       .bind(2 * 86_400_000, 2 * 86_400_000)
       .run();
+
+  it("returns the extended cookie on the root page too", async () => {
+    const headers = await createSessionHeaders();
+    await ageSessions();
+
+    const response = await fetchWith("/", headers);
+
+    expect(response.headers.get("set-cookie")).toContain("__Host-tm_session=");
+  });
+
+  it("does not extend a session it cannot hand a cookie back for", async () => {
+    const headers = await createSessionHeaders();
+    await ageSessions();
+    const expiry = () =>
+      env.DB.prepare("SELECT expires_at AS at FROM auth_sessions").first<{
+        at: number;
+      }>();
+    const before = await expiry();
+
+    await fetchWith("/api/projects", { ...headers, upgrade: "websocket" });
+
+    expect(await expiry()).toEqual(before);
+  });
+
+  it("keeps the session cookie to the app host", async () => {
+    const headers = await createSessionHeaders();
+    await ageSessions();
 
     // 延長された cookie を返すので、属性を確かめられる。
     const response = await fetchWith("/api/projects", headers);

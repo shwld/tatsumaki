@@ -31,8 +31,25 @@ type Resolved = {
   setCookies: string[];
 };
 
-/** 利用者を決める唯一の場所。自前のセッションを先に見て、なければ Access JWT。 */
-export async function resolveCurrentUser(
+const resolutions = new WeakMap<Request, Promise<Resolved>>();
+
+/**
+ * 利用者を決める唯一の場所。自前のセッションを先に見て、なければ Access JWT。
+ * セッションの延長は 1 回しか cookie を返さないので、1 リクエストでは結果を使い回す。
+ */
+export function resolveCurrentUser(
+  request: Request,
+  env: Bindings,
+): Promise<Resolved> {
+  let resolution = resolutions.get(request);
+  if (!resolution) {
+    resolution = readCurrentUser(request, env);
+    resolutions.set(request, resolution);
+  }
+  return resolution;
+}
+
+async function readCurrentUser(
   request: Request,
   env: Bindings,
 ): Promise<Resolved> {
@@ -43,7 +60,15 @@ export async function resolveCurrentUser(
       const { headers, response } = await getAuth(
         { DB: env.DB, AUTH_SECRET: secret },
         new URL(request.url).origin,
-      ).api.getSession({ headers: request.headers, returnHeaders: true });
+      ).api.getSession({
+        headers: request.headers,
+        returnHeaders: true,
+        // WebSocket の応答には cookie を付けられないので、延長は次の通常の要求に任せる。
+        query: {
+          disableRefresh:
+            request.headers.get("upgrade")?.toLowerCase() === "websocket",
+        },
+      });
       setCookies = headers.getSetCookie();
       if (response) {
         return {
