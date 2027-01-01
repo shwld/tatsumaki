@@ -95,21 +95,36 @@
 | B | `users.email` でも照合する | 他人のアドレスを書いた利用者のアカウントに、そのアドレスの持ち主が入る。採らない |
 | C | 自動では結び付けず、Access で入った画面から本人が Google を追加する | 最も安全だが、初回の Google ログインで結び付けるという決定に合わない |
 
-案 A の手順は次のとおり。
+#### 暗黙のアカウントリンクは無効にする
+
+`account.accountLinking.disableImplicitLinking: true` を設定する。Better Auth の標準では、メールが一致して `email_verified` が真なら、既に別の Google `sub` を持つ利用者にも新しい `sub` が結び付く。アドレスが別の人に再割り当てされると、その人が元の利用者のプロジェクトと課金の権限を得る。無効にすると、メールが一致するだけの Google ログインは `account_not_linked` で拒否される。
+
+移行の結び付けは、自分たちのコードで明示的に行う。次をすべて満たすときだけ、`auth_accounts` の行を 1 つの文で(条件の確認と挿入を分けずに)作る。
+
+- その利用者に Google の `sub` がまだ 1 つも結び付いていない。
+- 同じ確認済みメールを持つ既存の利用者が 1 人だけである。
+- 今ログインしている人が、そのメールの現在の持ち主だと確認できる。Google が authoritative なアドレス(`@gmail.com`、または `hd` がある Google Workspace)はこれを満たす。それ以外のアドレスは、Access の一度きりのログイン(現在の受信の確認)を通ったときだけ満たす。
+
+次の場合は自動で結び付けず、新しい利用者も作らず、本人確認か運用者の対応に回す。
+
+- 同じメールの利用者が複数いる(Access の `sub` が変わった場合)。最後に確認した行を自動で選ばない。
+- 利用者に別の Google `sub` が結び付いている。
+- アドレスの再割り当てが疑われる。
+
+ログイン済みの本人が `linkSocial` で Google を追加する操作は、本人の明示的な操作なので許可する。
+
+#### 案 A の手順
 
 1. Access がまだ全体を保護している段階で、`access_identities`(`users.id`、Access が証明したメール、最終確認日時)の記録を先に出荷する。
-2. 記録を元に、`auth_users`(`id = users.id`、`emailVerified = true`)を作る。Better Auth の標準のアカウントリンクで、同じメールの Google ログインがこの利用者に結び付く。
-3. 記録がない利用者は、Access で一度ログインすれば `sub` で結び付く(次節)。
-
-同じメールの利用者が複数いる場合(Access の `sub` が変わった場合)は、最後に確認した方を選び、残りは記録して運用者が対応する。
-
-Google は、`@gmail.com` でも Google Workspace(`hd`)でもないアドレスについては、`email_verified` が真でも現在の持ち主を保証しない。案 A でもこの場合だけは自動で結び付けず、Access で一度ログインさせることを推奨する。これも結び付けの story で確認する。
+2. 記録を元に、メールが 1 人に定まる利用者の `auth_users`(`id = users.id`、`emailVerified = true`)を作る。
+3. その利用者の初回の Google ログインで、上の条件を確認して結び付ける。実装は Google provider の `getUserInfo` を包んで行う想定で、動作は結び付けの story で確かめる。
+4. 記録がない利用者は、Access で一度ログインすれば `sub` で結び付く(次節)。
 
 ### 8. 移行期間
 
 Access は保護しているパスにだけ `Cf-Access-Jwt-Assertion` を付ける。そこで移行期間は、アプリのすべてのリクエストで Access JWT を受け付けるのではなく、Access を通る入口を 1 つ残す。
 
-- `ACCESS_SIGN_IN=true` のとき、`/api/identity/access` が Access JWT を検証し、`sub` の利用者のセッションを発行する。`sub` の利用者がいなければ、証明されたメールで照合する。
+- `ACCESS_SIGN_IN=true` のとき、`/api/identity/access` が Access JWT を検証し、`sub` の利用者のセッションを発行する。`sub` の利用者がおらず、同じメールの利用者がいる場合は、メールだけで自動では結び付けず、本人確認か運用者の対応に回す。どちらもいなければ新規登録になる。
 - 本番の Access application は、アプリ全体からこのパスだけに絞る。以後の認証はすべてセッションで行う。
 - 全員が移ったら `ACCESS_SIGN_IN` を外し、本番の Access application を削除する。
 
