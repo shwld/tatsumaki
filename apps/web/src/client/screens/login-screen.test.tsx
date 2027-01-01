@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { EmailCodeSignIn } from "../components/email-code-sign-in";
 import { LoginScreen } from "./login-screen";
 import { SingleUseInvitationAcceptScreen } from "./single-use-invitation-accept-screen";
 
@@ -128,5 +129,57 @@ describe("LoginScreen", () => {
     expect(sessionStorage.length).toBe(0);
     fetchSpy.mockRestore();
     window.history.replaceState(null, "", "/");
+  });
+
+  it("sends a code and signs in with it", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+      .mockResolvedValueOnce(
+        Response.json({ error: "invalid_code" }, { status: 400 }),
+      )
+      .mockResolvedValueOnce(Response.json({ redirectTo: "/projects" }));
+    const onSignedIn = vi.fn();
+    render(<EmailCodeSignIn returnTo="/projects" onSignedIn={onSignedIn} />);
+
+    fireEvent.change(screen.getByLabelText("メールアドレス"), {
+      target: { value: "person@allowed.example" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "ログインコードを送る" }),
+    );
+    const code = await screen.findByLabelText("ログインコード(6 桁)");
+    fireEvent.change(code, { target: { value: "123456" } });
+    const submit = screen.getByRole("button", { name: "コードでログイン" });
+    fireEvent.click(submit);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "コードが違います。",
+    );
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalledWith("/projects"));
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      "/api/identity/email-code/verify",
+      expect.objectContaining({
+        body: JSON.stringify({
+          email: "person@allowed.example",
+          code: "123456",
+          returnTo: "/projects",
+        }),
+      }),
+    );
+    fetchSpy.mockRestore();
+  });
+
+  it("shows the email form when the server offers codes", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ methods: ["email_code"] }));
+    render(<LoginScreen />);
+    expect(
+      await screen.findByRole("button", { name: "ログインコードを送る" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+    fetchSpy.mockRestore();
   });
 });

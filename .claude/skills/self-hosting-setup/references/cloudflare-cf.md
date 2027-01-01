@@ -119,6 +119,16 @@ secret は deploy で消えない。署名鍵は作り直さない。鍵を入�
 
 Google でのログインを使うときは、Google Cloud で OAuth クライアント(ウェブアプリケーション)を作り、承認済みのリダイレクト URI に `https://<本体の host>/api/identity/callback/google` を登録する。Worker に `AUTH_SECRET`、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` を secret で、`AUTH_METHODS=google` を変数で設定する。値が欠けている間はボタンを出さず、ログに欠けている名前を出す。ログインできるのは Gmail か Google Workspace のアドレスの Google アカウントだけである。新しく登録できるのは、`AUTH_ALLOWED_EMAILS`(アドレスか `@ドメイン` をカンマで並べる)に一致するメールと、そのメール宛ての招待がある人だけである。招待リンクだけを持つ人は、許可リストにも入れる。
 
+### メールのコードでのログイン
+
+`AUTH_METHODS` の既定は `email_code` で、`google,email_code` のように併用できる。Cloudflare Email Service(beta)で送る。Workers の無料プランは、アカウントで確認済みの宛先にしか送れない。
+
+1. Cloudflare DNS にある送信元ドメインを Email Service の Email Sending に登録し、案内される DNS レコードを追加する。
+2. deploy に使う設定に `send_email` binding を足す(`wrangler.toml` なら `[[send_email]]` と `name = "EMAIL"`、`cloudflare.config.ts` なら同じ名前の binding)。設定に無い binding は次の deploy で外れる。
+3. Worker に `AUTH_SECRET` を secret で、`EMAIL_FROM`(送信元のアドレス)と `AUTH_ALLOWED_EMAILS` を変数で設定する。
+
+binding か `EMAIL_FROM` が欠けている間は入力欄を出さず、ログに理由を出す。コードは 6 桁で 5 分間有効、3 回まで試せる。送信はメールごとに 60 秒に 1 回と 1 時間に 5 回、IP ごとに 1 時間に 20 回まで。ローカル開発では `EMAIL_SENDER=log` でコードをログに出す(公式ホスト版では使えない)。Google で登録した利用者は、メールのコードではログインできない(Google を無効にした後も同じ)。Access でログインしていた利用者のアカウントは自動では引き継がれないので、移行の手順が出るまで Access を外さない。
+
 ## 削除
 
 データは戻せないことを先に伝える。次の順で、1つずつ許可を得る。Worker を先に消すと、URL が Access なしで開く時間ができない。

@@ -3,7 +3,7 @@ import type { Bindings, Env } from "../../index";
 import { SESSION_COOKIE_NAME } from "../../infrastructure/auth/better-auth";
 import {
   authFor,
-  googleClient,
+  hasOwnSignIn,
   isAccessSignInEnabled,
 } from "../sign-in-config";
 import {
@@ -105,11 +105,11 @@ export const requireAuth = (
   };
 };
 
-/** Google でログインしたあと、開こうとした画面に戻れるようにする。 */
+/** 自前の手段でログインしたあと、開こうとした画面に戻れるようにする。 */
 function loginPath(c: Context<Env>): string {
   const { pathname, search } = new URL(c.req.url);
   const target = `${pathname}${search}`;
-  if (target === "/" || !googleClient(c.env)) return "/login";
+  if (target === "/" || !hasOwnSignIn(c.env)) return "/login";
   return `/login?returnTo=${encodeURIComponent(target)}`;
 }
 

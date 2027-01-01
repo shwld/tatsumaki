@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { EmailCodeSignIn } from "../components/email-code-sign-in";
 import { buttonClassName } from "../components/ui/button";
 import { useSignInMethods } from "../hooks/use-sign-in-methods";
 import { useTheme } from "../hooks/use-theme";
@@ -46,6 +47,9 @@ export function LoginScreen() {
           >
             {t("loginScreen.google")}
           </a>
+        ) : null}
+        {methods.includes("email_code") ? (
+          <EmailCodeSignIn returnTo={params.get("returnTo")} />
         ) : null}
         {accessEnabled ? (
           <>

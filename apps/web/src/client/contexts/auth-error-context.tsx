@@ -66,9 +66,11 @@ export function useAuthError(): AuthErrorContextValue {
 function SessionExpiredBanner() {
   const { t } = useTranslation();
   const methods = useSignInMethods();
-  const loginPath = methods.includes("access")
-    ? "/cdn-cgi/access/login"
-    : "/login";
+  // メールのコードも使えるときは、手段を選べるログイン画面に送る。
+  const loginPath =
+    methods.includes("access") && !methods.includes("email_code")
+      ? "/cdn-cgi/access/login"
+      : "/login";
   return (
     <div
       role="alert"

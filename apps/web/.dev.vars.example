@@ -16,9 +16,15 @@ AUTH_SECRET=
 # Access JWTs are accepted unless this is "false".
 ACCESS_SIGN_IN=
 
-# Google sign-in (ADR-0023). Also needs AUTH_SECRET.
-# Comma separated. The official hosted deployment always uses Google only.
+# Sign-in methods (ADR-0023), comma separated: google, email_code (default).
+# Both need AUTH_SECRET. The official hosted deployment uses Google only.
 AUTH_METHODS=
+# Email codes: "cloudflare" (default; needs the EMAIL send_email binding and
+# EMAIL_FROM) or "log", which prints the code for local development.
+EMAIL_SENDER=
+EMAIL_FROM=
+
+# Google sign-in.
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 # Self-hosted: who may register, as addresses or "@domain". Invited addresses are also accepted.

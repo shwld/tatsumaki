@@ -14,6 +14,26 @@ export const loginScreenJa = {
         "このメールアドレスは別のアカウントで使われています。これまでの方法でログインしてください。",
       failed: "Google でログインできませんでした。もう一度お試しください。",
     },
+    emailCode: {
+      email: "メールアドレス",
+      send: "ログインコードを送る",
+      sent: "ログインコードをメールで送りました。5 分以内に入力してください。",
+      code: "ログインコード(6 桁)",
+      submit: "コードでログイン",
+      restart: "メールアドレスを入力し直す",
+      errors: {
+        invalidEmail: "メールアドレスを確認してください。",
+        rateLimited:
+          "コードの送信回数が上限に達しました。しばらくしてからお試しください。",
+        invalidCode: "コードが違います。",
+        expired: "コードの有効期限が切れました。もう一度送ってください。",
+        tooManyAttempts:
+          "入力の回数が上限に達しました。コードをもう一度送ってください。",
+        googleAccount:
+          "このメールアドレスは Google でログインするアカウントです。Google でログインしてください。",
+        failed: "ログインできませんでした。もう一度お試しください。",
+      },
+    },
     passwordReset: {
       title: "パスワードを忘れた場合",
       body: "Cloudflare Access のログイン画面で、OTPメール送信またはIdPのパスワード再設定導線を利用してください。",
@@ -36,6 +56,24 @@ export const loginScreenEn = {
       notLinked:
         "This email address belongs to another account. Sign in the way you did before.",
       failed: "Google sign-in failed. Please try again.",
+    },
+    emailCode: {
+      email: "Email address",
+      send: "Email me a sign-in code",
+      sent: "We emailed you a sign-in code. Enter it within 5 minutes.",
+      code: "Sign-in code (6 digits)",
+      submit: "Sign in with the code",
+      restart: "Use a different email address",
+      errors: {
+        invalidEmail: "Check the email address.",
+        rateLimited: "Too many codes requested. Please try again later.",
+        invalidCode: "That code is not correct.",
+        expired: "The code has expired. Request a new one.",
+        tooManyAttempts: "Too many attempts. Request a new code.",
+        googleAccount:
+          "This account signs in with Google. Use Sign in with Google.",
+        failed: "Sign-in failed. Please try again.",
+      },
     },
     passwordReset: {
       title: "Forgot your password?",

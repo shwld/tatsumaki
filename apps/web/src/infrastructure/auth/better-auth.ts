@@ -1,5 +1,8 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { emailOTP } from "better-auth/plugins";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import {
   authAccountsTable,
@@ -60,8 +63,28 @@ export function authOptions(settings: AuthSettings) {
       },
     }),
     socialProviders: google ? { google } : {},
+    plugins: [
+      // ADR-0023 §6。送信の制限と送信は route 側で行うので、plugin には送らせない。
+      emailOTP({
+        otpLength: 6,
+        expiresIn: 5 * 60,
+        allowedAttempts: 3,
+        storeOTP: "hashed",
+        sendVerificationOTP: async () => {
+          throw new Error("Sign-in codes are sent by the email-code route");
+        },
+      }),
+    ],
     user: {
       validateUserInfo: async ({ user, source }) => {
+        // コードはメールを受け取れた証明なので、新規登録の可否だけ確かめる。
+        if (
+          source.method === "email-otp" &&
+          source.action === "create-user" &&
+          !(await settings.canSignUp(String(user.email)))
+        ) {
+          return { error: "signup_not_allowed" };
+        }
         if (source.method !== "oauth") return;
         if (user.emailVerified !== true) {
           return { error: "email_not_verified" };
@@ -86,6 +109,29 @@ export function authOptions(settings: AuthSettings) {
       updateAccountOnSignIn: false,
     },
     databaseHooks: {
+      session: {
+        create: {
+          // アドレスが別の人に再割り当てされても元の利用者に入れないように、
+          // Google で登録した利用者はメールのコードではログインさせない
+          // (ADR-0023 §7)。コードの確認後なので、持ち主以外には分からない。
+          before: async (session, context) => {
+            if (context?.path !== "/sign-in/email-otp") return;
+            const google = await drizzle(db)
+              .select({ id: authAccountsTable.id })
+              .from(authAccountsTable)
+              .where(
+                and(
+                  eq(authAccountsTable.userId, session.userId),
+                  eq(authAccountsTable.providerId, "google"),
+                ),
+              )
+              .get();
+            if (google) {
+              throw new APIError("FORBIDDEN", { code: "google_account" });
+            }
+          },
+        },
+      },
       account: {
         create: {
           before: async (account) => ({ data: { ...account, ...NO_TOKENS } }),

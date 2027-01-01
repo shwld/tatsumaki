@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export type SignInMethod = "access" | "google";
+export type SignInMethod = "access" | "google" | "email_code";
 
 // 応答を待つ間と読めないときは、移行期間の既定である Access を出す。
 const DEFAULT_METHODS: SignInMethod[] = ["access"];
@@ -19,7 +19,9 @@ export function useSignInMethods(): SignInMethod[] {
         const next = (body as { methods?: unknown }).methods;
         if (active && Array.isArray(next)) {
           setMethods(
-            next.filter((method) => method === "access" || method === "google"),
+            next.filter((method): method is SignInMethod =>
+              ["access", "google", "email_code"].includes(method),
+            ),
           );
         }
       } catch {
