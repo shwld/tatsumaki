@@ -95,7 +95,7 @@ function linkingGoogle(settings: AuthSettings, client: GoogleClient) {
 
 /**
  * 新しい利用者を作る前の確認。今の利用者に当たる人には、別の利用者を作らない。
- * メールのコードは受信できた証明なので、そのまま今の利用者の ID を返す。
+ * 結び付けられる人は、ここに来る前に今の利用者の行を作ってある。
  */
 async function checkNewUser(
   settings: AuthSettings,
@@ -103,7 +103,7 @@ async function checkNewUser(
   method: "oauth" | "email-otp",
   // 運用者が結び付けるときに使うので、ログに残す。
   googleSub?: unknown,
-): Promise<{ error: string } | { userId?: string }> {
+): Promise<{ error: string } | undefined> {
   const match = await matchExistingUser(settings.accessIdentities, email);
   if (match.kind === "ambiguous") {
     console.warn("Refused a sign-in that matches several users", {
@@ -113,9 +113,6 @@ async function checkNewUser(
     return { error: "account_ambiguous" };
   }
   if (match.kind === "matched") {
-    if (method === "email-otp" && !match.hasLogin && match.allowed) {
-      return { userId: match.userId };
-    }
     console.warn("Refused a sign-in that needs linking", {
       method,
       userId: match.userId,
@@ -126,7 +123,6 @@ async function checkNewUser(
   if (!(await settings.canSignUp(email))) {
     return { error: "signup_not_allowed" };
   }
-  return {};
 }
 
 export function authOptions(settings: AuthSettings) {
@@ -180,7 +176,7 @@ export function authOptions(settings: AuthSettings) {
             "oauth",
             googleSub,
           );
-          return "error" in checked ? checked : undefined;
+          return checked;
         }
         // 再ログインと追加では、今回の認証で確認したメールに合わせる。
         if (
@@ -206,22 +202,18 @@ export function authOptions(settings: AuthSettings) {
     databaseHooks: {
       user: {
         create: {
-          // コードの確認後に 1 回だけ照合し、その結果で拒否か ID を決める。
+          // コードの確認後に確かめる。今の利用者に当たる人が別の ID を
+          // 持たないように、当たる場合はここで拒否する。
           before: async (user, context) => {
             if (context?.path !== EMAIL_CODE_PATH) return;
-            const checked = await checkNewUser(
+            const refused = await checkNewUser(
               settings,
               user.email,
               "email-otp",
             );
-            if ("error" in checked) {
-              throw new APIError("FORBIDDEN", { code: checked.error });
+            if (refused) {
+              throw new APIError("FORBIDDEN", { code: refused.error });
             }
-            if (!checked.userId) return;
-            console.info("Linked an email code to an existing user", {
-              userId: checked.userId,
-            });
-            return { data: { ...user, id: checked.userId } };
           },
         },
       },

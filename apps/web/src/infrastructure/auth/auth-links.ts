@@ -67,6 +67,35 @@ const STILL_THE_ONLY_MATCH = `
   )
   AND (SELECT COUNT(*) FROM access_identities WHERE email = ?2) = 1`;
 
+const insertAuthUserForMatch = (
+  db: D1Database,
+  userId: string,
+  address: string,
+) =>
+  db
+    .prepare(
+      `INSERT OR IGNORE INTO auth_users
+         (id, name, email, email_verified, created_at, updated_at)
+       SELECT ?1, '', ?2, 1, ?3, ?3 WHERE ${STILL_THE_ONLY_MATCH}`,
+    )
+    .bind(userId, address, Date.now());
+
+/**
+ * 受信を確認したメールで、今の利用者の auth_users を作る。照合のあとに
+ * 条件が変わっていれば作らずに false。
+ */
+export async function createLoginForAccessUser(
+  db: D1Database,
+  { userId, email }: { userId: string; email: string },
+): Promise<boolean> {
+  const result = await insertAuthUserForMatch(
+    db,
+    userId,
+    email.toLowerCase(),
+  ).run();
+  return result.meta.changes > 0;
+}
+
 /**
  * 今の利用者に Google の sub を結び付ける。条件の確認と挿入は同じ
  * トランザクションで行う(ADR-0023 §7)。結び付けたら true。
@@ -78,13 +107,7 @@ export async function linkGoogleToAccessUser(
   const address = email.toLowerCase();
   const now = Date.now();
   const [, linked] = await db.batch([
-    db
-      .prepare(
-        `INSERT OR IGNORE INTO auth_users
-           (id, name, email, email_verified, created_at, updated_at)
-         SELECT ?1, '', ?2, 1, ?3, ?3 WHERE ${STILL_THE_ONLY_MATCH}`,
-      )
-      .bind(userId, address, now),
+    insertAuthUserForMatch(db, userId, address),
     db
       .prepare(
         `INSERT INTO auth_accounts

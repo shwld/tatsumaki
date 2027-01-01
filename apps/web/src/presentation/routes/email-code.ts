@@ -3,6 +3,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Env } from "../../index";
 import { limitCodeRequest } from "../../application/usecases/limit-code-requests";
+import { matchExistingUser } from "../../application/usecases/match-existing-user";
+import { createLoginForAccessUser } from "../../infrastructure/auth/auth-links";
+import { D1AccessIdentities } from "../../infrastructure/db/repositories/d1-access-identities";
 import { D1AttemptCounter } from "../../infrastructure/db/repositories/d1-attempt-counter";
 import { safeReturnTo } from "../lib/safe-return-to";
 import { rejectCrossOriginWrites } from "../middleware/same-origin";
@@ -28,6 +31,37 @@ const VERIFY_ERRORS: Record<string, string> = {
   account_ambiguous: "account_ambiguous",
   link_required: "link_required",
 };
+
+/**
+ * 今の利用者がコードで初めて入るなら、コードを確かめてから、その利用者の
+ * ID でログインの記録を作る。照合のあとに条件が変わっていたら false。
+ */
+async function prepareExistingUser(
+  db: D1Database,
+  auth: NonNullable<ReturnType<typeof authFor>>,
+  email: string,
+  otp: string,
+): Promise<boolean> {
+  const match = await matchExistingUser(new D1AccessIdentities(db), email);
+  if (match.kind !== "matched" || match.hasLogin || !match.allowed) {
+    return true;
+  }
+  try {
+    await auth.api.checkVerificationOTP({
+      body: { email, type: "sign-in", otp },
+    });
+    return true;
+  } catch (error) {
+    // コードは正しいが、まだ利用者がいない場合の応答。
+    if (!(error instanceof APIError) || error.body?.code !== "USER_NOT_FOUND") {
+      throw error;
+    }
+  }
+  const { userId } = match;
+  if (!(await createLoginForAccessUser(db, { userId, email }))) return false;
+  console.info("Linked an email code to an existing user", { userId });
+  return true;
+}
 
 /** メールのコードでのログイン。認証の前に呼ぶ。 */
 export const emailCodeRoute = new Hono<Env>()
@@ -71,6 +105,9 @@ export const emailCodeRoute = new Hono<Env>()
 
     const { email, code, returnTo } = body.data;
     try {
+      if (!(await prepareExistingUser(c.env.DB, auth, email, code))) {
+        return c.json({ error: "link_required" }, 400);
+      }
       const { headers } = await auth.api.signInEmailOTP({
         body: { email, otp: code },
         headers: c.req.raw.headers,

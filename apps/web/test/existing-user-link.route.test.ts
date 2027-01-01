@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { linkGoogleToAccessUser } from "../src/infrastructure/auth/auth-links";
+import { D1AccessIdentities } from "../src/infrastructure/db/repositories/d1-access-identities";
 import { createAccessJwt, createAuthHeaders } from "./helpers/access-jwt";
 import { resetDatabase } from "./helpers/db";
 import {
@@ -366,6 +367,9 @@ describe("the email that authorizes a session", () => {
 });
 
 describe("first email code sign-in of an existing user", () => {
+  beforeEach(async () => {
+    await env.DB.prepare("DELETE FROM auth_rate_limits").run();
+  });
   const send = vi.fn(async (_message: Record<string, string>) => {});
   const EMAIL_ENV = {
     AUTH_METHODS: "email_code",
@@ -374,7 +378,7 @@ describe("first email code sign-in of an existing user", () => {
     EMAIL: { send },
   };
 
-  async function signInWithCode(email: string) {
+  async function signInWithCode(email: string, typed?: "wrong") {
     const post = (path: string, body: unknown) =>
       request(
         path,
@@ -386,7 +390,9 @@ describe("first email code sign-in of an existing user", () => {
         EMAIL_ENV,
       );
     await post("/api/identity/email-code", { email });
-    const code = /\d{6}/.exec(send.mock.calls.at(-1)?.[0].text ?? "")?.[0];
+    const sent = /\d{6}/.exec(send.mock.calls.at(-1)?.[0].text ?? "")?.[0];
+    const code =
+      typed === "wrong" ? (sent === "000000" ? "000001" : "000000") : sent;
     return post("/api/identity/email-code/verify", { email, code });
   }
 
@@ -397,6 +403,34 @@ describe("first email code sign-in of an existing user", () => {
 
     expect(await signedInAs(cookiesOf(response))).toBe("access|a");
     expect(await countRows("auth_users")).toBe(1);
+  });
+
+  it.each([
+    ["moved to another user", "access|b"],
+    ["shared with another user", "access|a"],
+  ])("refuses when the email %s after matching", async (_name, owner) => {
+    await visitThroughAccess("access|a", "a@work.example");
+    await visitThroughAccess("access|b", "a@work.example");
+    if (owner === "access|b") {
+      await visitThroughAccess("access|a", "moved@work.example");
+    }
+    // 照合した時点では access|a だけだった状況。
+    vi.spyOn(D1AccessIdentities.prototype, "findByEmail").mockResolvedValueOnce(
+      [{ userId: "access|a", hasLogin: false, allowed: true }],
+    );
+
+    const response = await signInWithCode("a@work.example");
+
+    expect(await response.json()).toEqual({ error: "link_required" });
+    expect(await countRows("auth_users")).toBe(0);
+    expect(await countRows("auth_sessions")).toBe(0);
+  });
+
+  it("does not create a login for a wrong code", async () => {
+    await visitThroughAccess("access|a", "a@work.example");
+    await signInWithCode("a@work.example", "wrong");
+
+    expect(await countRows("auth_users")).toBe(0);
   });
 
   it("refuses when several accounts match", async () => {
