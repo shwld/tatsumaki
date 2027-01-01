@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { LoginScreen } from "./login-screen";
+import { SingleUseInvitationAcceptScreen } from "./single-use-invitation-accept-screen";
 
 describe("LoginScreen", () => {
   it("renders the app title", () => {
@@ -88,6 +89,43 @@ describe("LoginScreen", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "このアカウントでは登録できません",
     );
+    fetchSpy.mockRestore();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("keeps a single-use invitation across sign-in without sending it", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/login?returnTo=%2Finvite#invite-value",
+    );
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) =>
+        input === "/api/identity/methods"
+          ? Response.json({ methods: ["google"] })
+          : Response.json({ projectId: "p1" }),
+      );
+    const login = render(<LoginScreen />);
+    const link = await screen.findByRole("link", { name: "Google でログイン" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/api/identity/google?returnTo=%2Finvite",
+    );
+    expect(window.location.hash).toBe("");
+    login.unmount();
+
+    // Google から戻ると fragment のない /invite が開く。
+    window.history.replaceState(null, "", "/invite");
+    render(<SingleUseInvitationAcceptScreen />);
+    await screen.findByText(/招待を承認しました/);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/invitation-links/accept",
+      expect.objectContaining({
+        body: JSON.stringify({ token: "invite-value" }),
+      }),
+    );
+    expect(sessionStorage.length).toBe(0);
     fetchSpy.mockRestore();
     window.history.replaceState(null, "", "/");
   });

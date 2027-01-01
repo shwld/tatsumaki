@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { parseErrorMessage } from "../lib/parse-error-message";
+import { takePendingInvite } from "../lib/pending-invite";
 import { projectStoriesPath } from "../lib/story-routes";
 
 type State =
@@ -11,7 +12,7 @@ export function SingleUseInvitationAcceptScreen() {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
-    const token = window.location.hash.slice(1);
+    const token = takePendingInvite();
     window.history.replaceState(null, "", "/invite");
     if (!token) {
       setState({ kind: "error", message: "招待リンクが無効です。" });

@@ -1,8 +1,10 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { buttonClassName } from "../components/ui/button";
 import { useSignInMethods } from "../hooks/use-sign-in-methods";
 import { useTheme } from "../hooks/use-theme";
 import { googleSignInPath } from "../lib/google-sign-in-path";
+import { stashPendingInvite } from "../lib/pending-invite";
 
 function signInErrorKey(error: string) {
   if (error === "signup_not_allowed") return "loginScreen.errors.notAllowed";
@@ -17,6 +19,7 @@ function signInErrorKey(error: string) {
 export function LoginScreen() {
   const { t } = useTranslation();
   useTheme();
+  useEffect(stashPendingInvite, []);
   const methods = useSignInMethods();
   const accessEnabled = methods.includes("access");
   const params = new URLSearchParams(window.location.search);
