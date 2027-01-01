@@ -2,6 +2,7 @@ import { ChevronLeft } from "lucide-react";
 import { type MouseEvent, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
+import { ReviewUrlsIcon } from "../components/review-urls-icon";
 import {
   AGENT_DASHBOARD_STATUSES,
   type AgentDashboardStatus,
@@ -301,6 +302,9 @@ function StorySection({
                   className={`hidden w-64 shrink-0 text-xs whitespace-nowrap text-gray-600 ${narrow ? "" : "lg:flex"}`}
                 >
                   <LastActivity story={story} />
+                </span>
+                <span className="flex w-5 shrink-0 justify-center">
+                  <ReviewUrlsIcon reviewUrls={story.reviewUrls} />
                 </span>
                 {/* Kept when empty on wide screens, so the columns line up. */}
                 <span className="flex shrink-0 justify-end gap-1 empty:hidden md:w-36 md:empty:flex">

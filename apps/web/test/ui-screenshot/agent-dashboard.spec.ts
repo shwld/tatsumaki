@@ -46,7 +46,12 @@ const mockDashboard = {
     },
   ],
   stories: [
-    story(3, "Export the list as CSV", "Delivered", "claude-code"),
+    {
+      ...story(3, "Export the list as CSV", "Delivered", "claude-code"),
+      reviewUrls: [
+        { type: "github", url: "https://github.com/acme/app/pull/1" },
+      ],
+    },
     story(2, "Set up authentication", "Started", "codex"),
     story(1, "Fix backlog reordering bug", "Rejected", null),
     // Same number and title as above, in another project.
