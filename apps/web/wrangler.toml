@@ -2,7 +2,7 @@
 name = "tatsumaki"
 main = "src/index.ts"
 compatibility_date = "2025-03-05"
-compatibility_flags = ["global_fetch_strictly_public"]
+compatibility_flags = ["global_fetch_strictly_public", "nodejs_compat"]
 keep_vars = true
 
 [observability]

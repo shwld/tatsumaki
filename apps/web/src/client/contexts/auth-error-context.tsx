@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useSignInMethods } from "../hooks/use-sign-in-methods";
 import { saveReturnTo } from "../lib/api-error";
 
 type AuthErrorState =
@@ -61,6 +62,9 @@ export function useAuthError(): AuthErrorContextValue {
 }
 
 function SessionExpiredBanner() {
+  const loginPath = useSignInMethods().includes("access")
+    ? "/cdn-cgi/access/login"
+    : "/login";
   return (
     <div
       role="alert"
@@ -69,7 +73,7 @@ function SessionExpiredBanner() {
       <p>
         Your session has expired. Please{" "}
         <a
-          href="/cdn-cgi/access/login"
+          href={loginPath}
           className="font-semibold underline hover:text-amber-900"
         >
           log in again

@@ -9,3 +9,9 @@ ACCESS_TEAM_DOMAIN=
 ARTIFACT_CONTENT_SIGNING_KEY=
 # Optional: the previous key, kept only while rotating ARTIFACT_CONTENT_SIGNING_KEY.
 ARTIFACT_CONTENT_SIGNING_KEY_PREVIOUS=
+
+# Signing key for tatsumaki own sessions (ADR-0023; any long random string, 32+ chars).
+# Without it only Cloudflare Access sign-in works.
+AUTH_SECRET=
+# Access JWTs are accepted unless this is "false".
+ACCESS_SIGN_IN=

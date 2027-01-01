@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import { LoginScreen } from "./login-screen";
 
 describe("LoginScreen", () => {
@@ -38,5 +38,15 @@ describe("LoginScreen", () => {
     expect(
       screen.getByRole("link", { name: "パスワードリセットを開始する" }),
     ).toHaveAttribute("href", "/cdn-cgi/access/login");
+  });
+
+  it("hides the Access links when the server does not offer Access", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ methods: [] }));
+    render(<LoginScreen />);
+    await waitFor(() => expect(screen.queryByRole("link")).toBeNull());
+    expect(fetchSpy).toHaveBeenCalledWith("/api/identity/methods");
+    fetchSpy.mockRestore();
   });
 });

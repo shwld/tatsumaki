@@ -78,7 +78,7 @@ describe("Layout", () => {
     ).toHaveAttribute("href", "/install");
     expect(
       screen.getByRole("menuitem", { name: "ログアウト" }),
-    ).toHaveAttribute("href", "/cdn-cgi/access/logout");
+    ).toHaveAttribute("href", "/logout");
   });
 
   it("hides user section when not authenticated", async () => {
@@ -290,7 +290,7 @@ describe("Layout", () => {
     );
     expect(screen.getByRole("menuitem", { name: "Logout" })).toHaveAttribute(
       "href",
-      "/cdn-cgi/access/logout",
+      "/logout",
     );
   });
 
