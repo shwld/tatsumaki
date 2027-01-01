@@ -1,7 +1,6 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  cookiesOf,
   countRows,
   errorOf,
   GOOGLE_ENV,
