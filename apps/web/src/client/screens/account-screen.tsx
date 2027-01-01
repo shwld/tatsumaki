@@ -10,6 +10,7 @@ import { Avatar } from "../components/avatar";
 import { ProjectSection } from "../components/project-section";
 import { Button, buttonClassName } from "../components/ui/button";
 import { UsageStatusSection } from "../components/usage-status-section";
+import { GoogleLinkRow } from "../components/google-link-row";
 import { DeleteAccountDialog } from "../components/delete-account-dialog";
 import {
   LoadingSkeleton,
@@ -393,6 +394,7 @@ export function AccountScreen() {
                       再認証して変更
                     </a>
                   </div>
+                  <GoogleLinkRow />
                 </section>
               ) : null}
 

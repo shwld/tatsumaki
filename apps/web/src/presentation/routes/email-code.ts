@@ -25,6 +25,8 @@ const VERIFY_ERRORS: Record<string, string> = {
   TOO_MANY_ATTEMPTS: "too_many_attempts",
   signup_not_allowed: "signup_not_allowed",
   google_account: "google_account",
+  account_ambiguous: "account_ambiguous",
+  link_required: "link_required",
 };
 
 /** メールのコードでのログイン。認証の前に呼ぶ。 */

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Env } from "../../index";
 import { ACCESS_LOGOUT_PATH } from "../cloudflare-access";
 import { hasSessionCookie } from "../middleware/current-user";
+import { isFromAnotherSite } from "../lib/is-from-another-site";
 import { safeReturnTo } from "../lib/safe-return-to";
 import {
   authFor,
@@ -11,11 +12,13 @@ import {
 } from "../sign-in-config";
 import { devLoginRoute } from "./dev-login";
 import { emailCodeRoute } from "./email-code";
+import { linkGoogleRoute } from "./link-google";
 
 /** ログイン画面が出す手段と、自前のログインの入口。認証の前に呼ぶ。 */
 export const signInRoute = new Hono<Env>()
   .route("/dev-login", devLoginRoute)
   .route("/email-code", emailCodeRoute)
+  .route("/link-google", linkGoogleRoute)
   .get("/methods", (c) =>
     c.json({
       methods: [
@@ -60,11 +63,6 @@ export const signInRoute = new Hono<Env>()
     if (!auth || !googleClient(c.env)) return c.notFound();
     return auth.handler(c.req.raw);
   });
-
-function isFromAnotherSite(request: Request): boolean {
-  const site = request.headers.get("sec-fetch-site");
-  return site !== null && site !== "same-origin" && site !== "none";
-}
 
 /** 画面のリンクから開くログアウト。自前のセッションを消してから Access へ送る。 */
 export const logoutRoute = new Hono<Env>().get("/", async (c) => {

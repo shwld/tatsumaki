@@ -32,6 +32,7 @@
 - `docs/desktop-app.md` | [link](desktop-app.md) | 責務: Desktop アプリの実行/設計方針 | Load when: desktop 実装・運用を変更するとき | 更新責任: Desktop 機能の実装者
 - `docs/local-cloudflare-access-setup.md` | [link](local-cloudflare-access-setup.md) | 責務: ローカル Cloudflare Access 設定 | Load when: Access 連携や tunnel を扱うとき | 更新責任: Web 運用担当
 - `docs/hosted-access-rollout.md` | [link](hosted-access-rollout.md) | 責務: 公式ホスト版の Access 自由登録構成・バイパス確認・ロールバック | Load when: 本番の Access ポリシーや Turnstile 設定を変更するとき | 更新責任: Web 運用担当
+- `docs/login-migration.md` | [link](login-migration.md) | 責務: Cloudflare Access から自前のログインへの移行手順(結び付け・状況確認・切り替え・戻し方) | Load when: 利用者をログインに結び付ける、または Access の受け付けを切るとき | 更新責任: Web 運用担当 | 最終更新日: 2027-01-01
 - `docs/project-recovery-runbook.md` | [link](project-recovery-runbook.md) | 責務: 公式ホスト版の未完了の作成・削除要求の調査手順 | Load when: 作成の復旧や削除の再試行を扱うとき | 更新責任: Web 運用担当
 - `docs/project-write-gate.md` | [link](project-write-gate.md) | 責務: 利用不可のプロジェクトの書き込み拒否の有効化手順・適用経路・利用者の操作の経路 | Load when: 書き込み経路を追加する、または利用制限や操作の経路を調べるとき | 更新責任: Web 運用担当
 - `docs/pivotal-tracker-ui-specification.ja.md` | [link](pivotal-tracker-ui-specification.ja.md) | 責務: PivotalTracker 準拠 UI 仕様 | Load when: story UI/UX を変更するとき | 更新責任: Product/UI オーナー

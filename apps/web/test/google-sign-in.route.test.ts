@@ -1,131 +1,31 @@
 import { env } from "cloudflare:test";
-import { SignJWT, exportJWK, generateKeyPair, type JWK } from "jose";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
-import worker from "../src/index";
+  cookiesOf,
+  countRows,
+  errorOf,
+  GOOGLE_ENV,
+  mockGoogle,
+  ORIGIN,
+  request,
+  returnFromGoogle,
+  sessionCookie,
+} from "./helpers/google";
 import { resetDatabase } from "./helpers/db";
-
-const ORIGIN = "https://localhost";
-const CLIENT_ID = "test-google-client";
-
-const GOOGLE_ENV = {
-  AUTH_METHODS: "google",
-  GOOGLE_CLIENT_ID: CLIENT_ID,
-  GOOGLE_CLIENT_SECRET: "test-google-value",
-  AUTH_ALLOWED_EMAILS: "@allowed.example",
-};
-
-let privateKey: CryptoKey;
-let publicJwk: JWK;
-let profile: Record<string, unknown>;
-
-beforeAll(async () => {
-  const pair = await generateKeyPair("RS256", { extractable: true });
-  privateKey = pair.privateKey;
-  publicJwk = {
-    ...(await exportJWK(pair.publicKey)),
-    kid: "google-test",
-    alg: "RS256",
-  };
-});
-
-/** Google の token endpoint と公開鍵を差し替える。 */
-const mockGoogle = () =>
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-    const url = input instanceof Request ? input.url : String(input);
-    if (url.startsWith("https://oauth2.googleapis.com/token")) {
-      const idToken = await new SignJWT(profile)
-        .setProtectedHeader({ alg: "RS256", kid: "google-test" })
-        .setIssuer("https://accounts.google.com")
-        .setAudience(CLIENT_ID)
-        .setIssuedAt()
-        .setExpirationTime("5m")
-        .sign(privateKey);
-      return Response.json({
-        access_token: "google-access",
-        refresh_token: "google-refresh",
-        id_token: idToken,
-        token_type: "Bearer",
-        expires_in: 3600,
-      });
-    }
-    if (url.startsWith("https://www.googleapis.com/oauth2/v3/certs")) {
-      return Response.json({ keys: [publicJwk] });
-    }
-    throw new Error(`unexpected request: ${url}`);
-  });
-
-const request = (
-  path: string,
-  init: RequestInit = {},
-  overrides: Record<string, string> = GOOGLE_ENV,
-) =>
-  worker.fetch(
-    new Request(`${ORIGIN}${path}`, { redirect: "manual", ...init }),
-    { ...env, ...overrides } as never,
-    { waitUntil() {}, passThroughOnException() {} } as never,
-  );
-
-const cookiesOf = (response: Response) =>
-  response.headers
-    .getSetCookie()
-    .map((value) => value.split(";")[0])
-    .join("; ");
 
 /** ログインを始めて、Google から戻ってきた応答を返す。 */
 async function signInWithGoogle(
   claims: Record<string, unknown>,
   { returnTo = "", overrides = GOOGLE_ENV as Record<string, string> } = {},
 ) {
-  profile = {
-    sub: "google-sub-1",
-    name: "New Person",
-    email: "person@allowed.example",
-    email_verified: true,
-    // Workspace のアカウント。
-    hd: "allowed.example",
-    ...claims,
-  };
   const start = await request(
     `/api/identity/google${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`,
     {},
     overrides,
   );
   expect(start.status).toBe(302);
-  const state = new URL(start.headers.get("location") ?? "").searchParams.get(
-    "state",
-  );
-  return request(
-    `/api/identity/callback/google?code=code&state=${state}`,
-    { headers: { cookie: cookiesOf(start) } },
-    overrides,
-  );
+  return returnFromGoogle(start, claims, { overrides });
 }
-
-const sessionCookie = (response: Response) =>
-  response.headers
-    .getSetCookie()
-    .find((value) => value.startsWith("__Host-tm_session="))
-    ?.split(";")[0];
-
-const countRows = async (table: string) =>
-  (
-    await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{
-      n: number;
-    }>()
-  )?.n;
-
-const errorOf = (response: Response) =>
-  new URL(response.headers.get("location") ?? "", ORIGIN).searchParams.get(
-    "error",
-  );
 
 describe("Google sign-in", () => {
   let google: ReturnType<typeof mockGoogle>;

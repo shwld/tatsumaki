@@ -1,32 +1,3 @@
-import type { BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthEndpoint } from "better-auth/api";
-import { setSessionCookie } from "better-auth/cookies";
-import { z } from "zod";
-
-/**
- * 開発用ログインのセッション発行。auth.api からだけ呼べて、HTTP には出ない。
- */
-export const devSessionPlugin = () =>
-  ({
-    id: "dev-session",
-    endpoints: {
-      createDevSession: createAuthEndpoint.serverOnly(
-        { method: "POST", body: z.object({ userId: z.string() }) },
-        async (ctx) => {
-          const user = await ctx.context.internalAdapter.findUserById(
-            ctx.body.userId,
-          );
-          if (!user) throw new APIError("NOT_FOUND");
-          const session = await ctx.context.internalAdapter.createSession(
-            user.id,
-          );
-          await setSessionCookie(ctx, { session, user });
-          return ctx.json({ ok: true });
-        },
-      ),
-    },
-  }) satisfies BetterAuthPlugin;
-
 /**
  * そのメールの利用者の ID を返す。無ければ作る。開発中のデータを引き継ぐため、
  * fixedId の利用者がいればメールが違ってもその ID を使い、次に users の同じ

@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from "hono";
 import type { Bindings, Env } from "../../index";
 import { SESSION_COOKIE_NAME } from "../../infrastructure/auth/better-auth";
+import { D1AccessIdentities } from "../../infrastructure/db/repositories/d1-access-identities";
 import {
   authFor,
   hasOwnSignIn,
@@ -81,7 +82,21 @@ async function readCurrentUser(
   const user = isAccessSignInEnabled(env)
     ? await getCurrentUserFromAccessRequest(request, env)
     : null;
+  if (user?.email) await recordAccessIdentity(env, user.id, user.email);
   return { user, setCookies };
+}
+
+/** 新しいログインへ結び付けるために、Access が証明したメールを残す。 */
+async function recordAccessIdentity(
+  env: Bindings,
+  userId: string,
+  email: string,
+) {
+  try {
+    await new D1AccessIdentities(env.DB).record(userId, email, Date.now());
+  } catch (error) {
+    console.error("Failed to record the Access identity", error);
+  }
 }
 
 export const requireAuth = (
