@@ -476,9 +476,12 @@ describe("AgentDashboardScreen", () => {
     renderScreen();
 
     await screen.findByRole("button", { name: /Which color\?/ });
-    // The line of the decision, then the one of the project list.
-    expect(screen.getAllByTitle(name)[0]).toHaveTextContent(name);
-    expect(screen.getAllByText("uction")).toHaveLength(2);
+    // The end is a part of its own, which is never cut.
+    expect(screen.getByText("uction")).toHaveClass("shrink-0");
+    expect(screen.getByText("uction").parentElement).toHaveAttribute(
+      "title",
+      name,
+    );
   });
 
   it("shows the answered lines when none waits", async () => {
