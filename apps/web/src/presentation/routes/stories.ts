@@ -603,29 +603,27 @@ storiesRoute.patch("/projects/:projectId/stories/:storyNumber", async (c) => {
 
   const repository = new D1StoryRepository(c.env.DB);
   const projectRepository = new D1ProjectRepository(c.env.DB);
-  const projectResult = await projectRepository.findById(projectId);
-  if (projectResult.isErr()) {
-    return c.json({ error: "Failed to load project" }, 500);
+  // Only an estimate needs the project; membership already proves it exists.
+  let allowedStoryPoints: number[] | undefined;
+  if (parsed.value.storyPoint !== undefined) {
+    const projectResult = await projectRepository.findById(projectId);
+    if (projectResult.isErr()) {
+      return c.json({ error: "Failed to load project" }, 500);
+    }
+    if (!projectResult.value) {
+      return c.json({ error: "Project not found" }, 404);
+    }
+    allowedStoryPoints = getPointScale(
+      projectResult.value.pointScaleType,
+      projectResult.value.customPointScale,
+    );
   }
-  if (!projectResult.value) {
-    return c.json({ error: "Project not found" }, 404);
-  }
-  const allowedStoryPoints = getPointScale(
-    projectResult.value.pointScaleType,
-    projectResult.value.customPointScale,
-  );
   const storyNumber = parseStoryNumberReference(c.req.param("storyNumber"));
   if (storyNumber === null) {
     return c.json({ error: "Story not found" }, 404);
   }
-  const beforeStoryResult = await repository.findByStoryNumber(
-    projectId,
-    storyNumber,
-  );
-  if (beforeStoryResult.isErr()) {
-    return c.json({ error: "Failed to fetch story" }, 500);
-  }
-  if (!beforeStoryResult.value) {
+  const storyId = await repository.findIdByStoryNumber(projectId, storyNumber);
+  if (!storyId) {
     return c.json({ error: "Story not found" }, 404);
   }
   const activityRepository = new D1StoryActivityRepository(
@@ -642,7 +640,7 @@ storiesRoute.patch("/projects/:projectId/stories/:storyNumber", async (c) => {
         name: c.get("currentUser").email ?? c.get("currentUser").id,
       },
       projectId,
-      id: beforeStoryResult.value.id,
+      id: storyId,
       allowedStoryPoints,
       ...parsed.value,
       viaWebApp: true,

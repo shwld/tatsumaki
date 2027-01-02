@@ -30,11 +30,9 @@ export async function resolveStoryIdByNumber(
   if (storyNumber === null) {
     return null;
   }
-  const found = await repository.findByStoryNumber(projectId, storyNumber);
-  if (found.isErr() || !found.value) {
-    return null;
-  }
-  return found.value.id;
+  return repository
+    .findIdByStoryNumber(projectId, storyNumber)
+    .catch(() => null);
 }
 
 export async function parseJsonBody(c: Context<Env>) {
@@ -61,19 +59,6 @@ export async function handleCliStoryUpdate(
 
   const storyRepository = new D1StoryRepository(c.env.DB);
   const projectRepository = new D1ProjectRepository(c.env.DB);
-  const projectResult = await projectRepository.findById(projectId);
-  if (projectResult.isErr()) {
-    return c.json({ error: "Failed to load project" }, 500);
-  }
-  if (!projectResult.value) {
-    return c.json({ error: "Project not found" }, 404);
-  }
-
-  const allowedStoryPoints = getPointScale(
-    projectResult.value.pointScaleType,
-    projectResult.value.customPointScale,
-  );
-
   const resolvedStoryId = await resolveStoryIdByNumber(
     storyRepository,
     projectId,
@@ -90,6 +75,22 @@ export async function handleCliStoryUpdate(
   const parsed = parseUpdateStoryRequest(payload);
   if (!parsed.ok) {
     return c.json({ error: parsed.message }, 400);
+  }
+
+  // Only an estimate needs the project; membership already proves it exists.
+  let allowedStoryPoints: number[] | undefined;
+  if (parsed.value.storyPoint !== undefined) {
+    const projectResult = await projectRepository.findById(projectId);
+    if (projectResult.isErr()) {
+      return c.json({ error: "Failed to load project" }, 500);
+    }
+    if (!projectResult.value) {
+      return c.json({ error: "Project not found" }, 404);
+    }
+    allowedStoryPoints = getPointScale(
+      projectResult.value.pointScaleType,
+      projectResult.value.customPointScale,
+    );
   }
 
   const reviewUrlFields = parseReviewUrlFields(payload);

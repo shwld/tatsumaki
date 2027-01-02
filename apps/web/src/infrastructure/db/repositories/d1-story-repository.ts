@@ -1,3 +1,4 @@
+import { storyDecisionsTable } from "../schema/story-decisions";
 import { projectsTable } from "../schema/projects";
 import type { AcceptancePolicy } from "../../../domain/entities/project";
 import {
@@ -1029,57 +1030,145 @@ export class D1StoryRepository implements StoryRepository {
     );
   }
 
-  private async findByIdWithRelations(
-    projectId: string,
-    id: string,
-  ): Promise<Story | null> {
-    const row = await this.db
-      .select()
-      .from(storiesTable)
-      .where(
-        and(eq(storiesTable.projectId, projectId), eq(storiesTable.id, id)),
-      )
-      .get();
+  /**
+   * Everything one story is made of, as statements so that a read is a single
+   * round trip, alone or at the end of the batch that wrote the story.
+   * `storyId` may be a subquery, so that no lookup has to come first.
+   */
+  private storyReadStatements(projectId: string, storyId: string | SQL) {
+    const related = sql`(select ${storyBlockersTable.blockingStoryId} from ${storyBlockersTable} where ${storyBlockersTable.blockedStoryId} = ${storyId} union select ${storyBlockersTable.blockedStoryId} from ${storyBlockersTable} where ${storyBlockersTable.blockingStoryId} = ${storyId})`;
+    return [
+      this.db
+        .select()
+        .from(storiesTable)
+        .where(
+          and(
+            eq(storiesTable.projectId, projectId),
+            eq(storiesTable.id, storyId),
+          ),
+        ),
+      this.db
+        .select({
+          storyId: storyOwnersTable.storyId,
+          userId: storyOwnersTable.userId,
+        })
+        .from(storyOwnersTable)
+        .where(eq(storyOwnersTable.storyId, storyId))
+        .orderBy(asc(storyOwnersTable.userId)),
+      this.db
+        .select({
+          storyId: storyLabelsTable.storyId,
+          labelId: projectLabelsTable.id,
+          name: projectLabelsTable.name,
+        })
+        .from(storyLabelsTable)
+        .innerJoin(
+          projectLabelsTable,
+          eq(projectLabelsTable.id, storyLabelsTable.labelId),
+        )
+        .where(eq(storyLabelsTable.storyId, storyId))
+        .orderBy(asc(projectLabelsTable.name)),
+      this.db
+        .select({
+          storyId: storyReviewUrlsTable.storyId,
+          type: storyReviewUrlsTable.type,
+          url: storyReviewUrlsTable.url,
+        })
+        .from(storyReviewUrlsTable)
+        .where(eq(storyReviewUrlsTable.storyId, storyId))
+        .orderBy(sql`rowid`),
+      this.db
+        .select()
+        .from(storyBlockersTable)
+        .where(
+          or(
+            eq(storyBlockersTable.blockingStoryId, storyId),
+            eq(storyBlockersTable.blockedStoryId, storyId),
+          ),
+        ),
+      this.db
+        .select({
+          id: storiesTable.id,
+          storyNumber: storiesTable.storyNumber,
+          title: storiesTable.title,
+          status: storiesTable.status,
+        })
+        .from(storiesTable)
+        .where(
+          and(
+            eq(storiesTable.projectId, projectId),
+            isNull(storiesTable.archivedAt),
+            or(
+              eq(storiesTable.id, storyId),
+              sql`${storiesTable.id} in ${related}`,
+            ),
+          ),
+        ),
+      this.db
+        .select({ storyId: storyDecisionsTable.storyId })
+        .from(storyDecisionsTable)
+        .where(
+          and(
+            eq(storyDecisionsTable.storyId, storyId),
+            eq(storyDecisionsTable.status, "open"),
+          ),
+        )
+        .limit(1),
+    ] as const;
+  }
 
+  /** Builds the story from the results of `storyReadStatements`. */
+  private toStoryWithRelations(results: readonly unknown[]): Story | null {
+    const [rows, owners, labels, reviewUrls, blockers, related, awaiting] =
+      results as [
+        StoryRow[],
+        { storyId: string; userId: string }[],
+        { storyId: string; labelId: string; name: string }[],
+        { storyId: string; type: string; url: string }[],
+        StoryBlockerRow[],
+        Parameters<typeof toStoryRelation>[0][],
+        { storyId: string }[],
+      ];
+    const row = rows[0];
     if (!row) {
       return null;
     }
 
-    const ownerIdsByStoryId = await this.listOwnerIdsByStoryIds([row.id]);
-    const labelsByStoryId = await this.listLabelsByStoryIds([row.id]);
-    const reviewUrlsByStoryId = await this.listReviewUrlsByStoryIds([row.id]);
     const story = toStory(
       row,
-      ownerIdsByStoryId,
-      labelsByStoryId,
-      reviewUrlsByStoryId,
+      new Map([[row.id, owners.map((owner) => owner.userId)]]),
+      new Map([
+        [
+          row.id,
+          labels.map((label) => ({ id: label.labelId, name: label.name })),
+        ],
+      ]),
+      new Map([
+        [
+          row.id,
+          reviewUrls.map((entry) => ({
+            type: entry.type as StoryReviewUrlType,
+            url: entry.url,
+          })),
+        ],
+      ]),
     );
-    const blockerRows = await this.db
-      .select()
-      .from(storyBlockersTable)
-      .where(
-        or(
-          eq(storyBlockersTable.blockingStoryId, id),
-          eq(storyBlockersTable.blockedStoryId, id),
-        ),
-      )
-      .all();
+    const relationByStoryId = new Map(
+      related.map((relation) => [relation.id, toStoryRelation(relation)]),
+    );
+    relationByStoryId.set(row.id, toStoryRelation(story));
+    if (awaiting.length > 0) story.isAwaitingDecision = true;
 
-    const relatedIds = blockerRows.flatMap((blocker) => {
-      return [blocker.blockingStoryId, blocker.blockedStoryId];
-    });
-    const relationByStoryId = await this.findStoryRelationsByIds(projectId, [
-      id,
-      ...relatedIds,
-    ]);
-    relationByStoryId.set(id, toStoryRelation(story));
-    await this.markAwaitingDecisions([story]);
+    return this.attachStoryRelations([story], blockers, relationByStoryId)[0];
+  }
 
-    return this.attachStoryRelations(
-      [story],
-      blockerRows,
-      relationByStoryId,
-    )[0];
+  private async findByIdWithRelations(
+    projectId: string,
+    storyId: string | SQL,
+  ): Promise<Story | null> {
+    return this.toStoryWithRelations(
+      await this.db.batch(this.storyReadStatements(projectId, storyId)),
+    );
   }
 
   private async assertOwnerIdsAreProjectMembers(
@@ -1394,12 +1483,13 @@ export class D1StoryRepository implements StoryRepository {
     return ok(story);
   }
 
-  async findByStoryNumber(
+  /** For callers that only need to name the story, without reading it. */
+  async findIdByStoryNumber(
     projectId: string,
     storyNumber: number,
-  ): Promise<Result<Story | null, StoryRepositoryError>> {
-    const story = await this.db
-      .select()
+  ): Promise<string | null> {
+    const row = await this.db
+      .select({ id: storiesTable.id })
       .from(storiesTable)
       .where(
         and(
@@ -1408,26 +1498,43 @@ export class D1StoryRepository implements StoryRepository {
         ),
       )
       .get();
-    if (!story) {
-      return ok(null);
-    }
-    const withRelations = await this.findByIdWithRelations(projectId, story.id);
-    return ok(withRelations ?? null);
+    return row?.id ?? null;
+  }
+
+  async findByStoryNumber(
+    projectId: string,
+    storyNumber: number,
+  ): Promise<Result<Story | null, StoryRepositoryError>> {
+    const storyId = sql`(select ${storiesTable.id} from ${storiesTable} where ${storiesTable.projectId} = ${projectId} and ${storiesTable.storyNumber} = ${storyNumber})`;
+    return ok(await this.findByIdWithRelations(projectId, storyId));
   }
 
   async update(
     input: UpdateStoryInput,
   ): Promise<Result<Story | null, StoryRepositoryError>> {
-    const current = await this.db
-      .select()
-      .from(storiesTable)
-      .where(
-        and(
-          eq(storiesTable.projectId, input.projectId),
-          eq(storiesTable.id, input.id),
+    const today = todayIso();
+    const [[current], currentIterations] = await this.db.batch([
+      this.db
+        .select()
+        .from(storiesTable)
+        .where(
+          and(
+            eq(storiesTable.projectId, input.projectId),
+            eq(storiesTable.id, input.id),
+          ),
         ),
-      )
-      .get();
+      this.db
+        .select({ id: iterationsTable.id })
+        .from(iterationsTable)
+        .where(
+          and(
+            eq(iterationsTable.projectId, input.projectId),
+            sql`${iterationsTable.startDate} <= ${today}`,
+            sql`${iterationsTable.endDate} > ${today}`,
+          ),
+        )
+        .orderBy(desc(iterationsTable.startDate)),
+    ]);
 
     if (!current) {
       return ok(null);
@@ -1529,21 +1636,7 @@ export class D1StoryRepository implements StoryRepository {
       (CURRENT_PANEL_STATUSES.has(nextStatus) ||
         requiresIterationForStatusChange(prevStatus, nextStatus))
     ) {
-      const today = todayIso();
-      const currentIteration = await this.db
-        .select({ id: iterationsTable.id })
-        .from(iterationsTable)
-        .where(
-          and(
-            eq(iterationsTable.projectId, input.projectId),
-            sql`${iterationsTable.startDate} <= ${today}`,
-            sql`${iterationsTable.endDate} > ${today}`,
-          ),
-        )
-        .orderBy(desc(iterationsTable.startDate))
-        .limit(1)
-        .get();
-      autoAssignedIterationId = currentIteration?.id ?? null;
+      autoAssignedIterationId = currentIterations[0]?.id ?? null;
     }
     let shouldClearIterationId = false;
     if (
@@ -1551,21 +1644,9 @@ export class D1StoryRepository implements StoryRepository {
       BACKLOG_PANEL_STATUSES.has(nextStatus) &&
       current.iterationId !== null
     ) {
-      const today = todayIso();
-      const assignedCurrentIteration = await this.db
-        .select({ id: iterationsTable.id })
-        .from(iterationsTable)
-        .where(
-          and(
-            eq(iterationsTable.projectId, input.projectId),
-            eq(iterationsTable.id, current.iterationId),
-            sql`${iterationsTable.startDate} <= ${today}`,
-            sql`${iterationsTable.endDate} > ${today}`,
-          ),
-        )
-        .limit(1)
-        .get();
-      shouldClearIterationId = !assignedCurrentIteration;
+      shouldClearIterationId = !currentIterations.some(
+        (iteration) => iteration.id === current.iterationId,
+      );
     }
 
     const placement = nextIsIcebox ? undefined : input.placement;
@@ -1752,34 +1833,32 @@ export class D1StoryRepository implements StoryRepository {
           ),
         ]
       : [];
+    // The story is read back in the same transaction as the write.
     const batchStatements: BatchItem<"sqlite">[] = [
       ...preStatements,
       updateQuery,
       ...postStatements,
+      ...this.storyReadStatements(input.projectId, input.id),
     ];
-    let updatedRows: { id: string }[];
-    if (preStatements.length === 0 && postStatements.length === 0) {
-      updatedRows = await updateQuery;
-    } else {
-      try {
-        const results: unknown[] = await this.db.batch(
-          batchStatements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
-        );
-        updatedRows = results[preStatements.length] as { id: string }[];
-        if (reviewUrlStatements.length > 0 && updatedRows.length > 0) {
-          const urlsAt = (index: number) =>
-            (results[index] as { url: string }[]).map((row) => row.url);
-          input.onReviewUrlsWritten?.({
-            before: urlsAt(reviewUrlsBeforeIndex),
-            after: urlsAt(preStatements.length - 1),
-          });
-        }
-      } catch (cause) {
-        if (!placement) throw cause;
-        return err(
-          await this.placementAnchorError(input.projectId, placement, cause),
-        );
-      }
+    let results: unknown[];
+    try {
+      results = await this.db.batch(
+        batchStatements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
+      );
+    } catch (cause) {
+      if (!placement) throw cause;
+      return err(
+        await this.placementAnchorError(input.projectId, placement, cause),
+      );
+    }
+    const updatedRows = results[preStatements.length] as { id: string }[];
+    if (reviewUrlStatements.length > 0 && updatedRows.length > 0) {
+      const urlsAt = (index: number) =>
+        (results[index] as { url: string }[]).map((row) => row.url);
+      input.onReviewUrlsWritten?.({
+        before: urlsAt(reviewUrlsBeforeIndex),
+        after: urlsAt(preStatements.length - 1),
+      });
     }
 
     if (updatedRows.length === 0) {
@@ -1825,7 +1904,9 @@ export class D1StoryRepository implements StoryRepository {
       );
     }
 
-    const updated = await this.findByIdWithRelations(input.projectId, input.id);
+    const updated = this.toStoryWithRelations(
+      results.slice(preStatements.length + 1 + postStatements.length),
+    );
 
     if (!updated) {
       return err(STORY_REPOSITORY_ERROR);
