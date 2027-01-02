@@ -2,6 +2,7 @@ import { err, ok, type Result } from "neverthrow";
 import {
   MAX_PUSH_SUBSCRIPTIONS_PER_USER,
   type PushSubscription,
+  type RegisteredPushSubscription,
 } from "../../../domain/entities/push-subscription";
 import {
   PUSH_SUBSCRIPTION_REPOSITORY_ERROR,
@@ -79,27 +80,18 @@ export class D1PushSubscriptionRepository
     });
   }
 
-  deleteByEndpoint(endpoint: string) {
-    return this.run(async () => {
-      await this.db
-        .prepare("DELETE FROM push_subscriptions WHERE endpoint = ?")
-        .bind(endpoint)
-        .run();
-    });
-  }
-
   listForProjectWriters(projectId: string, userIds: string[]) {
     return this.run(async () => {
       // json_each keeps this one bound parameter, however many members.
       const { results } = await this.db
         .prepare(
-          `SELECT p.endpoint, p.p256dh, p.auth FROM push_subscriptions p
+          `SELECT p.id, p.endpoint, p.p256dh, p.auth FROM push_subscriptions p
            JOIN project_members m ON m.user_id = p.user_id
              AND m.project_id = ? AND m.role <> 'viewer'
            WHERE p.user_id IN (SELECT value FROM json_each(?))`,
         )
         .bind(projectId, JSON.stringify(userIds))
-        .all<PushSubscription>();
+        .all<RegisteredPushSubscription>();
       return results;
     });
   }

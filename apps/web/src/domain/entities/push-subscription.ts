@@ -6,6 +6,9 @@ export type PushSubscription = {
   auth: string;
 };
 
+/** A subscription as registered; registering again gives it a new id. */
+export type RegisteredPushSubscription = PushSubscription & { id: string };
+
 export const MAX_PUSH_SUBSCRIPTIONS_PER_USER = 10;
 
 // The endpoint is a URL sent by the user and fetched by the server, so only

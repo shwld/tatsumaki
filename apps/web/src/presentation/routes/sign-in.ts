@@ -75,7 +75,7 @@ export const logoutRoute = new Hono<Env>().get("/", async (c) => {
   const pushBrowser = readPushBrowser(c);
   if (pushBrowser) {
     const deleted = await new D1PushSubscriptionRepository(c.env.DB).deleteById(
-      pushBrowser,
+      pushBrowser.id,
     );
     if (deleted.isErr()) console.error("Failed to delete a push subscription");
     else forgetPushBrowser(c);

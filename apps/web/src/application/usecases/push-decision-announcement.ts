@@ -40,9 +40,9 @@ export async function pushDecisionAnnouncement(
     found.value.map(async (subscription) => {
       const result = await deps.sender.send(subscription, payload);
       if (result !== "gone") return;
-      const deleted = await deps.subscriptions.deleteByEndpoint(
-        subscription.endpoint,
-      );
+      // By id: the answer is about this registration, and the browser may
+      // have registered again while it was on the way.
+      const deleted = await deps.subscriptions.deleteById(subscription.id);
       if (deleted.isErr()) {
         console.error("Failed to delete a push subscription");
       }

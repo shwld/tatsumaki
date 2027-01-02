@@ -36,12 +36,10 @@ pushSubscriptionsRoute.put(BASE, async (c) => {
   }
   const subscription = parsePushSubscription(await readJson(c));
   if (subscription.isErr()) return c.json({ error: subscription.error }, 400);
-  const saved = await repositoryOf(c).save(
-    c.get("currentUser").id,
-    subscription.value,
-  );
+  const userId = c.get("currentUser").id;
+  const saved = await repositoryOf(c).save(userId, subscription.value);
   if (saved.isErr()) return failed(c);
-  rememberPushBrowser(c, saved.value);
+  rememberPushBrowser(c, saved.value, userId);
   return c.body(null, 204);
 });
 

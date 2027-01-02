@@ -17,6 +17,7 @@ import { ensureIterationsForAllProjects } from "./presentation/scheduled/ensure-
 import { captureActorChannel } from "./presentation/middleware/actor-origin";
 import { mcpAgentName } from "./presentation/mcp-agent-name";
 import { healthRoute } from "./presentation/routes/health";
+import { releaseOthersPushBrowser } from "./presentation/middleware/release-push-browser";
 import { projectsRoute } from "./presentation/routes/projects";
 import { storiesRoute } from "./presentation/routes/stories";
 import { projectLabelsRoute } from "./presentation/routes/project-labels";
@@ -187,6 +188,7 @@ protectedApi.use("*", captureActorChannel("web"));
 protectedApi.use("*", rejectCrossOriginWrites());
 protectedApi.use("*", devAuth());
 protectedApi.use("*", requireAuth());
+protectedApi.use("*", releaseOthersPushBrowser());
 protectedApi.use("/onboarding", rejectBlockedUser());
 protectedApi.route("/", onboardingRoute);
 protectedApi.use("*", requireAppEntitlement());

@@ -38,6 +38,7 @@ describe("Web Push for decisions", () => {
   let userId: string;
   const pushed: Request[] = [];
   let pushStatus: Record<string, number> = {};
+  let whileSending: () => Promise<unknown> = async () => {};
 
   const endpoint = (name: string) =>
     `https://fcm.googleapis.com/fcm/send/${name}`;
@@ -73,6 +74,12 @@ describe("Web Push for decisions", () => {
     await Promise.all(deferred);
     return response;
   }
+
+  /** The signed-in headers of the test user, with one more cookie. */
+  const signedInWith = async (cookie: string) => {
+    const headers = await createAuthHeaders();
+    return { ...headers, cookie: `${headers.cookie}; ${cookie}` };
+  };
 
   const subscribe = (name: string) =>
     call(PATH, "PUT", { endpoint: endpoint(name), keys: browserKeys });
@@ -134,6 +141,7 @@ describe("Web Push for decisions", () => {
     };
     pushed.length = 0;
     pushStatus = {};
+    whileSending = async () => {};
     const realFetch = globalThis.fetch;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const request = new Request(input, init);
@@ -141,6 +149,7 @@ describe("Web Push for decisions", () => {
         return realFetch(input, init);
       }
       pushed.push(request);
+      await whileSending();
       const status = pushStatus[request.url] ?? 201;
       if (status === 0) throw new TypeError("network");
       return new Response(null, { status });
@@ -167,7 +176,7 @@ describe("Web Push for decisions", () => {
   it("registers, reports and removes only one's own browser", async () => {
     const saved = await subscribe("mine");
     expect(saved.status).toBe(204);
-    expect(saved.headers.get("set-cookie")).toContain("Path=/logout");
+    expect(saved.headers.get("set-cookie")).toContain("HttpOnly");
     const status = async (name: string) =>
       (
         await call(`${PATH}/status`, "POST", { endpoint: endpoint(name) })
@@ -306,6 +315,46 @@ describe("Web Push for decisions", () => {
     await call("/logout", "GET", undefined, { headers: { cookie } });
 
     expect(await stored()).toEqual([]);
+  });
+
+  it("drops a browser where someone else turns out to be signed in", async () => {
+    await addMember("earlier", "member");
+    await subscribe("mine");
+    const { id } = (await env.DB.prepare(
+      "SELECT id FROM push_subscriptions WHERE user_id = 'earlier'",
+    ).first<{ id: string }>())!;
+
+    const response = await call("/api/auth/me", "GET", undefined, {
+      headers: await signedInWith(`push_browser=${id}.earlier`),
+    });
+
+    expect(response.headers.get("set-cookie")).toContain("push_browser=;");
+    expect((await stored()).map((row) => row.user_id)).toEqual([userId]);
+  });
+
+  it("keeps one's own browser on the next request", async () => {
+    const saved = await subscribe("mine");
+    const cookie = saved.headers.get("set-cookie")!.split(";")[0]!;
+
+    await call("/api/auth/me", "GET", undefined, {
+      headers: await signedInWith(cookie),
+    });
+
+    expect(await stored()).toHaveLength(1);
+  });
+
+  it("keeps a browser that registered again while an old send failed", async () => {
+    await subscribe("mine");
+    pushStatus = { [endpoint("mine")]: 410 };
+    whileSending = () =>
+      new D1PushSubscriptionRepository(env.DB).save(userId, {
+        endpoint: endpoint("mine"),
+        ...browserKeys,
+      });
+
+    await requestByCli();
+
+    expect(await stored()).toHaveLength(1);
   });
 
   it("works as before without the keys", async () => {

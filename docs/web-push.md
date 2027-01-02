@@ -46,5 +46,5 @@ macOS では、システム設定の「通知」でブラウザの通知も許�
 
 - **鍵を入れ替える:** 購読は古い公開鍵に結び付いているので、入れ替えると届かなくなる。利用者はアカウント画面で一度オフにしてオンにし直す。漏えいがなければ入れ替えない。
 - **届かないとき:** Worker のログの `Push service refused a notification`(状態コード付き)と `Failed to send a push notification` を調べる。endpoint と鍵はログに出さない。
-- **消える購読:** 配信サービスが 404 か 410 を返した購読、オフにしたブラウザ、そのブラウザでのログアウト、アカウントの削除。1 人あたり新しい 10 件まで残す。
+- **消える購読:** 配信サービスが 404 か 410 を返した購読、オフにしたブラウザ、そのブラウザでのログアウト、同じブラウザで別の利用者がログインしたとき、アカウントの削除。1 人あたり新しい 10 件まで残す。
 - **受け付ける配信サービス:** Chrome(`fcm.googleapis.com`、非 Stable 版の `jmt17.google.com`)、Firefox(`updates.push.services.mozilla.com`)、Safari(`*.push.apple.com`)、Edge(`*.notify.windows.com`)。増やすときは `apps/web/src/domain/entities/push-subscription.ts` を変える。

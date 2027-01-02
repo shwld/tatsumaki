@@ -2,21 +2,34 @@ import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Env } from "../index";
 
-// Names this browser's subscription, so that logging out can delete it without
-// the page's help. Sent to /logout only.
+// Names this browser's subscription and its owner, so that the server can drop
+// it on logout, or when someone else turns out to be signed in here, without
+// the page's help.
 const NAME = "push_browser";
 const OPTIONS = {
-  path: "/logout",
+  path: "/",
   httpOnly: true,
   secure: true,
   sameSite: "Lax",
 } as const;
 
-export function rememberPushBrowser(c: Context<Env>, id: string) {
-  setCookie(c, NAME, id, { ...OPTIONS, maxAge: 400 * 24 * 60 * 60 });
+export function rememberPushBrowser(
+  c: Context<Env>,
+  id: string,
+  userId: string,
+) {
+  setCookie(c, NAME, `${id}.${userId}`, {
+    ...OPTIONS,
+    maxAge: 400 * 24 * 60 * 60,
+  });
 }
 
-export const readPushBrowser = (c: Context<Env>) => getCookie(c, NAME);
+export function readPushBrowser(c: Context<Env>) {
+  const value = getCookie(c, NAME);
+  const dot = value?.indexOf(".") ?? -1;
+  if (!value || dot < 1) return null;
+  return { id: value.slice(0, dot), userId: value.slice(dot + 1) };
+}
 
 export function forgetPushBrowser(c: Context<Env>) {
   deleteCookie(c, NAME, OPTIONS);

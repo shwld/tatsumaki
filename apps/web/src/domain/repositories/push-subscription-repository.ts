@@ -1,5 +1,8 @@
 import type { Result } from "neverthrow";
-import type { PushSubscription } from "../entities/push-subscription";
+import type {
+  PushSubscription,
+  RegisteredPushSubscription,
+} from "../entities/push-subscription";
 
 export const PUSH_SUBSCRIPTION_REPOSITORY_ERROR =
   "PUSH_SUBSCRIPTION_REPOSITORY_ERROR" as const;
@@ -18,7 +21,6 @@ export interface PushSubscriptionRepository {
   /** Removes only the user's own subscription. */
   deleteOwn(userId: string, endpoint: string): Outcome<void>;
   deleteById(id: string): Outcome<void>;
-  deleteByEndpoint(endpoint: string): Outcome<void>;
   /**
    * The subscriptions of those `userIds` who are members of the project with a
    * role other than viewer at the time of the call.
@@ -26,5 +28,5 @@ export interface PushSubscriptionRepository {
   listForProjectWriters(
     projectId: string,
     userIds: string[],
-  ): Outcome<PushSubscription[]>;
+  ): Outcome<RegisteredPushSubscription[]>;
 }
