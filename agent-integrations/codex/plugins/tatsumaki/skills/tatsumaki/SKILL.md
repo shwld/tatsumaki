@@ -60,6 +60,18 @@ If `tm` is missing, tell the user that the supported install path is downloading
 
 When you open a pull request for a story, link it with `tm story update --project <project> <story-number> --add-review-url <pull request URL>`. It can go in the same update as other changes to the story.
 
+## Accepting Stories
+
+A project can let only people accept its stories. Before you accept one, read the setting:
+
+```bash
+tm --json project get <project>
+```
+
+When `project.acceptancePolicy` is `humans_only`, move the story no further than `Delivered`, then stop and report that it is waiting for a person to accept it in the Web. Otherwise accepting follows the [Write Workflow](#write-workflow).
+
+If an accept is refused for this reason, treat it the same way. The refusal is a 403: the API code is `ACCEPTANCE_REQUIRES_HUMAN`, but `tm` does not print the code and may only say `Unauthorized`. So when an accept fails like that, check `acceptancePolicy` before you treat it as a login problem. Do not retry it, and do not accept the story another way, such as through a browser or with different credentials.
+
 ## Decisions
 
 A decision asks a person to choose something about a story. The person answers it as a form in the Web; an agent cannot answer one. Its status is `open`, `answered`, `acknowledged` (an agent received the answer), or `cancelled`.

@@ -828,7 +828,7 @@ function createMcpServer({
       title: "Update Story Status",
       annotations: writeToolAnnotations,
       description:
-        "Update a story status in a tatsumaki project. Identify the story by storyId or storyNumber. Returns the updated story.",
+        "Update a story status in a tatsumaki project. Identify the story by storyId or storyNumber. When the project's acceptancePolicy is humans_only (see get_project), stop at Delivered and report that the story is waiting for a person to accept it in the web app; setting Accepted is refused with ACCEPTANCE_REQUIRES_HUMAN, so do not retry or accept it another way. Returns the updated story.",
       inputSchema: z
         .object({
           projectId: z.string().min(1).describe("The project ID"),
