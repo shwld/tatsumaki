@@ -255,6 +255,8 @@ export async function updateStory(
     notificationRepository?: NotificationRepository;
     projectRepository?: Pick<ProjectRepository, "listMembers">;
   },
+  /** The story as the previous step of a longer change just left it. */
+  known?: Story,
 ): Promise<Result<Story, UpdateStoryError>> {
   const hasUpdates =
     input.title !== undefined ||
@@ -276,7 +278,9 @@ export async function updateStory(
     return err(NO_STORY_FIELDS_TO_UPDATE_ERROR);
   }
 
-  const currentResult = await repository.findById(input.projectId, input.id);
+  const currentResult = known
+    ? ok(known)
+    : await repository.findById(input.projectId, input.id);
   if (currentResult.isErr()) {
     return err(currentResult.error);
   }
@@ -378,6 +382,7 @@ export async function updateStory(
       activityRepository,
       { ...input, status: firstStatus, stepOfAgentAccept: agentAccepts },
       options,
+      currentResult.value,
     );
     for (const nextStatus of restStatuses) {
       if (stepResult.isErr()) {
@@ -395,6 +400,7 @@ export async function updateStory(
           stepOfAgentAccept: agentAccepts,
         },
         options,
+        stepResult.value,
       );
     }
     return stepResult;

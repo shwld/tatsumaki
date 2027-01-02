@@ -73,18 +73,12 @@ export async function resolveMcpStoryId(
       message: `Invalid ${fields.number}. Use a positive integer or a string such as "42" or "#42".`,
     };
   }
-  const found = await repository.findByStoryNumber(projectId, num);
-  if (found.isErr()) {
-    return {
-      ok: false,
-      message: `Failed to resolve story: ${found.error}`,
-    };
-  }
-  if (!found.value) {
+  const found = await repository.findIdByStoryNumber(projectId, num);
+  if (!found) {
     return {
       ok: false,
       message: `Story not found for storyNumber ${num}.`,
     };
   }
-  return { ok: true, storyId: found.value.id };
+  return { ok: true, storyId: found };
 }
