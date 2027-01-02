@@ -207,9 +207,12 @@ function DecisionSection({
                   </p>
                 }
                 summaryHeader={
-                  <p className="flex min-w-0 items-center gap-x-2 text-xs text-gray-600 sm:max-w-[40%]">
-                    <span className="max-w-24 shrink-0 truncate">
-                      {project?.name}
+                  <p className="flex min-w-0 items-center gap-x-2 text-xs text-gray-600 sm:max-w-[45%]">
+                    <span
+                      title={project?.name}
+                      className="flex w-28 shrink-0 md:w-40"
+                    >
+                      <ProjectName name={project?.name ?? ""} />
                     </span>
                     <Link
                       to={storyPath}

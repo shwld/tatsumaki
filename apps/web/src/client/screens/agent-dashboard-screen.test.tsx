@@ -449,6 +449,38 @@ describe("AgentDashboardScreen", () => {
     );
   });
 
+  it("keeps the end of a long project name in an answered line", async () => {
+    const name = "revelup-cardgame-production";
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({
+        ...DASHBOARD,
+        projects: [{ id: "own", name, role: "owner", counts }],
+        stories: [],
+        decisions: [
+          {
+            number: 1,
+            projectId: "own",
+            storyId: "story-3",
+            storyNumber: 3,
+            storyTitle: "Story 3",
+            status: "answered",
+            question: "Which color?",
+            context: "",
+            components: [],
+            answer: { values: {} },
+            createdAt: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+      }),
+    );
+    renderScreen();
+
+    await screen.findByRole("button", { name: /Which color\?/ });
+    // The line of the decision, then the one of the project list.
+    expect(screen.getAllByTitle(name)[0]).toHaveTextContent(name);
+    expect(screen.getAllByText("uction")).toHaveLength(2);
+  });
+
   it("shows the answered lines when none waits", async () => {
     vi.mocked(fetch).mockResolvedValue(
       Response.json({
