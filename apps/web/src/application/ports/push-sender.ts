@@ -7,7 +7,8 @@ export type PushNotificationPayload = {
   url: string;
   /** Notifications with the same tag replace each other on a device. */
   tag: string;
-  /** Whom it is for, so that a browser can tell who else is signed in. */
+  /** With `userId`, what a browser checks before showing the details. */
+  projectId: string;
   userId: string;
 };
 

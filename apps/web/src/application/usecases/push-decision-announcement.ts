@@ -28,6 +28,7 @@ export async function pushDecisionAnnouncement(
   }
   const heading = `#${storyNumber} ${announcement.storyTitle}`;
   const payload = {
+    projectId,
     title:
       heading.length > TITLE_LIMIT
         ? `${heading.slice(0, TITLE_LIMIT - 1)}…`

@@ -342,10 +342,14 @@ describe("Web Push for decisions", () => {
     expect(await stored()).toEqual([]);
   });
 
-  it("tells the service worker who is signed in", async () => {
-    const response = await call(`${PATH}/viewer`);
+  it("tells the service worker who is signed in and in the project", async () => {
+    const viewer = async (project: string) =>
+      (await call(`${PATH}/viewer?project=${project}`)).json();
 
-    expect(await response.json()).toEqual({ userId });
+    expect(await viewer(projectId)).toEqual({ userId, member: true });
+    expect(await viewer("another")).toEqual({ userId, member: false });
+    const response = await call(`${PATH}/viewer?project=${projectId}`);
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   it("keeps one's own browser on the next request", async () => {
