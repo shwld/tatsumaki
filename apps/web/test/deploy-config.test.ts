@@ -65,6 +65,20 @@ describe("deployment configuration", () => {
     });
   });
 
+  it("places only the hosted Worker near its database", () => {
+    const tracked = readTrackedConfig();
+    const hosted = createDeploymentConfig(tracked, {
+      controlPlaneService: "control-plane-production",
+      d1DatabaseId: "00000000-0000-4000-8000-000000000000",
+      oauthKvNamespaceId: "0".repeat(32),
+    });
+    expect(hosted.placement).toEqual({ region: "aws:ap-northeast-1" });
+    expect(createDeploymentConfig(tracked).placement).toEqual(
+      tracked.placement,
+    );
+    expect(tracked.placement).toBeUndefined();
+  });
+
   it("targets the specified Worker and R2 resources for hosted deployment", () => {
     const result = createDeploymentConfig(readTrackedConfig(), {
       workerName: "example-staging",
@@ -123,6 +137,7 @@ describe("deployment configuration", () => {
     });
     expect(result).toEqual({
       ...base,
+      placement: { region: "aws:ap-northeast-1" },
       vars: {
         ...base.vars,
         ENTITLEMENT_MODE: "control-plane",

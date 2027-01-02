@@ -38,6 +38,13 @@ type DeploymentOverrides = {
   entitlementMode?: string;
 };
 
+/**
+ * The official service's D1 is in APAC, and one request makes several D1 round
+ * trips, so the Worker runs near the database instead of near the visitor.
+ * Self-hosted databases live elsewhere, so this stays out of wrangler.toml.
+ */
+const HOSTED_PLACEMENT_REGION = "aws:ap-northeast-1";
+
 const d1IdSchema = z.string().uuid();
 const kvIdSchema = z.string().regex(/^[a-f0-9]{32}$/);
 const entitlementModes = ["control-plane", "unlimited"];
@@ -150,6 +157,7 @@ export function createDeploymentConfig(
   const hosted = hostedRateLimits(String(config.name));
   return {
     ...config,
+    placement: { region: HOSTED_PLACEMENT_REGION },
     d1_databases: d1Databases,
     kv_namespaces: kvNamespaces,
     vars: {

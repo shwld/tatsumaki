@@ -62,6 +62,8 @@ custom domain は `TATSUMAKI_CUSTOM_DOMAINS` にカンマ区切りで、content 
 cd apps/web && TATSUMAKI_NAME_PREFIX=<PREFIX> CLOUDFLARE_D1_DATABASE_ID=<D1_ID> CLOUDFLARE_OAUTH_KV_NAMESPACE_ID=<KV_ID> cf deploy --mode cf --provision=false
 ```
 
+利用者と D1 が遠くて応答が遅いときは、[Placement](https://developers.cloudflare.com/workers/configuration/placement/) で Worker を D1 の近くで動かせる。`apps/web/cloudflare.config.ts` の `worker` に `placement: { region: "aws:<D1 に近い region>" }` を足して deploy する。
+
 Access を設定するまで URL は誰でも開ける。認証が必要な API は、secret が入るまでエラーになる。deploy の後は、間を空けずに次へ進む。
 
 ### Access
