@@ -90,6 +90,7 @@ import {
 import { D1ProjectApiKeyRepository } from "./infrastructure/db/repositories/d1-project-api-key-repository";
 import { devAuth } from "./presentation/middleware/dev-auth";
 import { rejectCrossOriginWrites } from "./presentation/middleware/same-origin";
+import { serverTiming } from "./presentation/middleware/server-timing";
 import {
   handleConsentDecision,
   renderConsentPage,
@@ -188,6 +189,7 @@ api.route("/identity", signInRoute);
 
 const protectedApi = new Hono<Env>();
 protectedApi.use("*", captureActorChannel("web"));
+protectedApi.use("*", serverTiming());
 protectedApi.use("*", rejectCrossOriginWrites());
 protectedApi.use("*", devAuth());
 protectedApi.use("*", requireAuth());
