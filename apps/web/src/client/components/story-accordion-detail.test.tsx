@@ -192,6 +192,7 @@ describe("StoryAccordionDetail", () => {
     mockViewer.displayName = "Author";
     mockViewer.email = "author@example.com";
     mockProjectBootstrapData.projectLabels = [];
+    mockProjectBootstrapData.memberOptions = [];
     mockStoryDetail.story = null;
   });
 
@@ -509,6 +510,32 @@ describe("StoryAccordionDetail", () => {
 
     expect(screen.getByRole("button", { name: "削除" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "編集" })).toBeInTheDocument();
+  });
+
+  it("shows the member's name on the viewer's own comment saved with another sign-in email", () => {
+    mockProjectBootstrapData.memberOptions = [
+      {
+        id: "github|author",
+        displayName: "Author",
+        avatarUrl: "https://example.com/author.png",
+        gravatarUrl: "",
+      },
+    ];
+    mockedTimeline.push({
+      ...createComment("comment-other-email"),
+      actorName: "another-login@example.com",
+    });
+
+    renderDetail();
+
+    expect(screen.getByText("Author")).toBeInTheDocument();
+    expect(screen.queryByText("不明なユーザー")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("another-login@example.com"),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('img[src="https://example.com/author.png"]'),
+    ).not.toBeNull();
   });
 
   it("hides comment controls when author id differs even after trimming whitespace", () => {

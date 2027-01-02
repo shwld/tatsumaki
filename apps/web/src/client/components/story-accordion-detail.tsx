@@ -1216,9 +1216,6 @@ function StoryAccordionDetailComponent({
                           )}
                           mentionCandidates={memberOptionsResolved}
                           uploadPastedImage={uploadPastedImageToStory}
-                          viewerUserId={viewer?.id ?? null}
-                          viewerEmail={viewer?.email ?? null}
-                          viewerDisplayName={viewer?.displayName ?? null}
                           canMutateComment={
                             !readOnly &&
                             userIdsEqual(viewer?.id, entry.actorUserId)
@@ -1303,9 +1300,6 @@ type CommentItemProps = {
   actorProfile?: ProjectMemberProfile;
   mentionCandidates: ProjectMemberProfile[];
   uploadPastedImage?: (file: File) => Promise<string | null>;
-  viewerUserId: string | null;
-  viewerEmail: string | null;
-  viewerDisplayName: string | null;
   canMutateComment: boolean;
   onSave: (body: string) => void;
   onDelete: () => void;
@@ -1317,9 +1311,6 @@ const CommentItem = memo(function CommentItem({
   actorProfile,
   mentionCandidates,
   uploadPastedImage,
-  viewerUserId,
-  viewerEmail,
-  viewerDisplayName,
   canMutateComment,
   onSave,
   onDelete,
@@ -1328,22 +1319,12 @@ const CommentItem = memo(function CommentItem({
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage === "en" ? "en-US" : "ja-JP";
   const [editing, setEditing] = useState(false);
-  const authorProfile =
-    actorProfile && userIdsEqual(actorProfile.id, comment.actorUserId)
-      ? actorProfile
-      : undefined;
-  const actorLabelMismatch =
-    Boolean(viewerUserId) &&
-    userIdsEqual(comment.actorUserId, viewerUserId) &&
-    comment.actorName !== viewerEmail &&
-    comment.actorName !== viewerUserId &&
-    comment.actorName !== viewerDisplayName;
   return (
     <div className="rounded border border-gray-100 p-2 dark:border-slate-700">
       <div className="mb-1 flex items-center justify-between gap-2">
         <span className="flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-slate-300">
           <ActorLabel
-            member={actorLabelMismatch ? null : authorProfile}
+            member={actorProfile}
             actorName={comment.actorName}
             agentName={comment.agentName}
             apiKeyName={comment.apiKeyName}
