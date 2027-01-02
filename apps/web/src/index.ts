@@ -38,7 +38,10 @@ import { createStoryMapRoutes } from "./presentation/routes/story-maps";
 import { projectHistoryRoute } from "./presentation/routes/project-history";
 import { savedFiltersRoute } from "./presentation/routes/saved-filters";
 import { projectApiKeysRoute } from "./presentation/routes/project-api-keys";
-import { pushSubscriptionsRoute } from "./presentation/routes/push-subscriptions";
+import {
+  pushSubscriptionsRoute,
+  pushViewerRoute,
+} from "./presentation/routes/push-subscriptions";
 import { apiKeyRoute } from "./presentation/routes/api-key";
 import { onboardingRoute } from "./presentation/routes/onboarding";
 import { usageRoute } from "./presentation/routes/usage";
@@ -189,6 +192,8 @@ protectedApi.use("*", rejectCrossOriginWrites());
 protectedApi.use("*", devAuth());
 protectedApi.use("*", requireAuth());
 protectedApi.use("*", releaseOthersPushBrowser());
+// Before the entitlement check: the service worker asks whoever is signed in.
+protectedApi.route("/", pushViewerRoute);
 protectedApi.use("/onboarding", rejectBlockedUser());
 protectedApi.route("/", onboardingRoute);
 protectedApi.use("*", requireAppEntitlement());

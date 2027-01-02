@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { pushBrowserKey } from "../src/domain/entities/push-subscription";
 import { D1PushSubscriptionRepository } from "../src/infrastructure/db/repositories/d1-push-subscription-repository";
 import { issueAccessToken } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
@@ -320,16 +321,31 @@ describe("Web Push for decisions", () => {
   it("drops a browser where someone else turns out to be signed in", async () => {
     await addMember("earlier", "member");
     await subscribe("mine");
-    const { id } = (await env.DB.prepare(
-      "SELECT id FROM push_subscriptions WHERE user_id = 'earlier'",
-    ).first<{ id: string }>())!;
+    const key = await pushBrowserKey(endpoint("earlier"));
 
     const response = await call("/api/auth/me", "GET", undefined, {
-      headers: await signedInWith(`push_browser=${id}.earlier`),
+      headers: await signedInWith(`push_browser=${key}.earlier`),
     });
 
     expect(response.headers.get("set-cookie")).toContain("push_browser=;");
     expect((await stored()).map((row) => row.user_id)).toEqual([userId]);
+  });
+
+  it("releases a browser whose cookie is from an older registration", async () => {
+    const saved = await subscribe("mine");
+    const cookie = saved.headers.get("set-cookie")!.split(";")[0]!;
+    // Registered again (another tab), and that response's cookie got lost.
+    await subscribe("mine");
+
+    await call("/logout", "GET", undefined, { headers: { cookie } });
+
+    expect(await stored()).toEqual([]);
+  });
+
+  it("tells the service worker who is signed in", async () => {
+    const response = await call(`${PATH}/viewer`);
+
+    expect(await response.json()).toEqual({ userId });
   });
 
   it("keeps one's own browser on the next request", async () => {

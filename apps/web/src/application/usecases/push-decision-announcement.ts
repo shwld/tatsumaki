@@ -38,7 +38,10 @@ export async function pushDecisionAnnouncement(
   };
   await Promise.all(
     found.value.map(async (subscription) => {
-      const result = await deps.sender.send(subscription, payload);
+      const result = await deps.sender.send(subscription, {
+        ...payload,
+        userId: subscription.userId,
+      });
       if (result !== "gone") return;
       // By id: the answer is about this registration, and the browser may
       // have registered again while it was on the way.

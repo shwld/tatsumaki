@@ -7,6 +7,8 @@ export type PushNotificationPayload = {
   url: string;
   /** Notifications with the same tag replace each other on a device. */
   tag: string;
+  /** Whom it is for, so that a browser can tell who else is signed in. */
+  userId: string;
 };
 
 /** "gone" means the push service no longer knows the subscription. */

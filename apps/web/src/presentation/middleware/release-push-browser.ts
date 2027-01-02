@@ -14,7 +14,7 @@ export const releaseOthersPushBrowser = (): MiddlewareHandler<Env> => {
     if (browser && browser.userId !== c.get("currentUser").id) {
       const deleted = await new D1PushSubscriptionRepository(
         c.env.DB,
-      ).deleteById(browser.id);
+      ).deleteBrowser(browser.userId, browser.key);
       // The cookie stays on failure, so that the next request tries again.
       if (deleted.isErr()) {
         console.error("Failed to delete a push subscription");

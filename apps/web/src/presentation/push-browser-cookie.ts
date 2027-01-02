@@ -15,10 +15,10 @@ const OPTIONS = {
 
 export function rememberPushBrowser(
   c: Context<Env>,
-  id: string,
+  key: string,
   userId: string,
 ) {
-  setCookie(c, NAME, `${id}.${userId}`, {
+  setCookie(c, NAME, `${key}.${userId}`, {
     ...OPTIONS,
     maxAge: 400 * 24 * 60 * 60,
   });
@@ -28,7 +28,7 @@ export function readPushBrowser(c: Context<Env>) {
   const value = getCookie(c, NAME);
   const dot = value?.indexOf(".") ?? -1;
   if (!value || dot < 1) return null;
-  return { id: value.slice(0, dot), userId: value.slice(dot + 1) };
+  return { key: value.slice(0, dot), userId: value.slice(dot + 1) };
 }
 
 export function forgetPushBrowser(c: Context<Env>) {

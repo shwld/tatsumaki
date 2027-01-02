@@ -2,6 +2,7 @@ import { type Context, Hono } from "hono";
 import {
   parsePushEndpoint,
   parsePushSubscription,
+  pushBrowserKey,
 } from "../../domain/entities/push-subscription";
 import { D1PushSubscriptionRepository } from "../../infrastructure/db/repositories/d1-push-subscription-repository";
 import type { Env } from "../../index";
@@ -13,6 +14,11 @@ import { resolveVapidKeys } from "../web-push";
 export const pushSubscriptionsRoute = new Hono<Env>();
 
 const BASE = "/auth/me/push-subscription";
+
+/** Who is signed in here, for the service worker to check a notification. */
+export const pushViewerRoute = new Hono<Env>().get(`${BASE}/viewer`, (c) =>
+  c.json({ userId: c.get("currentUser").id }),
+);
 
 const repositoryOf = (c: Context<Env>) =>
   new D1PushSubscriptionRepository(c.env.DB);
@@ -39,7 +45,11 @@ pushSubscriptionsRoute.put(BASE, async (c) => {
   const userId = c.get("currentUser").id;
   const saved = await repositoryOf(c).save(userId, subscription.value);
   if (saved.isErr()) return failed(c);
-  rememberPushBrowser(c, saved.value, userId);
+  rememberPushBrowser(
+    c,
+    await pushBrowserKey(subscription.value.endpoint),
+    userId,
+  );
   return c.body(null, 204);
 });
 

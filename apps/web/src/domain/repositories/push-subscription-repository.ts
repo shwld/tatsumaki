@@ -20,7 +20,13 @@ export interface PushSubscriptionRepository {
   isOwnedBy(userId: string, endpoint: string): Outcome<boolean>;
   /** Removes only the user's own subscription. */
   deleteOwn(userId: string, endpoint: string): Outcome<void>;
+  /** Removes one registration, not a later one of the same browser. */
   deleteById(id: string): Outcome<void>;
+  /**
+   * Removes the user's subscription of the browser named by `pushBrowserKey`,
+   * however often it was registered again.
+   */
+  deleteBrowser(userId: string, browserKey: string): Outcome<void>;
   /**
    * The subscriptions of those `userIds` who are members of the project with a
    * role other than viewer at the time of the call.

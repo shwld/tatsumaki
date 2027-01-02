@@ -7,7 +7,21 @@ export type PushSubscription = {
 };
 
 /** A subscription as registered; registering again gives it a new id. */
-export type RegisteredPushSubscription = PushSubscription & { id: string };
+export type RegisteredPushSubscription = PushSubscription & {
+  id: string;
+  userId: string;
+};
+
+/** Names a browser's subscription without revealing its endpoint. */
+export async function pushBrowserKey(endpoint: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(endpoint),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
 
 export const MAX_PUSH_SUBSCRIPTIONS_PER_USER = 10;
 
