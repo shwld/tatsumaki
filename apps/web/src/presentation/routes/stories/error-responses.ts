@@ -51,6 +51,10 @@ import {
   INVALID_STORY_TYPE_ERROR,
   RELEASE_DATE_REQUIRES_RELEASE_TYPE_ERROR,
 } from "../../../application/usecases/story-input";
+import {
+  ITERATION_DATE_OVERLAP_ERROR,
+  ITERATION_REPOSITORY_ERROR,
+} from "../../../domain/repositories/iteration-repository";
 import { PROJECT_REPOSITORY_ERROR } from "../../../domain/repositories/project-repository";
 import { NOTIFICATION_REPOSITORY_ERROR } from "../../../domain/repositories/notification-repository";
 import {
@@ -453,6 +457,18 @@ export function toUpdateStoryErrorResponse(
 
   if (error === PROJECT_REPOSITORY_ERROR) {
     return { message: "Failed to resolve project members", status: 500 };
+  }
+
+  if (error === ITERATION_DATE_OVERLAP_ERROR) {
+    return {
+      message:
+        "The current iteration could not be created because it overlaps another iteration. Check the project's iteration settings.",
+      status: 409,
+    };
+  }
+
+  if (error === ITERATION_REPOSITORY_ERROR) {
+    return { message: "Failed to create the current iteration", status: 500 };
   }
 
   return { message: "Unexpected error", status: 500 };

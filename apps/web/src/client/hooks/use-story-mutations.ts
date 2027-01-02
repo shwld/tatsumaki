@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -15,6 +15,7 @@ import {
   projectIterationStoryApiPath,
   projectStoriesApiPath,
 } from "../lib/story-routes";
+import { storyQueryKeys } from "./story-query-keys";
 import type { PanelType } from "../lib/panel-visibility";
 import type { Story, StoryStatus } from "../types/story";
 import type {
@@ -112,6 +113,7 @@ export function useStoryMutations({
   showToast,
 }: UseStoryMutationsInput) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const statusLabel = (status: StoryStatus) =>
     t(`storyMultiPanelScreen.status.${status}`);
   const ensureProjectId = (): string => {
@@ -206,32 +208,10 @@ export function useStoryMutations({
     StatusMutationVariables,
     MutationContext
   >({
-    mutationFn: async ({ story, nextStatus, currentIterationId }) => {
+    // One request: the PATCH also puts the story into the current iteration,
+    // creating the iteration if needed.
+    mutationFn: async ({ story, nextStatus }) => {
       const safeProjectId = ensureProjectId();
-      const shouldAssignCurrentIteration =
-        IN_PROGRESS_STATUSES.has(nextStatus) && story.iterationId === null;
-
-      if (shouldAssignCurrentIteration) {
-        if (!currentIterationId) {
-          throw new StoryMutationError(
-            "REQUEST",
-            t("storyMultiPanelScreen.mutation.currentMissing"),
-          );
-        }
-
-        const assignResponse = await fetch(
-          projectIterationStoriesApiPath(safeProjectId, currentIterationId),
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ storyId: story.id }),
-          },
-        );
-        if (!assignResponse.ok) {
-          await handleErrorResponse(assignResponse);
-        }
-      }
-
       const clearIcebox = shouldClearIceboxForStatus(story, nextStatus);
       return patchStory(safeProjectId, String(story.storyNumber), {
         status: nextStatus,
@@ -281,6 +261,17 @@ export function useStoryMutations({
     },
     onSuccess: (story, variables) => {
       setError(null);
+      if (
+        projectId &&
+        variables.story.iterationId === null &&
+        story.iterationId !== null &&
+        story.iterationId !== variables.currentIterationId
+      ) {
+        // The server created the current iteration, so the loaded one is stale.
+        void queryClient.invalidateQueries({
+          queryKey: storyQueryKeys.projectBootstrap(projectId),
+        });
+      }
       if (variables.hasNewerPendingStatus?.()) return;
       panelQueries.applySavedStory(story);
     },
