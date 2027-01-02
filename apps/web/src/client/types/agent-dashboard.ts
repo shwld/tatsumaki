@@ -1,4 +1,5 @@
 import type { ActorChannel } from "../../domain/entities/story-timeline";
+import type { StoryReviewUrl } from "../../domain/entities/story-review-url";
 import type {
   AgentDashboardProject,
   AgentDashboardStatus,
@@ -15,6 +16,7 @@ export type AgentDashboardStory = {
   statusChangedAt: string;
   statusRevision: number;
   isAssignedToMe: boolean;
+  reviewUrls?: StoryReviewUrl[];
   lastActivity: {
     actorName: string;
     agentName: string | null;

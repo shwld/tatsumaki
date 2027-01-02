@@ -42,6 +42,10 @@ import {
 } from "../components/story-delete-confirm-dialog.i18n";
 import { storyPanelEn, storyPanelJa } from "../components/story-panel.i18n";
 import {
+  reviewUrlsEn,
+  reviewUrlsJa,
+} from "../components/review-urls-icon.i18n";
+import {
   projectListContentEn,
   projectListContentJa,
 } from "../components/project-list-content.i18n";
@@ -172,6 +176,7 @@ i18n.use(initReactI18next).init({
         ...storyDeleteConfirmDialogJa,
         ...epicCreateDialogJa,
         ...storyPanelJa,
+        ...reviewUrlsJa,
         ...storyAccordionJa,
         ...artifactScreensJa,
         ...iterationProgressChartJa,
@@ -213,6 +218,7 @@ i18n.use(initReactI18next).init({
         ...storyDeleteConfirmDialogEn,
         ...epicCreateDialogEn,
         ...storyPanelEn,
+        ...reviewUrlsEn,
         ...storyAccordionEn,
         ...artifactScreensEn,
         ...iterationProgressChartEn,

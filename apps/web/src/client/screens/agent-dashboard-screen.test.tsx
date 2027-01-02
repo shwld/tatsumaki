@@ -297,6 +297,31 @@ describe("AgentDashboardScreen", () => {
     );
   });
 
+  it("shows where a story is reviewed in every section", async () => {
+    const url = "https://github.com/acme/app/pull/1";
+    vi.mocked(globalThis.fetch).mockImplementation(async () =>
+      Response.json({
+        ...DASHBOARD,
+        stories: [
+          story(1, "Delivered", "own", {
+            reviewUrls: [{ type: "github", url }],
+          }),
+          story(2, "Started", "own", {
+            reviewUrls: [{ type: "github", url: `${url}0` }],
+          }),
+        ],
+      }),
+    );
+    renderScreen();
+    await screen.findByRole("link", { name: "#1 Story 1" });
+    expect(
+      screen.getByRole("link", { name: `レビュー URL を開く: ${url}` }),
+    ).toHaveAttribute("href", url);
+    expect(
+      screen.getByRole("link", { name: `レビュー URL を開く: ${url}0` }),
+    ).toBeInTheDocument();
+  });
+
   it("tells apart the same story number and title of two projects", async () => {
     const twin = { ...story(1, "Delivered", "own"), title: "Setup" };
     vi.mocked(fetch).mockResolvedValue(

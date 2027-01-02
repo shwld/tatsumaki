@@ -1,3 +1,4 @@
+import type { StoryReviewUrl } from "../../domain/entities/story-review-url";
 import type { ActorChannel } from "../../domain/entities/story-timeline";
 export const STORY_TYPES = ["feature", "bug", "chore", "release"] as const;
 export const DEFAULT_STORY_POINTS = [0, 1, 2, 3, 5, 8, 13] as const;
@@ -46,6 +47,7 @@ export type Story = {
   archivedAt?: string | null;
   storyPoint: StoryPoint | null;
   labels: { id: string; name: string }[];
+  reviewUrls?: StoryReviewUrl[];
   iterationId: string | null;
   isIcebox: boolean;
   ownerIds: string[];

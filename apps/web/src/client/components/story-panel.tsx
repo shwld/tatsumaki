@@ -24,6 +24,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { ReviewUrlsIcon } from "./review-urls-icon";
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -285,6 +286,7 @@ const StoryCardRelease = memo(function StoryCardRelease({
             ({story.releaseDate})
           </span>
         ) : null}
+        <ReviewUrlsIcon reviewUrls={story.reviewUrls} />
         <button
           type="button"
           className="ui-focus ui-hit-target ml-auto rounded border border-purple-300 bg-white px-2 py-0.5 text-xs text-purple-700 hover:bg-purple-50 dark:border-purple-500 dark:bg-slate-900 dark:text-purple-200 dark:hover:bg-purple-900/40"
@@ -383,6 +385,11 @@ const StoryCardAccepted = memo(function StoryCardAccepted({
             <span className="mr-2 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 align-middle">
               {story.storyPoint === null ? "\u2014" : story.storyPoint}
             </span>
+            {story.reviewUrls?.length ? (
+              <span className="mr-2 inline-flex align-middle">
+                <ReviewUrlsIcon reviewUrls={story.reviewUrls} />
+              </span>
+            ) : null}
             <button
               type="button"
               className="ui-focus ui-hit-target mr-1.5 inline rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200 align-middle"
@@ -547,6 +554,7 @@ const StoryCardStaticMeta = memo(function StoryCardStaticMeta({
                 onStatusChange={onStatusChange}
               />
             ) : null}
+            <ReviewUrlsIcon reviewUrls={story.reviewUrls} />
             <StorySavingMark storyId={story.id} />
             <StoryBlockStateBadges story={story} />
             <span className="ml-auto shrink-0 text-gray-400" aria-hidden>
@@ -842,6 +850,7 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
                 onStatusChange={onStatusChange}
               />
             ) : null}
+            <ReviewUrlsIcon reviewUrls={story.reviewUrls} />
             <StorySavingMark storyId={story.id} />
             <StoryBlockStateBadges story={story} />
             <span className="ml-auto shrink-0 text-gray-400" aria-hidden>
