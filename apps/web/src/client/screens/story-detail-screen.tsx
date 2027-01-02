@@ -124,7 +124,7 @@ export function StoryDetailScreen() {
 
       {!isLoading && loadedStory ? (
         <div className="rounded-lg border border-gray-200 bg-white">
-          <StoryAccordionDetail story={loadedStory} />
+          <StoryAccordionDetail story={loadedStory} showHeaderActions />
         </div>
       ) : null}
     </ProjectPage>

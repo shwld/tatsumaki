@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthErrorProvider } from "../contexts/auth-error-context";
 import { ToastProvider } from "../contexts/toast-context";
@@ -33,6 +34,12 @@ vi.mock("../hooks/use-current-user", () => ({
     },
     isLoading: false,
   }),
+}));
+
+const mockReadOnly = vi.hoisted(() => ({ value: false }));
+
+vi.mock("../contexts/project-usage-context", () => ({
+  useProjectReadOnly: () => mockReadOnly.value,
 }));
 
 const mockStoryDetail = vi.hoisted(() => ({ story: null as Story | null }));
@@ -194,6 +201,7 @@ describe("StoryAccordionDetail", () => {
     mockProjectBootstrapData.projectLabels = [];
     mockProjectBootstrapData.memberOptions = [];
     mockStoryDetail.story = null;
+    mockReadOnly.value = false;
   });
 
   it("shows archived stories read-only and restores them", async () => {
@@ -947,6 +955,174 @@ describe("StoryAccordionDetail", () => {
         onStoryUpdated.mock.calls[onStoryUpdated.mock.calls.length - 1]?.[0];
       expect(latest).toEqual(expect.objectContaining({ id: "story-1" }));
     });
+  });
+
+  describe("header actions", () => {
+    const pullRequest = (number: number) => ({
+      type: "github" as const,
+      url: `https://github.com/owner/repo/pull/${number}`,
+    });
+
+    function renderHeader(
+      overrides: Partial<Story> = {},
+      props: {
+        unavailableStatuses?: readonly Story["status"][];
+        readOnly?: boolean;
+      } = {},
+    ) {
+      const fetchMock = vi.fn(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          if (init?.method === "PATCH") {
+            const body = JSON.parse(String(init.body)) as Partial<Story>;
+            return new Response(
+              JSON.stringify({
+                story: { ...createStory(), ...overrides, ...body },
+              }),
+              { status: 200 },
+            );
+          }
+          return (
+            baselineFetchResponse(String(input)) ??
+            new Response("{}", { status: 200 })
+          );
+        },
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      mockReadOnly.value = props.readOnly ?? false;
+      function Harness() {
+        const [story, setStory] = useState<Story>({
+          ...createStory(),
+          ...overrides,
+        });
+        return (
+          <StoryAccordionDetail
+            story={story}
+            onStoryUpdated={setStory}
+            unavailableStatuses={props.unavailableStatuses}
+            showHeaderActions
+          />
+        );
+      }
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <AuthErrorProvider>
+            <ToastProvider>
+              <Harness />
+            </ToastProvider>
+          </AuthErrorProvider>
+        </QueryClientProvider>,
+      );
+      return { fetchMock };
+    }
+
+    const buttonNames = () =>
+      ["Start", "Finish", "Deliver", "Accept", "Reject", "Restart"].filter(
+        (name) => screen.queryByRole("button", { name }),
+      );
+
+    it.each([
+      ["Unstarted", ["Start"]],
+      ["Started", ["Finish"]],
+      ["Finished", ["Deliver"]],
+      ["Delivered", ["Accept", "Reject"]],
+      ["Accepted", []],
+      ["Rejected", ["Restart"]],
+    ] as const)("offers the board's buttons when %s", (status, expected) => {
+      renderHeader({ status });
+      expect(buttonNames()).toEqual(expected);
+    });
+
+    it("saves the status and offers the next button", async () => {
+      const { fetchMock } = renderHeader({ status: "Started" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+
+      expect(
+        await screen.findByRole("button", { name: "Deliver" }),
+      ).toBeTruthy();
+      const patch = fetchMock.mock.calls.find(
+        ([, init]) => init?.method === "PATCH",
+      );
+      expect(patch?.[1]?.body).toBe(JSON.stringify({ status: "Finished" }));
+    });
+
+    it("cannot be pressed while the change is being saved", async () => {
+      renderHeader({ status: "Started" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "Deliver" })
+          .disabled,
+      ).toBe(true);
+      await waitFor(() =>
+        expect(
+          screen.getByRole<HTMLButtonElement>("button", { name: "Deliver" })
+            .disabled,
+        ).toBe(false),
+      );
+    });
+
+    it("keeps an unestimated story from starting and says why", () => {
+      renderHeader({ status: "Unstarted", storyPoint: null });
+      const start = screen.getByRole<HTMLButtonElement>("button", {
+        name: "Start",
+      });
+      expect(start.disabled).toBe(true);
+      expect(start.title).toBe(i18n.t("storyPanel.estimateRequired"));
+    });
+
+    it("cannot be pressed in a read-only project", () => {
+      renderHeader({ status: "Started" }, { readOnly: true });
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "Finish" })
+          .disabled,
+      ).toBe(true);
+    });
+
+    it("leaves out the buttons for statuses that cannot be chosen here", () => {
+      renderHeader(
+        { status: "Delivered", reviewUrls: [pullRequest(1)] },
+        { unavailableStatuses: ["Accepted", "Rejected"] },
+      );
+      expect(buttonNames()).toEqual([]);
+      expect(screen.getByRole("link", { name: /pull\/1/ })).toBeTruthy();
+    });
+
+    it("shows only the review links of an archived story", () => {
+      renderHeader({
+        status: "Started",
+        archivedAt: "2026-11-03T00:00:00.000Z",
+        reviewUrls: [pullRequest(1)],
+      });
+      expect(buttonNames()).toEqual([]);
+      expect(screen.getByRole("link", { name: /pull\/1/ })).toBeTruthy();
+    });
+
+    it("lets one of several review URLs be picked", () => {
+      renderHeader({ reviewUrls: [pullRequest(1), pullRequest(2)] });
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: i18n.t("reviewUrls.list", { total: 2 }),
+        }),
+      );
+      expect(screen.getByRole("link", { name: /pull\/2/ })).toBeTruthy();
+    });
+
+    it("has no row when there is neither a button nor a review URL", () => {
+      renderHeader({ status: "Accepted" });
+      expect(screen.queryByTestId("story-detail-header-actions")).toBeNull();
+    });
+  });
+
+  it("is left without header actions inside a story card", () => {
+    renderDetail(undefined, [], {
+      ...createStory(),
+      reviewUrls: [
+        { type: "github", url: "https://github.com/owner/repo/pull/1" },
+      ],
+    });
+    expect(screen.queryByTestId("story-detail-header-actions")).toBeNull();
   });
 
   it("patches story title when title form is submitted", async () => {

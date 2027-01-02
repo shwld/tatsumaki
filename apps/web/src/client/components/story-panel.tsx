@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ReviewUrlsIcon } from "./review-urls-icon";
+import { StoryWorkflowActions } from "./story-workflow-actions";
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -90,35 +91,6 @@ function StorySavingMark({ storyId }: { storyId: string }) {
     </span>
   );
 }
-
-const StoryCardWorkflowActions = memo(function StoryCardWorkflowActions({
-  story,
-  workflowActions,
-  onStatusChange,
-}: {
-  story: Story;
-  workflowActions: ReturnType<typeof getWorkflowActions>;
-  onStatusChange: (story: Story, status: StoryStatus) => void;
-}) {
-  const readOnly = useProjectReadOnly();
-  return (
-    <>
-      {workflowActions.map((action) => (
-        <Button
-          key={action.target}
-          size="compact"
-          variant={action.variant}
-          className="max-w-full shrink-0 wrap-anywhere"
-          disabled={action.disabled || readOnly}
-          title={action.disabledReason ?? undefined}
-          onClick={() => onStatusChange(story, action.target)}
-        >
-          {action.label}
-        </Button>
-      ))}
-    </>
-  );
-});
 
 type StoryCardStatusTone = {
   card: string;
@@ -548,7 +520,7 @@ const StoryCardStaticMeta = memo(function StoryCardStaticMeta({
               {story.storyPoint === null ? "\u2014" : story.storyPoint}
             </span>
             {workflowActions.length > 0 && onStatusChange ? (
-              <StoryCardWorkflowActions
+              <StoryWorkflowActions
                 story={story}
                 workflowActions={workflowActions}
                 onStatusChange={onStatusChange}
@@ -844,7 +816,7 @@ const StoryCardWithInlineEdit = memo(function StoryCardWithInlineEdit({
               </span>
             )}
             {workflowActions.length > 0 && onStatusChange ? (
-              <StoryCardWorkflowActions
+              <StoryWorkflowActions
                 story={story}
                 workflowActions={workflowActions}
                 onStatusChange={onStatusChange}
