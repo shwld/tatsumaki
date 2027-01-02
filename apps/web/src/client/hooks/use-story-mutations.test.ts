@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { planStoryMoveToPanel } from "../lib/story-panel-transition";
+import { storyQueryKeys } from "./story-query-keys";
 import type { PanelType } from "../lib/panel-visibility";
 import type { Story } from "../types/story";
 import { useStoryMutations } from "./use-story-mutations";
@@ -87,6 +88,23 @@ const moveSave = () => ({
   isSuperseded: () => false,
 });
 
+function renderStoryMutations(
+  panelQueries: ReturnType<typeof usePanelStoriesQuery>,
+) {
+  return renderHook(
+    () =>
+      useStoryMutations({
+        projectId: PROJECT_ID,
+        panelQueries,
+        notifySessionExpired: vi.fn(),
+        setForbidden: vi.fn(),
+        setError: vi.fn(),
+        showToast: vi.fn(),
+      }),
+    { wrapper: createWrapper() },
+  );
+}
+
 describe("useStoryMutations", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -103,26 +121,17 @@ describe("useStoryMutations", () => {
 
     vi.stubGlobal(
       "fetch",
-      vi.fn(
-        async (input: string | URL, init?: RequestInit): Promise<Response> => {
-          const url = String(input);
-          if (
-            url ===
-              `/api/projects/${PROJECT_ID}/iterations/${CURRENT_ITERATION_ID}/stories` &&
-            init?.method === "POST"
-          ) {
-            return new Response(JSON.stringify({ ok: true }), { status: 200 });
-          }
-          if (
-            url === `/api/projects/${PROJECT_ID}/stories/${story.storyNumber}`
-          ) {
-            return deferred.promise;
-          }
-          return new Response(JSON.stringify({ error: "not found" }), {
-            status: 404,
-          });
-        },
-      ),
+      vi.fn(async (input: string | URL): Promise<Response> => {
+        const url = String(input);
+        if (
+          url === `/api/projects/${PROJECT_ID}/stories/${story.storyNumber}`
+        ) {
+          return deferred.promise;
+        }
+        return new Response(JSON.stringify({ error: "not found" }), {
+          status: 404,
+        });
+      }),
     );
 
     const { result } = renderHook(
@@ -235,61 +244,65 @@ describe("useStoryMutations", () => {
     expect(showToast).not.toHaveBeenCalled();
   });
 
-  it("assigns current iteration and clears icebox when starting from Icebox", async () => {
-    const story = buildStory({ isIcebox: true });
+  it.each([
+    "Started",
+    "Finished",
+    "Delivered",
+    "Accepted",
+  ] as const)("sends one PATCH when a story outside an iteration becomes %s", async (nextStatus) => {
+    const story = buildStory();
     const fetchMock = vi.fn(
-      async (input: string | URL, init?: RequestInit): Promise<Response> => {
-        const url = String(input);
-        if (
-          url ===
-            `/api/projects/${PROJECT_ID}/iterations/${CURRENT_ITERATION_ID}/stories` &&
-          init?.method === "POST"
-        ) {
-          return new Response(JSON.stringify({ ok: true }), { status: 200 });
-        }
-        if (
-          url === `/api/projects/${PROJECT_ID}/stories/${story.storyNumber}`
-        ) {
-          const body = init?.body
-            ? (JSON.parse(String(init.body)) as {
-                status?: string;
-                isIcebox?: boolean;
-              })
-            : {};
-          expect(body.status).toBe("Started");
-          expect(body.isIcebox).toBe(false);
-          return new Response(
-            JSON.stringify({
-              story: {
-                ...story,
-                status: "Started",
-                iterationId: CURRENT_ITERATION_ID,
-                isIcebox: false,
-              },
-            }),
-            { status: 200, headers: { "content-type": "application/json" } },
-          );
-        }
-        return new Response(JSON.stringify({ error: "not found" }), {
-          status: 404,
-        });
-      },
+      async (_input: string | URL, _init?: RequestInit) =>
+        new Response(
+          JSON.stringify({
+            story: {
+              ...story,
+              status: nextStatus,
+              iterationId: CURRENT_ITERATION_ID,
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
     );
     vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderStoryMutations(createPanelQueriesMock());
 
-    const panelQueries = createPanelQueriesMock();
-    const { result } = renderHook(
-      () =>
-        useStoryMutations({
-          projectId: PROJECT_ID,
-          panelQueries,
-          notifySessionExpired: vi.fn(),
-          setForbidden: vi.fn(),
-          setError: vi.fn(),
-          showToast: vi.fn(),
-        }),
-      { wrapper: createWrapper() },
+    await act(async () => {
+      await result.current.statusMutation.mutateAsync({
+        story,
+        nextStatus,
+        currentIterationId: CURRENT_ITERATION_ID,
+      });
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toBe(
+      `/api/projects/${PROJECT_ID}/stories/${story.storyNumber}`,
     );
+    expect(init?.method).toBe("PATCH");
+    expect(JSON.parse(String(init?.body))).toEqual({ status: nextStatus });
+  });
+
+  it("takes a story out of the Icebox with the same PATCH that starts it", async () => {
+    const story = buildStory({ isIcebox: true });
+    const fetchMock = vi.fn(
+      async (_input: string | URL, _init?: RequestInit) =>
+        new Response(
+          JSON.stringify({
+            story: {
+              ...story,
+              status: "Started",
+              iterationId: CURRENT_ITERATION_ID,
+              isIcebox: false,
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const panelQueries = createPanelQueriesMock();
+    const { result } = renderStoryMutations(panelQueries);
 
     await act(async () => {
       await result.current.statusMutation.mutateAsync({
@@ -299,12 +312,11 @@ describe("useStoryMutations", () => {
       });
     });
 
-    const patchCalls = fetchMock.mock.calls.filter(
-      (c) =>
-        String(c[0]) ===
-        `/api/projects/${PROJECT_ID}/stories/${story.storyNumber}`,
-    );
-    expect(patchCalls.length).toBeGreaterThanOrEqual(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      status: "Started",
+      isIcebox: false,
+    });
     expect(panelQueries.applyStoryUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         id: story.id,
@@ -313,6 +325,40 @@ describe("useStoryMutations", () => {
         isIcebox: false,
       }),
     );
+  });
+
+  it.each([
+    ["no iteration is loaded", null],
+    ["the loaded iteration is stale", "iter-old"],
+  ])("reloads the iterations when %s and the server uses a new one", async (_name, loadedIterationId) => {
+    const story = buildStory();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              story: { ...story, status: "Started", iterationId: "iter-new" },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+      ),
+    );
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    const { result } = renderStoryMutations(createPanelQueriesMock());
+
+    await act(async () => {
+      await result.current.statusMutation.mutateAsync({
+        story,
+        nextStatus: "Started",
+        currentIterationId: loadedIterationId,
+      });
+    });
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: storyQueryKeys.projectBootstrap(PROJECT_ID),
+    });
+    invalidate.mockRestore();
   });
 
   it("rolls back optimistic status update when request fails", async () => {
@@ -326,26 +372,17 @@ describe("useStoryMutations", () => {
 
     vi.stubGlobal(
       "fetch",
-      vi.fn(
-        async (input: string | URL, init?: RequestInit): Promise<Response> => {
-          const url = String(input);
-          if (
-            url ===
-              `/api/projects/${PROJECT_ID}/iterations/${CURRENT_ITERATION_ID}/stories` &&
-            init?.method === "POST"
-          ) {
-            return new Response(JSON.stringify({ ok: true }), { status: 200 });
-          }
-          if (
-            url === `/api/projects/${PROJECT_ID}/stories/${story.storyNumber}`
-          ) {
-            return deferred.promise;
-          }
-          return new Response(JSON.stringify({ error: "not found" }), {
-            status: 404,
-          });
-        },
-      ),
+      vi.fn(async (input: string | URL): Promise<Response> => {
+        const url = String(input);
+        if (
+          url === `/api/projects/${PROJECT_ID}/stories/${story.storyNumber}`
+        ) {
+          return deferred.promise;
+        }
+        return new Response(JSON.stringify({ error: "not found" }), {
+          status: 404,
+        });
+      }),
     );
 
     const { result } = renderHook(

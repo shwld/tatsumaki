@@ -1455,6 +1455,57 @@ describe("story routes", () => {
     expect(story.iterationId).toBe(rows[0]?.id);
   });
 
+  it.each([
+    "Started",
+    "Finished",
+    "Delivered",
+    "Accepted",
+  ])("creates the first iteration and assigns it when one PATCH moves an Icebox story to %s", async (status) => {
+    const projectId = await createProject();
+    const createResponse = await fetchWithAuth(storiesApiPath(projectId), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        title: "From Icebox",
+        storyPoint: 3,
+        panel: "icebox",
+      }),
+    });
+    const created = (await createResponse.json()) as {
+      story: { storyNumber: number; isIcebox: boolean };
+    };
+    expect(created.story.isIcebox).toBe(true);
+
+    const response = await fetchWithAuth(
+      storyApiPath(projectId, String(created.story.storyNumber)),
+      {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status }),
+      },
+    );
+
+    expect(response.status).toBe(200);
+    const { story } = (await response.json()) as {
+      story: {
+        status: string;
+        isIcebox: boolean;
+        iterationId: string | null;
+      };
+    };
+    const rows = await createDb(env.DB)
+      .select()
+      .from(iterationsTable)
+      .where(eq(iterationsTable.projectId, projectId))
+      .all();
+    expect(rows).toHaveLength(1);
+    expect(story).toMatchObject({
+      status,
+      isIcebox: false,
+      iterationId: rows[0]?.id,
+    });
+  });
+
   it("creates one iteration when current is ensured concurrently", async () => {
     const projectId = await createProject();
     const ensure = d1EnsureCurrentIteration(env.DB);

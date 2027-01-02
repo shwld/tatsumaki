@@ -116,7 +116,10 @@ describe("OnboardingGate theme and terms", () => {
       </OnboardingGate>,
     );
     await screen.findByRole("alert");
-    expect(document.documentElement.dataset.theme).toBe("dark");
+    // The theme is applied in an effect, which can run after the alert appears.
+    await waitFor(() =>
+      expect(document.documentElement.dataset.theme).toBe("dark"),
+    );
   });
 
   it("keeps the policy links outside the terms checkbox label", async () => {
