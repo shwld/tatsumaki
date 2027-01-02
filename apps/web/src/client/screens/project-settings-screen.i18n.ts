@@ -56,9 +56,9 @@ export const projectSettingsScreenJa = {
       title: "受け入れ（accept）",
       humansOnly: "accept を人だけに限る",
       description:
-        "オンにすると、ストーリーを Accepted にできるのは Web 画面からだけになります。MCP、tm、API キーからの accept は拒否します（Reject は制限しません）。",
+        "オンにすると、ストーリーを Accepted にできるのは人だけになります。Web 画面と、あなたが自分で使う tm からの accept は通します。エージェント名の付いた tm、MCP、API キーからの accept は拒否します（Reject は制限しません）。",
       limits:
-        "人も tm からは accept できなくなります。人のブラウザを操作するエージェントは、Web 画面の操作として扱われます。",
+        "tm の区別はエージェントが名乗ることに頼るため、名乗らないエージェントの accept は通ります。人のブラウザを操作するエージェントも、Web 画面の操作として扱われます。",
     },
     iteration: {
       title: "イテレーション設定",
@@ -163,9 +163,9 @@ export const projectSettingsScreenEn = {
       title: "Acceptance",
       humansOnly: "Only people can accept",
       description:
-        "When on, a story can be moved to Accepted only from the web app. Accepting through MCP, tm or an API key is refused. Rejecting is not restricted.",
+        "When on, only a person can move a story to Accepted. Accepting from the web app or from your own tm works. Accepting through tm that names an agent, through MCP or with an API key is refused. Rejecting is not restricted.",
       limits:
-        "People cannot accept from tm either. An agent that drives a person's browser counts as the web app.",
+        "The tm check relies on the agent naming itself, so an agent that does not can still accept. An agent that drives a person's browser counts as the web app.",
     },
     iteration: {
       title: "Iteration settings",

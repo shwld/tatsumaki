@@ -28,3 +28,17 @@ export function actorOriginOf(c: Context<Env>): ActorOrigin {
     apiKeyName: c.get("apiKeyName") ?? null,
   };
 }
+
+/**
+ * Whether a person did this operation (ADR-0022): the web app, or `tm` signed in
+ * as the user that names no agent. API keys, MCP and anything else count as an
+ * agent's.
+ */
+export function actsAsPerson(c: Context<Env>): boolean {
+  if (c.get("actorChannel") === "web") return true;
+  return (
+    c.get("actorChannel") === "cli" &&
+    c.get("apiKeyId") === undefined &&
+    c.get("tmWithoutAgent") === true
+  );
+}

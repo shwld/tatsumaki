@@ -1,4 +1,4 @@
-import { actorOriginOf } from "../middleware/actor-origin";
+import { actorOriginOf, actsAsPerson } from "../middleware/actor-origin";
 import { d1EnsureCurrentIteration } from "../lib/ensure-current-iteration";
 import { Hono } from "hono";
 import {
@@ -488,7 +488,7 @@ storiesRoute.patch("/projects/:projectId/stories/bulk-status", async (c) => {
       projectId,
       storyIds: parsed.value.storyIds,
       status: parsed.value.status,
-      viaWebApp: true,
+      byPerson: actsAsPerson(c),
       actor: {
         id: c.get("currentUser").id,
         name: c.get("currentUser").email ?? c.get("currentUser").id,
@@ -643,7 +643,7 @@ storiesRoute.patch("/projects/:projectId/stories/:storyNumber", async (c) => {
       id: storyId,
       allowedStoryPoints,
       ...parsed.value,
-      viaWebApp: true,
+      byPerson: actsAsPerson(c),
     },
     {
       ensureCurrentIteration: d1EnsureCurrentIteration(c.env.DB),

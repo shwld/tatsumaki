@@ -242,10 +242,10 @@ export async function updateStory(
     expected?: { status: string; statusRevision: number };
     allowedStoryPoints?: number[];
     /**
-     * The request came through the web app's routes. Left out, it counts as an
-     * agent's, which a `humans_only` project does not let accept (ADR-0022).
+     * A person did this operation. Left out, it counts as an agent's, which a
+     * `humans_only` project does not let accept (ADR-0022).
      */
-    viaWebApp?: boolean;
+    byPerson?: boolean;
     /** Set on the steps of a longer change that ends in an agent accepting. */
     stepOfAgentAccept?: boolean;
     actor: StoryUpdateActor;
@@ -354,7 +354,7 @@ export async function updateStory(
   }
 
   const agentAccepts =
-    !input.viaWebApp &&
+    !input.byPerson &&
     (input.stepOfAgentAccept === true || statusPath.includes("Accepted"));
   // Checked before the first step, so a refused change leaves nothing behind.
   // Every write of that change checks again.
@@ -391,7 +391,7 @@ export async function updateStory(
           id: input.id,
           status: nextStatus,
           actor: input.actor,
-          viaWebApp: input.viaWebApp,
+          byPerson: input.byPerson,
           stepOfAgentAccept: agentAccepts,
         },
         options,

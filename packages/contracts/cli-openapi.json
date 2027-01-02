@@ -388,7 +388,7 @@
           "acceptancePolicy": {
             "type": "string",
             "enum": ["anyone", "humans_only"],
-            "description": "humans_only: only a person in the web app can move a story to Accepted.",
+            "description": "humans_only: only a person can move a story to Accepted, from the web app or with their own tm.",
             "example": "anyone"
           }
         },

@@ -9,7 +9,8 @@ import { issueAccessToken } from "./helpers/cli-auth";
 import { resetDatabase } from "./helpers/db";
 import { createMcpToolCaller } from "./helpers/mcp-tool";
 
-const MESSAGE = "このプロジェクトでは accept は Web 画面で人が行います";
+const MESSAGE =
+  "このプロジェクトでは accept は人が行います（Web 画面か、エージェントを介さない tm）";
 
 describe("accept limited to people", () => {
   let projectId: string;
@@ -49,12 +50,17 @@ describe("accept limited to people", () => {
       body: (await response.json()) as { error?: string; code?: string },
     };
   };
-  const byTm = (status: string) =>
+  const byTmAs = (userAgent: string | null, status: string, bearer = token) =>
     patch(
       `https://localhost/programmatic-api/v1/projects/${projectId}/stories/1`,
-      { authorization: `Bearer ${token}` },
+      {
+        authorization: `Bearer ${bearer}`,
+        ...(userAgent === null ? {} : { "user-agent": userAgent }),
+      },
       status,
     );
+  // `tm` as an agent runs it.
+  const byTm = (status: string) => byTmAs("tm/1.2.3 Agent/claude-code", status);
   const byApiKey = (status: string) =>
     patch(
       `https://localhost/api-key/v1/projects/${projectId}/stories/1`,
@@ -180,6 +186,54 @@ describe("accept limited to people", () => {
         .bind(storyId)
         .first(),
     ).toEqual({ title: "Story", owners: 0 });
+  });
+
+  it("lets a person accept with tm, one step or several", async () => {
+    await setPolicy("humans_only");
+
+    for (const from of ["Delivered", "Finished", "Started"]) {
+      await setStatus(from);
+      expect((await byTmAs("tm/1.2.3", "Accepted")).status, from).toBe(200);
+      expect((await stored())?.status).toBe("Accepted");
+    }
+  });
+
+  it.each([
+    ["no User-Agent", null],
+    ["another client", "curl/8.0.0"],
+    ["a tm-like prefix", "tm/1.2.3 something"],
+    ["an agent name tm would not send", "tm/1.2.3 Agent/bad name"],
+  ])("refuses accept with %s", async (_, userAgent) => {
+    await setPolicy("humans_only");
+    await setStatus("Finished");
+    const before = await stored();
+
+    expect((await byTmAs(userAgent, "Accepted")).status).toBe(403);
+    expect(await stored()).toEqual(before);
+  });
+
+  it("refuses an API key used through tm, with or without an agent", async () => {
+    const cliKey = (
+      await web(`/projects/${projectId}/api-keys`, "POST", {
+        name: "CLI",
+        scopes: ["cli", "story:write"],
+        expiresInDays: 90,
+      })
+    ).body.rawKey as string;
+    await setStatus("Delivered");
+    // The key itself works; only the accept is refused.
+    await setPolicy("humans_only");
+    expect((await byTmAs("tm/1.2.3", "Rejected", cliKey)).status).toBe(200);
+    await setStatus("Delivered");
+    const before = await stored();
+
+    for (const userAgent of ["tm/1.2.3", "tm/1.2.3 Agent/codex"]) {
+      expect(await byTmAs(userAgent, "Accepted", cliKey)).toMatchObject({
+        status: 403,
+        body: { code: "ACCEPTANCE_REQUIRES_HUMAN" },
+      });
+    }
+    expect(await stored()).toEqual(before);
   });
 
   it("keeps reject and the other statuses open to agents", async () => {

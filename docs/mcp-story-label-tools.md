@@ -51,8 +51,10 @@ MCP server（`/programmatic-api/mcp`）のツールと `tm` コマンドの対�
 
 ## accept を人だけに限る設定
 
-プロジェクトの `acceptancePolicy` が `humans_only` のとき、ストーリーを Accepted にできるのは Web 画面だけになる（[ADR-0022](adr/adr-0022-agent-dashboard-and-decisions.md)）。`get_project`（`tm project get`）で事前に確認できる。
+プロジェクトの `acceptancePolicy` が `humans_only` のとき、ストーリーを Accepted にできるのは人だけになる（[ADR-0022](adr/adr-0022-agent-dashboard-and-decisions.md)）。`get_project`（`tm project get`）で事前に確認できる。
 
-- MCP、`tm`（OAuth と API キー）、API キー用の API からの accept は、403 とエラーコード `ACCEPTANCE_REQUIRES_HUMAN` で拒否する。MCP はエラー文の先頭にコードを付ける。途中の状態（Finished など）からの accept でも、状態は1段も進まない。
+- Web 画面と、利用者のログインで入りエージェント名を送らない `tm`（`User-Agent: tm/<版>`）からの accept は通す。
+- MCP、エージェント名を送る `tm`、API キー（`tm` からでも）、API キー用の API からの accept は、403 とエラーコード `ACCEPTANCE_REQUIRES_HUMAN` で拒否する。MCP はエラー文の先頭にコードを付ける。途中の状態（Finished など）からの accept でも、状態は1段も進まない。
 - Reject とほかの状態変更は制限しない。
+- エージェント名は呼び出し側の自己申告のため、名乗らないエージェントは人の操作として通る。
 - 設定を変えられるのは owner だけで、Web のプロジェクト設定画面から行う。
