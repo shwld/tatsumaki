@@ -3,6 +3,7 @@ import {
   type ProjectWriteDecision,
 } from "../../application/services/project-usage-cache";
 import type { ProjectAccessState } from "../../domain/entities/project-usage";
+import { timeUsageLookup } from "../logging/request-timing";
 import type { ControlPlaneRpc } from "./control-plane-entitlement-provider";
 import { ControlPlaneUsageProvider } from "./control-plane-usage-provider";
 
@@ -67,7 +68,8 @@ export const decideProjectWrite = async (
 ): Promise<ProjectWriteDecision> => {
   if (!isProjectWriteEnforced(bindings)) return { kind: "allow" };
   if (!bindings.CONTROL_PLANE) return { kind: "unavailable" };
-  return cacheFor(bindings.CONTROL_PLANE).decideWrite(projectId);
+  const cache = cacheFor(bindings.CONTROL_PLANE);
+  return timeUsageLookup(() => cache.decideWrite(projectId));
 };
 
 /** Usage state for display. Not enforcing (self-hosted etc.) is always available. */
