@@ -511,6 +511,9 @@ describe("MCP OAuth", () => {
     expect(descriptionOf("cancel_decision")).toContain(
       "Do not leave such a decision open",
     );
+    expect(descriptionOf("update_story_status")).toContain(
+      "ACCEPTANCE_REQUIRES_HUMAN",
+    );
   });
 
   it("annotates every MCP tool with a title and a read-only or destructive hint", async () => {
