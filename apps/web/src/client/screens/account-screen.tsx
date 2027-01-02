@@ -12,6 +12,7 @@ import { Button, buttonClassName } from "../components/ui/button";
 import { UsageStatusSection } from "../components/usage-status-section";
 import { GoogleLinkRow } from "../components/google-link-row";
 import { DeleteAccountDialog } from "../components/delete-account-dialog";
+import { PushNotificationSection } from "../components/push-notification-section";
 import {
   LoadingSkeleton,
   SkeletonForm,
@@ -555,6 +556,7 @@ export function AccountScreen() {
                 {isSavingNotifications ? "保存中..." : "通知設定を保存する"}
               </Button>
             </form>
+            <PushNotificationSection />
             <UsageStatusSection />
 
             <ProjectSection title="危険な操作" tone="danger">

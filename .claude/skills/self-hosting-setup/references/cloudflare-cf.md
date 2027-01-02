@@ -119,6 +119,10 @@ secret は deploy で消えない。署名鍵は作り直さない。鍵を入�
 
 Google でのログインを使うときは、Google Cloud で OAuth クライアント(ウェブアプリケーション)を作り、承認済みのリダイレクト URI に `https://<本体の host>/api/identity/callback/google` を登録する。Worker に `AUTH_SECRET`、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` を secret で、`AUTH_METHODS=google` を変数で設定する。値が欠けている間はボタンを出さず、ログに欠けている名前を出す。ログインできるのは Gmail か Google Workspace のアドレスの Google アカウントだけである。新しく登録できるのは、`AUTH_ALLOWED_EMAILS`(アドレスか `@ドメイン` をカンマで並べる)に一致するメールと、そのメール宛ての招待がある人だけである。招待リンクだけを持つ人は、許可リストにも入れる。
 
+### ブラウザ通知(Web Push)
+
+任意。要判断をブラウザに通知するときは、[Web Push の設定](../../../../docs/web-push.md)に従って VAPID の鍵を作り、secret に登録する。未設定なら通知の機能を出さない。
+
 ### メールのコードでのログイン
 
 `AUTH_METHODS` の既定は `email_code` で、`google,email_code` のように併用できる。Cloudflare Email Service(beta)で送る。Workers の無料プランは、アカウントで確認済みの宛先にしか送れない。

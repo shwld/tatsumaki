@@ -12,6 +12,7 @@ import type {
   StoryDecisionRepository,
 } from "../../domain/repositories/story-decision-repository";
 import type { StoryRepository } from "../../domain/repositories/story-repository";
+import type { DecisionAnnouncement } from "./push-decision-announcement";
 
 export const DEFAULT_DECISION_LIMIT = 50;
 export const MAX_DECISION_LIMIT = 100;
@@ -35,6 +36,8 @@ export async function requestStoryDecision(
     decisions: StoryDecisionRepository;
     stories: StoryRepository;
     projects: ProjectRepository;
+    /** Called once the decision exists; must not block or throw. */
+    announce: (announcement: DecisionAnnouncement) => void;
   },
   input: {
     projectId: string;
@@ -60,37 +63,44 @@ export async function requestStoryDecision(
   const id = ulid();
   const now = new Date().toISOString();
   const title = story.value.title;
+  // Agents act as their user, so the actor is told too.
+  const recipients = members.value.filter((member) => member.role !== "viewer");
   const created = await deps.decisions.create({
     id,
     projectId: input.projectId,
     storyId: input.storyId,
     ...request.value,
     actor: input.actor,
-    // Agents act as their user, so the actor is told too.
-    notifications: members.value
-      .filter((member) => member.role !== "viewer")
-      .map((member) => ({
-        id: ulid(),
-        projectId: input.projectId,
-        recipientUserId: member.userId,
-        actorUserId: input.actor.userId,
-        actorName: input.actor.name,
-        storyId: input.storyId,
-        storyTitleSnapshot: title,
-        invitationId: null,
-        kind: "decision_requested",
-        message: request.value.question,
-        sourceType: "story_decision",
-        sourceId: id,
-        dedupeKey: `story_decision:${id}:${member.userId}`,
-        createdAt: now,
-        updatedAt: now,
-      })),
+    notifications: recipients.map((member) => ({
+      id: ulid(),
+      projectId: input.projectId,
+      recipientUserId: member.userId,
+      actorUserId: input.actor.userId,
+      actorName: input.actor.name,
+      storyId: input.storyId,
+      storyTitleSnapshot: title,
+      invitationId: null,
+      kind: "decision_requested",
+      message: request.value.question,
+      sourceType: "story_decision",
+      sourceId: id,
+      dedupeKey: `story_decision:${id}:${member.userId}`,
+      createdAt: now,
+      updatedAt: now,
+    })),
   });
   if (created.isErr()) return internal();
   if (created.value === null) {
     return fail("story_archived", "Archived stories are read-only");
   }
+  deps.announce({
+    projectId: input.projectId,
+    storyNumber: story.value.storyNumber,
+    storyTitle: title,
+    decisionNumber: created.value,
+    question: request.value.question,
+    recipientUserIds: recipients.map((member) => member.userId),
+  });
   return getStoryDecision(deps.decisions, {
     projectId: input.projectId,
     number: created.value,

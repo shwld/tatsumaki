@@ -29,3 +29,8 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 # Self-hosted: who may register, as addresses or "@domain". Invited addresses are also accepted.
 AUTH_ALLOWED_EMAILS=
+
+# Web Push for decisions (docs/web-push.md). Both keys, or the feature is off.
+# VAPID_PUBLIC_KEY=
+# VAPID_PRIVATE_KEY=
+# VAPID_SUBJECT=

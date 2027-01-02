@@ -19,6 +19,10 @@ import {
 } from "../components/epic-create-dialog.i18n";
 import { errorRetryEn, errorRetryJa } from "../components/error-retry.i18n";
 import {
+  pushNotificationSectionEn,
+  pushNotificationSectionJa,
+} from "../components/push-notification-section.i18n";
+import {
   projectUsageEn,
   projectUsageJa,
 } from "../components/project-usage.i18n";
@@ -152,6 +156,7 @@ i18n.use(initReactI18next).init({
         ...ownershipTransferSectionJa,
         ...permissionDeniedJa,
         ...errorRetryJa,
+        ...pushNotificationSectionJa,
         ...actorLabelJa,
         ...agentDashboardScreenJa,
         ...decisionCardJa,
@@ -194,6 +199,7 @@ i18n.use(initReactI18next).init({
         ...ownershipTransferSectionEn,
         ...permissionDeniedEn,
         ...errorRetryEn,
+        ...pushNotificationSectionEn,
         ...actorLabelEn,
         ...agentDashboardScreenEn,
         ...decisionCardEn,

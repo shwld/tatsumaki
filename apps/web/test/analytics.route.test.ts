@@ -62,7 +62,7 @@ describe("GTM_CONTAINER_ID", () => {
       const app = await fetchPage(path, true);
       expect(app.html).toBe(SPA_INDEX);
       expect(app.csp).toBe(
-        "script-src https://localhost/assets/ https://challenges.cloudflare.com; frame-src https://localhost/artifact-content/ https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'",
+        "script-src https://localhost/assets/ https://challenges.cloudflare.com; worker-src https://localhost/push-sw.js; frame-src https://localhost/artifact-content/ https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'",
       );
       expect(app.referrerPolicy).toBeNull();
     }

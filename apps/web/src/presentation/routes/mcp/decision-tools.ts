@@ -10,6 +10,7 @@ import {
   MAX_DECISION_LIMIT,
   requestStoryDecision,
 } from "../../../application/usecases/manage-story-decisions";
+import type { DecisionAnnouncement } from "../../../application/usecases/push-decision-announcement";
 import {
   DECISION_LIMITS,
   DECISION_STATUSES,
@@ -89,11 +90,13 @@ export function registerDecisionTools(
     env,
     currentUser,
     actor,
+    announce,
   }: {
     db: D1Database;
     env: ProjectWriteGuardBindings;
     currentUser: CurrentUser;
     actor: ActorOrigin;
+    announce: (announcement: DecisionAnnouncement) => void;
   },
 ) {
   const projects = new D1ProjectRepository(db);
@@ -152,7 +155,7 @@ export function registerDecisionTools(
         if (!resolved.ok) return toolFailure(resolved.message);
         return respond(
           await requestStoryDecision(
-            { decisions, stories, projects },
+            { decisions, stories, projects, announce },
             {
               projectId,
               storyId: resolved.storyId,
