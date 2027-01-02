@@ -389,4 +389,40 @@ describe("groupStoriesByIteration", () => {
     ]);
     expect(result[0]?.totalPoints).toBe(2);
   });
+
+  it("does not move a story back to an earlier iteration with room", () => {
+    const stories = [
+      makeStory({ id: "s-3", storyPoint: 3, position: 1 }),
+      makeStory({ id: "s-1", storyPoint: 1, position: 2 }),
+    ];
+    const result = groupStoriesByIteration(stories, iterations, {
+      panelType: "Backlog",
+      velocity: 10,
+      currentTotalPoints: 9,
+      sprintDurationDays: 14,
+      currentIterationEndDate: "2026-01-20",
+    });
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.label).toBe("2026-02-04");
+    expect(result[0]?.stories.map((story) => story.id)).toEqual(["s-3", "s-1"]);
+  });
+
+  it("reads in priority order from the top group to the bottom", () => {
+    const points = [3, 8, 2, null, 5, 13, 1, 0, 4];
+    const stories = points.map((storyPoint, index) =>
+      makeStory({ id: `s-${index}`, storyPoint, position: index + 1 }),
+    );
+    const result = groupStoriesByIteration([...stories].reverse(), iterations, {
+      panelType: "Backlog",
+      velocity: 10,
+      sprintDurationDays: 14,
+      currentIterationEndDate: "2026-01-20",
+    });
+
+    expect(
+      result.flatMap((group) => group.stories.map((story) => story.id)),
+    ).toEqual(stories.map((story) => story.id));
+    expect(result.map((group) => group.totalPoints)).toEqual([3, 10, 5, 13, 5]);
+  });
 });

@@ -304,20 +304,16 @@ export function groupStoriesByIteration(
       [...currentOwnedStories].sort((a, b) => a.position - b.position),
     ];
 
+    // Shown in priority order, as PivotalTracker does (ADR-0002): a story never
+    // goes back to an earlier iteration, even one that still has room.
     for (const story of sortedUnassigned) {
       const points = story.storyPoint ?? 0;
-      let targetIdx = -1;
-      for (let idx = 0; idx < groupedStories.length; idx += 1) {
-        const canFit =
-          points === 0
-            ? consumed[idx]! < capacities[idx]!
-            : consumed[idx]! + points <= capacities[idx]!;
-        if (canFit) {
-          targetIdx = idx;
-          break;
-        }
-      }
-      if (targetIdx === -1) {
+      let targetIdx = groupedStories.length - 1;
+      const canFit =
+        points === 0
+          ? consumed[targetIdx]! < capacities[targetIdx]!
+          : consumed[targetIdx]! + points <= capacities[targetIdx]!;
+      if (!canFit) {
         targetIdx = groupedStories.length;
         groupedStories.push([]);
         consumed.push(0);
