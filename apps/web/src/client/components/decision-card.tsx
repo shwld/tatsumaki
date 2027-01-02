@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -117,20 +118,42 @@ function Choice({
   );
 }
 
+/** What was answered, in the words the person chose from and wrote. */
+function useAnswerSummary(decision: PendingDecision): string {
+  const { t } = useTranslation();
+  const parts = decision.components.flatMap((component) => {
+    const value = decision.answer?.values[component.id];
+    if (!isFilled(value)) return [];
+    if (typeof value === "string") return [value.trim()];
+    if (component.type !== "choice" || !value) return [];
+    const chosen = component.options
+      .filter((option) => value.selected.includes(option.id))
+      .map((option) => option.label);
+    const other = value.other?.trim();
+    if (other) chosen.push(`${t("decisionCard.other")}: ${other}`);
+    return [chosen.join(", ")];
+  });
+  return parts.join(" / ") || t("decisionCard.noAnswer");
+}
+
 /**
  * One decision with its form. Only the parts of the catalog are drawn, and what
- * the person has entered stays while the list is loaded again.
+ * the person has entered stays while the list is loaded again. An answered one
+ * is a single line until it is opened to change the answer.
  */
 export function DecisionCard({
   decision,
   canAnswer,
   header,
+  summaryHeader,
   actions,
 }: {
   decision: PendingDecision;
   canAnswer: boolean;
   /** Which story it is, where the screen does not say so itself. */
   header?: ReactNode;
+  /** The same, short enough for the single line of an answered one. */
+  summaryHeader?: ReactNode;
   actions?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -140,10 +163,19 @@ export function DecisionCard({
   const [draft, setDraft] = useState<Values | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
   const values = draft ?? decision.answer?.values ?? {};
+  // Null until the person opens or closes it. An answer that arrives while
+  // something is typed must not close over it.
+  const [opened, setOpened] = useState<boolean | null>(null);
+  const answered = decision.status === "answered";
+  const expanded = !answered || (opened ?? draft !== null);
+  const summary = useAnswerSummary(decision);
   const save = useAnswerDecision(
     decision,
     {
-      onSaved: () => setDraft(null),
+      onSaved: () => {
+        setDraft(null);
+        setOpened(null);
+      },
       onError: (message) => showToast("error", message),
     },
     t("decisionCard.conflict"),
@@ -164,10 +196,13 @@ export function DecisionCard({
     if (empty.length === 0) save.mutate({ values });
   };
 
-  return (
+  const formId = `${fieldId}-form`;
+  const Chevron = expanded ? ChevronDown : ChevronRight;
+  const form = (
     <form
+      id={formId}
       aria-label={decision.question}
-      className="space-y-2 rounded-md border border-gray-200 p-3 text-sm text-gray-900"
+      className={`space-y-2 text-sm text-gray-900 ${answered ? "border-t border-gray-200 p-3" : "rounded-md border border-gray-200 p-3"}`}
       onSubmit={submit}
       noValidate
     >
@@ -222,11 +257,6 @@ export function DecisionCard({
         );
       })}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {decision.status === "answered" ? (
-          <p role="status" className="mr-auto text-xs text-gray-600">
-            {t("decisionCard.answered")}
-          </p>
-        ) : null}
         {actions}
         {canAnswer ? (
           <Button type="submit" size="compact" disabled={save.isPending}>
@@ -235,5 +265,35 @@ export function DecisionCard({
         ) : null}
       </div>
     </form>
+  );
+  if (!answered) return form;
+
+  // The story link sits beside the button, since a link cannot be inside it.
+  return (
+    <div className="rounded-md border border-gray-200 text-sm text-gray-900">
+      <div className="flex min-w-0 flex-col px-3 sm:flex-row sm:items-center sm:gap-2">
+        {summaryHeader}
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={expanded ? formId : undefined}
+          className="ui-focus ui-hit-target flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-1 text-left sm:flex-nowrap"
+          onClick={() => setOpened(!expanded)}
+        >
+          <Chevron className="size-3.5 shrink-0" aria-hidden="true" />
+          {/* On a phone the answer and the state go to a second line. */}
+          <span className="min-w-0 flex-1 basis-4/5 truncate sm:basis-0">
+            {decision.question}
+          </span>
+          <span className="min-w-0 flex-1 basis-1/3 truncate font-semibold sm:basis-0">
+            {summary}
+          </span>
+          <span className="shrink-0 text-xs text-gray-600">
+            {t("decisionCard.answered")}
+          </span>
+        </button>
+      </div>
+      {expanded ? form : null}
+    </div>
   );
 }

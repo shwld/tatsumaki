@@ -155,13 +155,19 @@ function DecisionSection({
     (!filters.status || decision.storyStatus === filters.status) &&
     (!filters.mine || decision.isAssignedToMe);
   if (decisions.length === 0) return null;
+  const waiting = (decision: PendingDecision) => decision.status === "open";
+  // Those that wait for the person stay above the ones already answered.
+  const ordered = [
+    ...decisions.filter(waiting),
+    ...decisions.filter((decision) => !waiting(decision)),
+  ];
   return (
     <DashboardSection
       title={t("decisionCard.title")}
-      count={decisions.filter(shown).length}
+      count={decisions.filter((d) => waiting(d) && shown(d)).length}
     >
       <ul className="space-y-2 py-2">
-        {decisions.map((decision) => {
+        {ordered.map((decision) => {
           const project = projects.find((p) => p.id === decision.projectId);
           const opened = {
             projectId: decision.projectId,
@@ -198,6 +204,26 @@ function DecisionSection({
                     <time dateTime={decision.createdAt}>
                       {timeAgo(decision.createdAt, i18n.language)}
                     </time>
+                  </p>
+                }
+                summaryHeader={
+                  <p className="flex min-w-0 items-center gap-x-2 text-xs text-gray-600 sm:max-w-[45%]">
+                    <span
+                      title={project?.name}
+                      className="flex w-28 shrink-0 md:w-40"
+                    >
+                      <ProjectName name={project?.name ?? ""} />
+                    </span>
+                    <Link
+                      to={storyPath}
+                      title={label}
+                      onClick={(event) =>
+                        onOpen(event, opened, { toggle: true })
+                      }
+                      className={`${ROW_LINK_CLASS} min-w-0`}
+                    >
+                      <span className="truncate">{label}</span>
+                    </Link>
                   </p>
                 }
                 actions={

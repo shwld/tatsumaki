@@ -62,4 +62,34 @@ describe("StoryDecisionsSection", () => {
     expect(screen.getByText("Question of y")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue("");
   });
+
+  it("folds an answered decision like the dashboard does", () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity } },
+    });
+    const { canAnswer, decisions } = response("x");
+    queryClient.setQueryData(["story-decisions", "x", 1], {
+      canAnswer,
+      decisions: [
+        {
+          ...decisions[0],
+          status: "answered",
+          answer: { values: { note: "kept" } },
+        },
+      ],
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <StoryDecisionsSection projectId="x" storyNumber={1} />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+
+    const line = screen.getByRole("button", { expanded: false });
+    expect(line).toHaveTextContent("kept");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(line);
+    expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue("kept");
+  });
 });
