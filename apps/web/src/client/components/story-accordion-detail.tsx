@@ -36,7 +36,10 @@ import {
   projectStoryCommentApiPath,
   projectStoryCommentsApiPath,
 } from "../lib/story-routes";
-import { listSelectableStoryStatuses } from "../lib/story-status";
+import {
+  getWorkflowActions,
+  listSelectableStoryStatuses,
+} from "../lib/story-status";
 import { shouldShowPointEstimation } from "../lib/story-estimation";
 import { groupStoryTimelineEntriesByPostDate } from "../lib/story-timeline-grouping";
 import { formatStoryTimelineSummary } from "../lib/story-timeline-ui";
@@ -57,6 +60,8 @@ import { RichTextEditor } from "./rich-text-editor";
 import { StoryAccordionAttachmentsSection } from "./story-accordion-attachments-section";
 import { StoryAccordionBlockersSection } from "./story-accordion-blockers-section";
 import { StoryDecisionsSection } from "./story-decisions-section";
+import { ReviewUrlsIcon } from "./review-urls-icon";
+import { StoryWorkflowActions } from "./story-workflow-actions";
 import type { ProjectMemberProfile } from "../types/project";
 import { useProjectReadOnly } from "../contexts/project-usage-context";
 import { ActorLabel } from "./actor-label";
@@ -78,6 +83,11 @@ type StoryAccordionDetailProps = {
   onStoryChanged?: () => void;
   /** Statuses that cannot be chosen here. */
   unavailableStatuses?: readonly StoryStatus[];
+  /**
+   * Puts the status buttons and review links on top. For where no story card
+   * header above already shows them.
+   */
+  showHeaderActions?: boolean;
 };
 
 type PanelStoriesPage = {
@@ -91,6 +101,7 @@ function StoryAccordionDetailComponent({
   onStoryUpdated,
   onStoryChanged,
   unavailableStatuses,
+  showHeaderActions = false,
 }: StoryAccordionDetailProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage === "en" ? "en-US" : "ja-JP";
@@ -772,10 +783,37 @@ function StoryAccordionDetailComponent({
   const labelsError = metadataFieldErrors.labels ?? null;
   const storyPointError = metadataFieldErrors.storyPoint ?? null;
   const titleError = metadataFieldErrors.title ?? null;
+  const reviewUrls = resolvedStory.reviewUrls ?? [];
+  const workflowActions =
+    showHeaderActions && !resolvedStory.archivedAt
+      ? getWorkflowActions(
+          resolvedStory.status,
+          resolvedStory.storyPoint,
+          resolvedStory.type,
+          t("storyPanel.estimateRequired"),
+        ).filter((action) => !unavailableStatuses?.includes(action.target))
+      : [];
+  const headerActions =
+    showHeaderActions &&
+    (workflowActions.length > 0 || reviewUrls.length > 0) ? (
+      <div
+        className="flex flex-wrap items-center gap-3"
+        data-testid="story-detail-header-actions"
+      >
+        <StoryWorkflowActions
+          story={resolvedStory}
+          workflowActions={workflowActions}
+          saving={isSaving}
+          onStatusChange={(_, status) => void patchStory({ status })}
+        />
+        <ReviewUrlsIcon reviewUrls={reviewUrls} />
+      </div>
+    ) : null;
 
   if (resolvedStory.archivedAt) {
     return (
       <div className="space-y-3 px-3 pb-3 pt-2">
+        {headerActions}
         <div className="flex items-center justify-between rounded border bg-gray-50 p-2 text-sm">
           <span>{t("storyAccordion.detail.archived")}</span>
           <Button
@@ -898,6 +936,7 @@ function StoryAccordionDetailComponent({
 
   return (
     <div className="space-y-3 px-3 pb-3 pt-2">
+      {headerActions}
       <StoryDecisionsSection
         projectId={story.projectId}
         storyNumber={story.storyNumber}

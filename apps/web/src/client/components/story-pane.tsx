@@ -153,6 +153,7 @@ export function StoryPane({
             story={story}
             onStoryChanged={reloadDashboard}
             unavailableStatuses={DECIDED_IN_THE_LIST}
+            showHeaderActions
           />
         </ProjectUsageOfProject>
       ) : error ? (
