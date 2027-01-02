@@ -1,5 +1,6 @@
 import { d1EnsureCurrentIteration } from "../lib/ensure-current-iteration";
 import { withStoryUrl, withStoryUrls } from "../lib/story-url";
+import { decisionAnnouncer } from "../web-push";
 import { Hono } from "hono";
 import {
   McpServer,
@@ -120,7 +121,10 @@ function createMcpServer({
   currentUser,
   origin,
   actor,
-}: McpRequestContext): McpServer {
+  defer,
+}: McpRequestContext & {
+  defer: (work: Promise<unknown>) => void;
+}): McpServer {
   const server = new McpServer(
     {
       name: "tatsumaki",
@@ -1098,7 +1102,13 @@ function createMcpServer({
 
   registerCurrentUserTool(server, { db, currentUser });
   registerStoryRelationTools(server, { db, env, currentUser, origin });
-  registerDecisionTools(server, { db, env, currentUser, actor });
+  registerDecisionTools(server, {
+    db,
+    env,
+    currentUser,
+    actor,
+    announce: decisionAnnouncer(env, origin, defer),
+  });
   registerLabelTools(server, { db, env, currentUser });
   registerEpicTools(server, { db, env, currentUser });
   registerStoryMapTools(server, { db, env, currentUser, origin, actor });
@@ -1113,6 +1123,8 @@ export async function handleMcpRequest(
   env: Env["Bindings"],
   currentUser: CurrentUser,
   agentName: string | null = null,
+  /** The request's `waitUntil`, for work that outlives the response. */
+  defer: (work: Promise<unknown>) => void = (work) => void work,
 ): Promise<Response> {
   const server = createMcpServer({
     db: env.DB,
@@ -1120,6 +1132,7 @@ export async function handleMcpRequest(
     currentUser,
     origin: new URL(request.url).origin,
     actor: { channel: "mcp", agentName, apiKeyName: null },
+    defer,
   });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -1136,5 +1149,11 @@ export async function handleMcpRequest(
 export const mcpRoute = new Hono<Env>();
 
 mcpRoute.all("/mcp", async (c) => {
-  return handleMcpRequest(c.req.raw, c.env, c.get("currentUser"));
+  return handleMcpRequest(
+    c.req.raw,
+    c.env,
+    c.get("currentUser"),
+    null,
+    (work) => c.executionCtx.waitUntil(work),
+  );
 });

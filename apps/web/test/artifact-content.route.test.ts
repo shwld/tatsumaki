@@ -380,6 +380,7 @@ describe("artifact content serving", () => {
     it("does not allow /artifact-content/ as a script source", () => {
       const csp =
         spaIndexHeaders("https://localhost")["Content-Security-Policy"] ?? "";
+      expect(csp).toContain("worker-src https://localhost/push-sw.js;");
       expect(csp).toContain("script-src https://localhost/assets/");
       const scriptSrc =
         csp.split(";").find((part) => part.trim().startsWith("script-src")) ??

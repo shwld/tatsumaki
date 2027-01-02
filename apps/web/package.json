@@ -55,6 +55,7 @@
     "wrangler": "^4.166.0"
   },
   "dependencies": {
+    "@block65/webcrypto-web-push": "^2.0.0",
     "@cfworker/json-schema": "^4.1.1",
     "@cloudflare/workers-oauth-provider": "^0.10.1",
     "@dnd-kit/core": "^6.3.1",

@@ -10,6 +10,9 @@ import { ANALYTICS_CSP_SOURCES, ANALYTICS_REFERRER_POLICY } from "./analytics";
  * later navigation of them, e.g. an artifact sending its own iframe elsewhere)
  * are limited to /artifact-content/ too.
  *
+ * The one service worker (Web Push) is a single file outside /assets/, so
+ * workers get their own list instead of widening `script-src`.
+ *
  * Besides the opt-in analytics, Turnstile (onboarding) is the only third-party
  * script and frame:
  * https://developers.cloudflare.com/turnstile/reference/content-security-policy/
@@ -28,7 +31,7 @@ export function spaIndexHeaders(
   const scriptSources = [`${origin}/assets/`, TURNSTILE_ORIGIN];
   if (analytics) scriptSources.push(ANALYTICS_CSP_SOURCES.script);
   return {
-    "Content-Security-Policy": `script-src ${scriptSources.join(" ")}; frame-src ${contentOrigin}/artifact-content/ ${TURNSTILE_ORIGIN}; object-src 'none'; base-uri 'self'`,
+    "Content-Security-Policy": `script-src ${scriptSources.join(" ")}; worker-src ${origin}/push-sw.js; frame-src ${contentOrigin}/artifact-content/ ${TURNSTILE_ORIGIN}; object-src 'none'; base-uri 'self'`,
     ...(analytics ? { "Referrer-Policy": ANALYTICS_REFERRER_POLICY } : {}),
   };
 }

@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import type { Env } from "../../index";
+import { D1PushSubscriptionRepository } from "../../infrastructure/db/repositories/d1-push-subscription-repository";
 import { ACCESS_LOGOUT_PATH } from "../cloudflare-access";
 import { hasSessionCookie } from "../middleware/current-user";
 import { isFromAnotherSite } from "../lib/is-from-another-site";
 import { safeReturnTo } from "../lib/safe-return-to";
+import { forgetPushBrowser, readPushBrowser } from "../push-browser-cookie";
 import {
   authFor,
   googleClient,
@@ -68,6 +70,16 @@ export const signInRoute = new Hono<Env>()
 export const logoutRoute = new Hono<Env>().get("/", async (c) => {
   // 他の site からの遷移でログアウトさせない。
   if (isFromAnotherSite(c.req.raw)) return c.text("Forbidden", 403);
+
+  // このブラウザに通知が届かないようにする。失敗してもログアウトは続ける。
+  const pushBrowser = readPushBrowser(c);
+  if (pushBrowser) {
+    const deleted = await new D1PushSubscriptionRepository(
+      c.env.DB,
+    ).deleteBrowser(pushBrowser.userId, pushBrowser.key);
+    if (deleted.isErr()) console.error("Failed to delete a push subscription");
+    else forgetPushBrowser(c);
+  }
 
   const auth = hasSessionCookie(c.req.raw)
     ? authFor(c.env, new URL(c.req.url).origin)

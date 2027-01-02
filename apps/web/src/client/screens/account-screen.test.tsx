@@ -40,6 +40,8 @@ const stubFetchRoutes = (overrides: FetchRoutes = {}) => {
     "GET /api/auth/me/notification-settings": () =>
       buildJsonResponse(defaultNotificationSettings),
     "GET /api/usage/mode": () => buildJsonResponse(defaultUsageModeResponse),
+    "GET /api/auth/me/push-subscription": () =>
+      buildJsonResponse({ publicKey: null }),
     ...overrides,
   };
   const fetchMock = vi.mocked(fetch);

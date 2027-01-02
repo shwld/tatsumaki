@@ -12,6 +12,7 @@ import { D1StoryRepository } from "../../../../infrastructure/db/repositories/d1
 import type { Env } from "../../../../index";
 import { resolveActorName } from "../../../lib/actor-name";
 import { actorOriginOf } from "../../../middleware/actor-origin";
+import { decisionAnnouncer } from "../../../web-push";
 import { requireProjectMembership } from "../../project-membership";
 import { parseJsonBody, resolveStoryIdByNumber } from "./story-handlers";
 
@@ -73,6 +74,9 @@ cliV1DecisionsRoute.post(
         decisions: repositoryOf(c),
         stories,
         projects: new D1ProjectRepository(c.env.DB),
+        announce: decisionAnnouncer(c.env, new URL(c.req.url).origin, (work) =>
+          c.executionCtx.waitUntil(work),
+        ),
       },
       {
         projectId,

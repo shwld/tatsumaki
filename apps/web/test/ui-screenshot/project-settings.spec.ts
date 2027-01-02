@@ -356,6 +356,13 @@ for (const theme of themeVariants) {
   test(`account screen (${theme})`, async ({ page }) => {
     await setThemeMode(page, theme);
     await mockAuthMe(page);
+    await page.route("**/api/auth/me/push-subscription", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ publicKey: null }),
+      });
+    });
 
     await page.goto("/account");
     await expect(

@@ -17,6 +17,7 @@ import { ensureIterationsForAllProjects } from "./presentation/scheduled/ensure-
 import { captureActorChannel } from "./presentation/middleware/actor-origin";
 import { mcpAgentName } from "./presentation/mcp-agent-name";
 import { healthRoute } from "./presentation/routes/health";
+import { releaseOthersPushBrowser } from "./presentation/middleware/release-push-browser";
 import { projectsRoute } from "./presentation/routes/projects";
 import { storiesRoute } from "./presentation/routes/stories";
 import { projectLabelsRoute } from "./presentation/routes/project-labels";
@@ -37,6 +38,10 @@ import { createStoryMapRoutes } from "./presentation/routes/story-maps";
 import { projectHistoryRoute } from "./presentation/routes/project-history";
 import { savedFiltersRoute } from "./presentation/routes/saved-filters";
 import { projectApiKeysRoute } from "./presentation/routes/project-api-keys";
+import {
+  pushSubscriptionsRoute,
+  pushViewerRoute,
+} from "./presentation/routes/push-subscriptions";
 import { apiKeyRoute } from "./presentation/routes/api-key";
 import { onboardingRoute } from "./presentation/routes/onboarding";
 import { usageRoute } from "./presentation/routes/usage";
@@ -137,6 +142,11 @@ export type Bindings = {
   TERMS_URL?: string;
   PRIVACY_URL?: string;
   GTM_CONTAINER_ID?: string;
+  /** Web Push の VAPID 鍵。どちらかが無いと通知の機能を出さない。 */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  /** "mailto:" か https の URL。無ければアプリの origin。 */
+  VAPID_SUBJECT?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   ONBOARDING_CHALLENGE_BYPASS?: string;
@@ -181,6 +191,9 @@ protectedApi.use("*", captureActorChannel("web"));
 protectedApi.use("*", rejectCrossOriginWrites());
 protectedApi.use("*", devAuth());
 protectedApi.use("*", requireAuth());
+protectedApi.use("*", releaseOthersPushBrowser());
+// Before the entitlement check: the service worker asks whoever is signed in.
+protectedApi.route("/", pushViewerRoute);
 protectedApi.use("/onboarding", rejectBlockedUser());
 protectedApi.route("/", onboardingRoute);
 protectedApi.use("*", requireAppEntitlement());
@@ -201,6 +214,7 @@ protectedApi.route("/", savedFiltersRoute);
 protectedApi.route("/", myWorkRoute);
 protectedApi.route("/", agentDashboardRoute);
 protectedApi.route("/", decisionsRoute);
+protectedApi.route("/", pushSubscriptionsRoute);
 protectedApi.route("/", projectApiKeysRoute);
 protectedApi.route("/", usageRoute);
 protectedApi.route("/", projectCreationRequestsRoute);
@@ -316,6 +330,7 @@ class McpOAuthApiHandler extends WorkerEntrypoint<OAuthBindings> {
         this.env,
         currentUser,
         mcpAgentName(props.clientName),
+        (work) => this.ctx.waitUntil(work),
       );
     }
     if (url.pathname.startsWith(`${PROGRAMMATIC_API_BASE_PATH}/v1`)) {
