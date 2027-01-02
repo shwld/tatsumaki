@@ -9,6 +9,7 @@ export const decisionCardJa = {
     missing: "入力してください",
     save: "回答を保存",
     answered: "回答済み・エージェント未受信",
+    noAnswer: "入力なし",
     openStory: "ストーリーを開く",
     conflict:
       "回答は保存されていません。すでにエージェントが受け取ったか、取り下げられています。",
@@ -27,6 +28,7 @@ export const decisionCardEn = {
     missing: "Please fill this in",
     save: "Save answer",
     answered: "Answered, not yet received by the agent",
+    noAnswer: "Nothing entered",
     openStory: "Open story",
     conflict:
       "The answer was not saved. The agent has already received it, or it was withdrawn.",

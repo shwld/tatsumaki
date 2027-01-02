@@ -408,6 +408,76 @@ describe("AgentDashboardScreen", () => {
       screen.queryByRole("form", { name: "Which color?" }),
     ).not.toBeInTheDocument();
   });
+
+  it("counts only the decisions that wait and lists them first", async () => {
+    const answered = {
+      number: 1,
+      projectId: "own",
+      storyId: "story-3",
+      storyNumber: 3,
+      storyTitle: "Story 3",
+      storyStatus: "Started",
+      isAssignedToMe: true,
+      status: "answered",
+      question: "Which color?",
+      context: "",
+      components: [],
+      answer: { values: {} },
+      agentName: "claude-code",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const open = {
+      ...answered,
+      number: 2,
+      status: "open",
+      question: "Which size?",
+      answer: null,
+    };
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ ...DASHBOARD, decisions: [answered, open] }),
+    );
+    renderScreen();
+
+    const waiting = await screen.findByRole("form", { name: "Which size?" });
+    const line = screen.getByRole("button", { name: /Which color\?/ });
+    expect(line).toHaveAttribute("aria-expanded", "false");
+    expect(waiting.compareDocumentPosition(line)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent(
+      "要判断1",
+    );
+  });
+
+  it("shows the answered lines when none waits", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({
+        ...DASHBOARD,
+        decisions: [
+          {
+            number: 1,
+            projectId: "own",
+            storyId: "story-3",
+            storyNumber: 3,
+            storyTitle: "Story 3",
+            status: "answered",
+            question: "Which color?",
+            context: "",
+            components: [],
+            answer: { values: {} },
+            createdAt: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+      }),
+    );
+    renderScreen();
+
+    await screen.findByRole("button", { name: /Which color\?/ });
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent(
+      "要判断0",
+    );
+    expect(screen.queryByText("要判断", { selector: "li > span" })).toBeNull();
+  });
 });
 
 const detail = (projectId: string, storyNumber: number) => ({

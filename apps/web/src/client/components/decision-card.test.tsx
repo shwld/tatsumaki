@@ -164,14 +164,86 @@ describe("DecisionCard", () => {
     expect(note()).toHaveValue("half");
   });
 
-  it("shows a saved answer as not yet received", () => {
+  const line = () => screen.getByRole("button", { expanded: false });
+
+  it("folds an answered decision into one line", () => {
     render(card(ANSWERED));
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "回答済み・エージェント未受信",
+    expect(line()).toHaveTextContent("Which color?");
+    expect(line()).toHaveTextContent("Red / kept");
+    expect(line()).toHaveTextContent("回答済み・エージェント未受信");
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    expect(screen.queryByText("bold")).not.toBeInTheDocument();
+  });
+
+  it("names the other text and the chosen options in the line", () => {
+    render(
+      card({
+        ...ANSWERED,
+        answer: {
+          ...(ANSWERED.answer as NonNullable<PendingDecision["answer"]>),
+          values: {
+            color: { selected: [], other: "mint" },
+            parts: { selected: ["a"], other: null },
+            note: "ok",
+          },
+        },
+      }),
     );
+
+    expect(line()).toHaveTextContent("その他: mint / Header / ok");
+  });
+
+  it("opens to change the answer and folds again once saved", async () => {
+    render(card(ANSWERED));
+    fireEvent.click(line());
+
     expect(screen.getByRole("radio", { name: "Red" })).toBeChecked();
     expect(note()).toHaveValue("kept");
+    fireEvent.change(note(), { target: { value: "changed" } });
+    save();
+
+    await waitFor(() =>
+      expect(screen.queryByRole("form")).not.toBeInTheDocument(),
+    );
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/projects/own/decisions/1/answer",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("stays open with what was typed when saving fails", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ error: "broken" }, { status: 500 }),
+    );
+    render(card(ANSWERED));
+    fireEvent.click(line());
+    fireEvent.change(note(), { target: { value: "changed" } });
+    save();
+
+    expect(await screen.findByText("broken")).toBeInTheDocument();
+    expect(note()).toHaveValue("changed");
+  });
+
+  it("closes again without losing what was typed", () => {
+    render(card(ANSWERED));
+    fireEvent.click(line());
+    fireEvent.change(note(), { target: { value: "half" } });
+    fireEvent.click(screen.getByRole("button", { expanded: true }));
+
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    fireEvent.click(line());
+    expect(note()).toHaveValue("half");
+  });
+
+  it("lets a viewer open an answered one but not change it", () => {
+    render(card(ANSWERED, false));
+    fireEvent.click(line());
+
+    expect(
+      screen.queryByRole("button", { name: "回答を保存" }),
+    ).not.toBeInTheDocument();
+    expect(note()).toBeDisabled();
   });
 
   it("cannot be answered without permission", () => {
