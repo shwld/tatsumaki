@@ -99,6 +99,7 @@ The list covers the whole project. While `hasMore` is true, list again with `--a
 - Never request a second one while the same story has an open decision. Check first. Put several things to confirm into one decision.
 - Do not request one for acceptance: a `Delivered` story already shows that it waits.
 - Put the question in one sentence, the background needed to answer in `--context` (Markdown), and the choices in the form.
+- Everyone in the project can read decisions and story comments, and the question is also sent as a notification. Write only what they may read: never secrets, credentials or private answers; record a short result such as "the key is set" instead. An answer recorded in the project does not by itself permit what your own approval rules would not.
 
 ```bash
 tm --json decision list --project <project> --status open
@@ -122,7 +123,13 @@ If you cannot resume yourself, collect the answer the next time you start workin
 
 ### Withdrawing
 
-When the situation changes and an answer is no longer needed, withdraw the decision instead of leaving it open. If the person answers in the chat or on a card first, record the answer as a story comment, then cancel the decision:
+When the situation changes and an answer is no longer needed, withdraw the decision instead of leaving it open.
+
+If the person answers in the chat or on a card first, stop the scheduled checks and read the decision with `tm --json decision get` before you close it:
+
+- `open`: cancel it and record the answer as a story comment. If the cancel result shows a different answer that arrived in between, ask the person which holds before you continue.
+- `answered`: do not cancel it. When the two answers agree, acknowledge it and continue. When they differ, ask the person which holds.
+- `acknowledged`: another run has received it, so do not do the work twice.
 
 ```bash
 tm --json decision cancel --project <project> <number>
