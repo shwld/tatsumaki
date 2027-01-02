@@ -480,6 +480,14 @@ describe("MCP OAuth", () => {
       "cancel_decision",
       "leave the others unacknowledged",
       "only asked to read",
+      "permission or action",
+      "also when you ask them in a chat or on a card",
+      "put several things to confirm into one decision",
+      "Do not request one for acceptance",
+      "close the decision with cancel_decision",
+      "5, 10, 30 and 60 minutes, then 2, 6 and 12 hours after requesting",
+      "cancel the remaining checks",
+      "If there is still no answer at 12 hours, stop checking",
     ]) {
       expect(server.instructions).toContain(point);
     }
@@ -497,6 +505,9 @@ describe("MCP OAuth", () => {
       result.tools.find((tool) => tool.name === name)?.description;
     expect(descriptionOf("request_decision")).toContain(
       "choices that can be undone",
+    );
+    expect(descriptionOf("request_decision")).toContain(
+      "also when you ask them in a chat or on a card",
     );
     expect(descriptionOf("request_decision")).toContain(
       "already has an open decision",

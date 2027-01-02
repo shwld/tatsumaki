@@ -36,8 +36,10 @@ import { toolFailure, toolJson, type ToolResult } from "./tool-result";
 
 export const DECISION_INSTRUCTIONS = `Decisions ask a person to choose something about a story; they answer in the web app.
 - Start of work: call list_decisions with status "answered" first (while hasMore is true, call again with after). The list covers the whole project. Handle only the decisions on stories within the work you were entrusted with (all of them if that is the whole project), and leave the others unacknowledged: acknowledging one hides it from the agent waiting for it. Skip this when you were only asked to read. For each one that is yours, read it with get_decision, call acknowledge_decision with the answer.revision you read, record a summary of the answer with create_story_comment, and go back to that story.
-- Requesting: if a person is talking with you, ask them directly instead. Use request_decision only when the answer changes the work and deciding it yourself could not be undone or would change what the user is after. Look up what can be looked up; make small, reversible choices yourself and note them on the story. Never request one while the same story has an open decision. Put the question in one sentence, the background in context, and the choices in components.
+- Requesting: whenever work on a story waits for a person's answer, permission or action (such as setting a key or checking on a real device), register it with request_decision, also when you ask them in a chat or on a card. Do not register what you can look up, small, reversible choices (make them yourself and note them on the story), or a conversation where the answer comes at once and work does not stop. Never request one while the same story has an open decision; put several things to confirm into one decision. Do not request one for acceptance: a Delivered story already shows that it waits. Put the question in one sentence, the background in context, and the choices in components.
+- Answered in chat: if the person answers in the chat or on a card first, record the answer with create_story_comment and close the decision with cancel_decision.
 - After requesting: stop that story, show that it is waiting with a comment or its status, and move on to other work.
+- Checking for the answer: if you can resume yourself later, check with get_decision 5, 10, 30 and 60 minutes, then 2, 6 and 12 hours after requesting. Schedule the next check and end your turn instead of staying running to wait. When it is answered, call acknowledge_decision, record a comment, continue the story and cancel the remaining checks. If it was cancelled, stop there. If there is still no answer at 12 hours, stop checking; list_decisions picks up a later answer the next time you start working. If you cannot resume yourself, collect the answer the next time you start working.
 - Withdrawing: when an answer is no longer needed, call cancel_decision instead of leaving it open.`;
 
 const projectIdField = z.string().min(1).describe("The project ID");
@@ -130,7 +132,7 @@ export function registerDecisionTools(
     {
       title: "Request Decision",
       annotations: writeToolAnnotations,
-      description: `Ask a person to decide something about a story, as a form they answer in the web app. Use it only when you cannot continue without their judgment and nobody is there to ask directly; do not use it for what you can look up or for choices that can be undone. Check list_decisions status "open" first and do not ask if the story already has an open decision. After asking, stop that story, and collect the answer on a later run with list_decisions status "answered". Up to ${DECISION_LIMITS.components} components. All text is plain except context (Markdown).`,
+      description: `Ask a person for an answer, a permission or an action that work on a story waits for, as a form they answer in the web app. Use it whenever the work waits on them, also when you ask them in a chat or on a card; do not use it for what you can look up, for small choices that can be undone, when the answer comes at once and work does not stop, or for acceptance. Check list_decisions status "open" first and do not ask if the story already has an open decision. After asking, stop that story, and check for the answer as the server instructions say, or collect it on a later run with list_decisions status "answered". Up to ${DECISION_LIMITS.components} components. All text is plain except context (Markdown).`,
       inputSchema: z
         .object({
           projectId: projectIdField,
@@ -240,7 +242,7 @@ export function registerDecisionTools(
       "cancel_decision",
       "Cancel Decision",
       "cancel",
-      "Withdraw a decision that no longer needs an answer. Do not leave such a decision open.",
+      "Withdraw a decision that no longer needs an answer. Do not leave such a decision open, including one the person already answered in a chat.",
     ],
   ] as const) {
     server.registerTool(
