@@ -47,7 +47,6 @@ body:
       options:
         - Web app
         - CLI
-        - Desktop app
         - Self-hosting / deployment
         - Documentation
         - Other
@@ -63,7 +62,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Browser, OS, runtime, Cloudflare setup, or CLI/Desktop platform.
+      description: Browser, OS, runtime, Cloudflare setup, or CLI platform.
       placeholder: "macOS 15, Chrome, Bun 1.x, Cloudflare Workers, ..."
   - type: textarea
     id: logs

@@ -51,7 +51,7 @@ tm config show
 
 ## Project resolution
 
-`tm story`, `tm label`, `tm epic`, `tm decision`, `tm story-map`, `tm artifact`, `tm project get` and `tm desktop refetch` resolve the project in this order:
+`tm story`, `tm label`, `tm epic`, `tm decision`, `tm story-map`, `tm artifact` and `tm project get` resolve the project in this order:
 
 1. `--project` (for `tm project get`, the positional project ID)
 2. `TATSUMAKI_PROJECT_ID`
@@ -412,40 +412,9 @@ If both `--path` and `--title` are given, the files are published first. If the 
 
 Requests are retried up to three times with backoff on network errors, `429` and `5xx`; uploads are idempotent. Large artifacts are uploaded file by file, one at a time (a few hundred files take seconds; 1,000 files of 50 MiB in total depends on your connection). Exit code `7` means a conflict (a newer version exists); the other codes are the same as for `tm story`.
 
-## Desktop refetch
-
-`tm desktop refetch` sends a local IPC request to a running desktop process.
-
-```bash
-# default type=stories
-tm desktop refetch --project <project-id>
-
-# full screen-level refetch
-tm desktop refetch --project <project-id> --type screen
-
-# custom timeout (ms)
-tm desktop refetch --project <project-id> --timeout-ms 5000
-```
-
-Endpoint resolution order:
-
-1. `TATSUMAKI_DESKTOP_IPC_ENDPOINT` (for local/dev override)
-2. Desktop `desktop-config.json` (`desktopIpcEndpoint`)
-3. OS default endpoint (`unix socket` / `windows named pipe`)
-
-Auth token resolution order:
-
-1. `TATSUMAKI_DESKTOP_IPC_AUTH_TOKEN` (local/dev override)
-2. Desktop `desktop-config.json` (`desktopIpcAuthToken`)
-
-Refetch behavior:
-
-- `--type stories`: panel/story list queries only
-- `--type screen`: bootstrap + panel/story list queries
-
 ## MCP parity
 
-How MCP tools map to `tm` commands (Japanese): [stories and labels](../../docs/mcp-story-label-tools.md), [story maps](../../docs/mcp-story-map-tools.md), [artifacts](../../docs/mcp-artifact-tools.md), and [login, configuration, updates, desktop and local files](../../docs/mcp-local-operations.md).
+How MCP tools map to `tm` commands (Japanese): [stories and labels](../../docs/mcp-story-label-tools.md), [story maps](../../docs/mcp-story-map-tools.md), [artifacts](../../docs/mcp-artifact-tools.md), and [login, configuration, updates and local files](../../docs/mcp-local-operations.md).
 
 ## Release Procedure
 

@@ -13,7 +13,6 @@ Codex の入口ドキュメント。実行開始に必要な最小情報のみ�
 - [Documentation Management](docs/guidelines/documentation-management.md)
 - [i18n Translation Rules](docs/guidelines/i18n-translation-rules.md)
 - [ADR Guide](docs/adr-guide.md)
-- [Desktop App](docs/desktop-app.md)
 - [実装判断ポリシー](docs/guidelines/implementation-decision-policy.md)
 
 ## Execution Gates
