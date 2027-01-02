@@ -53,7 +53,7 @@ export function ReviewUrlsIcon({
       <PopoverContent
         collisionPadding={8}
         aria-label={name}
-        className="max-w-[var(--radix-popover-content-available-width)] p-2"
+        className="max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] overflow-y-auto p-2"
         // Events from a portal still reach the row that opened it.
         onClick={(event) => event.stopPropagation()}
       >
