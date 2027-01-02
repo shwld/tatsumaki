@@ -59,13 +59,6 @@ pub fn require_project(flag: Option<String>) -> Result<String, (CliError, i32)> 
         })
 }
 
-/// Like `require_project`, for commands where the project is optional.
-pub fn optional_project(flag: Option<String>) -> Result<Option<String>, (CliError, i32)> {
-    let cwd = std::env::current_dir().map_err(|e| (CliError::Io(e), EXIT_CONFIG))?;
-    let env = std::env::var(PROJECT_ID_ENV).ok();
-    resolve_project_id(flag, env, &cwd).map_err(|e| (e, EXIT_CONFIG))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

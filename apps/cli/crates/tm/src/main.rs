@@ -3,8 +3,6 @@ mod application;
 mod artifact;
 mod artifact_cli;
 mod decision_cli;
-mod desktop_ipc_client;
-mod desktop_ipc_command;
 mod epic_cli;
 mod story_map_cli;
 mod infrastructure;
@@ -24,11 +22,9 @@ use adapters::{
 };
 use application::service::{CliService, env_token, resolve_base_url};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use desktop_ipc_client::DEFAULT_IPC_TIMEOUT_MS;
-use desktop_ipc_command::{DesktopRefetchKind, execute_refetch};
 use infrastructure::{
     config_file::config_path,
-    project_file::{find_project_file, optional_project, require_project},
+    project_file::{find_project_file, require_project},
 };
 use tabled::{Table, Tabled, settings::Style};
 use url::Url;
@@ -38,7 +34,6 @@ pub const EXIT_INVALID_ARGUMENT: i32 = 2;
 pub const EXIT_AUTH: i32 = 3;
 pub const EXIT_NOT_FOUND: i32 = 4;
 pub const EXIT_CONFIG: i32 = 5;
-pub const EXIT_DESKTOP_IPC: i32 = 6;
 pub const EXIT_CONFLICT: i32 = 7;
 
 #[derive(Debug, thiserror::Error)]
@@ -106,7 +101,6 @@ enum Commands {
     /// Read and edit story maps
     StoryMap(story_map_cli::StoryMapCommand),
     Project(ProjectCommand),
-    Desktop(DesktopCommand),
     Update(UpdateCommand),
 }
 
@@ -471,39 +465,6 @@ struct ProjectCommand {
 #[derive(Subcommand, Debug)]
 enum ProjectSubcommand {
     Get { project_id: Option<String> },
-}
-
-#[derive(Args, Debug)]
-struct DesktopCommand {
-    #[command(subcommand)]
-    command: DesktopSubcommand,
-}
-
-#[derive(Subcommand, Debug)]
-enum DesktopSubcommand {
-    Refetch {
-        #[arg(long)]
-        project: Option<String>,
-        #[arg(long, value_enum, default_value_t = DesktopRefetchTypeArg::Stories)]
-        r#type: DesktopRefetchTypeArg,
-        #[arg(long, default_value_t = DEFAULT_IPC_TIMEOUT_MS)]
-        timeout_ms: u64,
-    },
-}
-
-#[derive(Copy, Clone, Debug, ValueEnum)]
-enum DesktopRefetchTypeArg {
-    Stories,
-    Screen,
-}
-
-impl DesktopRefetchTypeArg {
-    fn as_refetch_kind(&self) -> DesktopRefetchKind {
-        match self {
-            Self::Stories => DesktopRefetchKind::Stories,
-            Self::Screen => DesktopRefetchKind::Screen,
-        }
-    }
 }
 
 #[derive(Copy, Clone, Debug, ValueEnum)]
@@ -1354,31 +1315,6 @@ async fn run() -> Result<(), (CliError, i32)> {
             }
             Ok(())
         }
-        Commands::Desktop(desktop_cmd) => match desktop_cmd.command {
-            DesktopSubcommand::Refetch {
-                project,
-                r#type,
-                timeout_ms,
-            } => {
-                let project = optional_project(project)?;
-                let (request_id, ipc_type, project) =
-                    execute_refetch(project, r#type.as_refetch_kind(), timeout_ms).await?;
-                if cli.json {
-                    println!(
-                        "{}",
-                        serde_json::json!({
-                            "ok": true,
-                            "requestId": request_id,
-                            "type": ipc_type,
-                            "projectId": project
-                        })
-                    );
-                } else {
-                    println!("desktop refetch request accepted ({request_id})");
-                }
-                Ok(())
-            }
-        },
     }
 }
 

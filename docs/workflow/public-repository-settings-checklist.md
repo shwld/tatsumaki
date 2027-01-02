@@ -34,9 +34,6 @@
 
 ## Release And Secrets
 
-- `desktop-release.yml` の Apple signing secrets は `desktop-release` GitHub Environment protection 配下に置く
-  - Environment に required reviewers を設定する
-  - Apple signing secrets は repository secrets ではなく `desktop-release` environment secrets として登録する
 - Release tag pattern と tag protection/ruleset を設定する
 - GitHub Actions の default `GITHUB_TOKEN` permissions は read-only を維持する
 - Fork Pull Request から secret を使う workflow が起動しないことを確認する

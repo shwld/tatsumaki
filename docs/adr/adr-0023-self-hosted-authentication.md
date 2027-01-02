@@ -183,3 +183,7 @@ Google は 2021-09-30 から、埋め込みブラウザ(webview)での OAuth を
 - Google の埋め込みブラウザでの OAuth 停止: https://developers.googleblog.com/en/upcoming-security-changes-to-googles-oauth-20-authorization-endpoint-in-embedded-webviews/
 - Google のデスクトップアプリ向け OAuth: https://developers.google.com/identity/protocols/oauth2/native-app
 - Google の ID トークン検証(メールの扱い): https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
+
+## Amendment 2027-01-02 (story #613)
+
+Electron のデスクトップアプリは破棄した。「9. デスクトップアプリ」の決定は、破棄したアプリを対象にしたものである。通知と要判断への回答に絞った新しいアプリ(Android と Mac)のログイン方式は、その設計で改めて決める。

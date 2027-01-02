@@ -29,7 +29,6 @@
 - `docs/mcp-story-map-tools.md` | [link](mcp-story-map-tools.md) | 責務: MCP のストーリーマップツールと `tm story-map` の対応 | Load when: ストーリーマップの MCP ツールや対応する CLI コマンドを変更するとき | 更新責任: Web ドメイン実装者 | 最終更新日: 2026-12-13
 - `docs/mcp-artifact-tools.md` | [link](mcp-artifact-tools.md) | 責務: MCP の Artifact ツールと `tm artifact` の対応 | Load when: Artifact の MCP ツールや対応する CLI コマンドを変更するとき | 更新責任: Web ドメイン実装者 | 最終更新日: 2026-12-13
 - `docs/mcp-local-operations.md` | [link](mcp-local-operations.md) | 責務: `tm` の認証・設定・更新・デスクトップ連携・ファイル操作に対する MCP 利用者の方法と制約 | Load when: MCP の認証、`tm` のローカル操作、MCP で代替できない操作を変更するとき | 更新責任: Web ドメイン実装者 | 最終更新日: 2026-12-13
-- `docs/desktop-app.md` | [link](desktop-app.md) | 責務: Desktop アプリの実行/設計方針 | Load when: desktop 実装・運用を変更するとき | 更新責任: Desktop 機能の実装者
 - `docs/local-cloudflare-access-setup.md` | [link](local-cloudflare-access-setup.md) | 責務: ローカル Cloudflare Access 設定 | Load when: Access 連携や tunnel を扱うとき | 更新責任: Web 運用担当
 - `docs/hosted-access-rollout.md` | [link](hosted-access-rollout.md) | 責務: 公式ホスト版の Access 自由登録構成・バイパス確認・ロールバック | Load when: 本番の Access ポリシーや Turnstile 設定を変更するとき | 更新責任: Web 運用担当
 - `docs/login-migration.md` | [link](login-migration.md) | 責務: Cloudflare Access から自前のログインへの移行手順(結び付け・状況確認・切り替え・戻し方) | Load when: 利用者をログインに結び付ける、または Access の受け付けを切るとき | 更新責任: Web 運用担当 | 最終更新日: 2027-01-01

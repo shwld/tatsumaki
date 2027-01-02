@@ -43,9 +43,6 @@ tatsumaki is pre-1.0 software. It is suitable for evaluation, local development,
 - **Web**: React
 - **API**: Cloudflare Workers、D1、KV、R2、Durable Objects
 - **CLI**: `tm` コマンド（Rust）
-- **デスクトップ**: Electron（viewer shell + CLI refetch IPC）
-
-Desktop 実装手順: [docs/desktop-app.md](docs/desktop-app.md)
 
 ## Quick Start
 

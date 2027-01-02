@@ -187,14 +187,6 @@ type QueryError = Error & { status?: number };
 type DisplayPanelType = PanelType | "CurrentBacklogCombined";
 const COMBINED_GROUP_DROP_ZONE_PREFIX =
   "drop-zone-group:CurrentBacklogCombined:";
-type DesktopRefetchEventDetail = {
-  requestId?: string;
-  type?: "refetch:stories" | "refetch:screen";
-  payload?: {
-    projectId?: string;
-  };
-};
-
 type CreateTargetPanel = "Icebox" | "Backlog" | "Current";
 
 function toCreateTargetPanel(
@@ -521,25 +513,6 @@ function ProjectStoryPanels() {
     enabled: !bootstrapQuery.isLoading && !bootstrapQuery.isError,
   });
 
-  useEffect(() => {
-    const listener = (event: Event) => {
-      const customEvent = event as CustomEvent<DesktopRefetchEventDetail>;
-      const eventProjectId = customEvent.detail?.payload?.projectId;
-      if (eventProjectId && projectId && eventProjectId !== projectId) return;
-      const eventType = customEvent.detail?.type;
-      if (eventType === "refetch:screen") {
-        void bootstrapQuery.refetch();
-        void panelQueries.refetchAll();
-        return;
-      }
-      if (eventType === "refetch:stories") {
-        void panelQueries.refetchAll();
-      }
-    };
-    window.addEventListener("tatsumaki:desktop-ipc-refetch", listener);
-    return () =>
-      window.removeEventListener("tatsumaki:desktop-ipc-refetch", listener);
-  }, [bootstrapQuery, panelQueries, projectId]);
   const {
     statusMutation,
     showPanelMove,

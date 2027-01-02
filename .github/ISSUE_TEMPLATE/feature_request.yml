@@ -29,7 +29,6 @@ body:
       options:
         - Web app
         - CLI
-        - Desktop app
         - Self-hosting / deployment
         - Documentation
         - Other
