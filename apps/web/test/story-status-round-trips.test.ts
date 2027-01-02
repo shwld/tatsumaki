@@ -1,11 +1,13 @@
 import { env } from "cloudflare:test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { D1StoryRepository } from "../src/infrastructure/db/repositories/d1-story-repository";
 import worker from "../src/index";
 import { handleMcpRequest } from "../src/presentation/routes/mcp";
 import { issueAccessToken } from "./helpers/cli-auth";
 import { countD1 } from "./helpers/count-d1";
 import { resetDatabase } from "./helpers/db";
 import type { McpBindings } from "./helpers/mcp-tool";
+import { projectUsage } from "./helpers/project-usage";
 import { createAuthHeaders } from "./helpers/sign-in";
 
 describe("D1 round trips of a story status change", () => {
@@ -118,15 +120,74 @@ describe("D1 round trips of a story status change", () => {
     return counted.trips;
   };
 
+  const storyState = () =>
+    env.DB.prepare("SELECT status FROM stories WHERE story_number = 1").first<{
+      status: string;
+    }>();
+
+  it("checks the role after asking the control plane, not before", async () => {
+    const bindings = {
+      ...env,
+      ENTITLEMENT_MODE: "control-plane",
+      PROJECT_WRITE_ENFORCEMENT: "true",
+      CONTROL_PLANE: {
+        // Demoted while the answer was on its way.
+        getProjectUsage: async () => {
+          await env.DB.prepare(
+            "UPDATE project_members SET role = 'viewer'",
+          ).run();
+          return projectUsage("available", { projectId });
+        },
+        getAccountEntitlement: async () => ({ kind: "allowed" }),
+      },
+    } as unknown as McpBindings;
+
+    const response = await worker.fetch(
+      new Request(`https://localhost/api/projects/${projectId}/stories/1`, {
+        method: "PATCH",
+        headers: {
+          ...(await createAuthHeaders()),
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ status: "Started" }),
+      }),
+      bindings,
+      context,
+    );
+
+    expect(response.status, await response.clone().text()).toBe(403);
+    expect(await storyState()).toEqual({ status: "Unstarted" });
+  });
+
+  it("checks the estimate again at each step of a longer change", async () => {
+    const repository = D1StoryRepository.prototype;
+    const findPolicy = repository.findAcceptancePolicy;
+    // Someone else clears the estimate while the policy is being read.
+    const spy = vi
+      .spyOn(repository, "findAcceptancePolicy")
+      .mockImplementationOnce(async function (
+        this: D1StoryRepository,
+        id: string,
+      ) {
+        await env.DB.prepare("UPDATE stories SET story_point = NULL").run();
+        return findPolicy.call(this, id);
+      });
+
+    await expect(measure("cli", "Accepted")).rejects.toThrow();
+
+    spy.mockRestore();
+    expect(await storyState()).toEqual({ status: "Unstarted" });
+  });
+
   // Upper limits: a change that adds a round trip has to raise them on purpose.
   // The web and CLI numbers include signing in.
   it.each([
     ["web", "Started", 10],
-    ["web", "Accepted", 19],
+    ["web", "Accepted", 23],
     ["cli", "Started", 8],
-    ["cli", "Accepted", 22],
+    ["cli", "Accepted", 26],
     ["mcp", "Started", 7],
-    ["mcp", "Accepted", 21],
+    ["mcp", "Accepted", 25],
   ] as const)("%s to %s takes at most %i round trips", async (route, status, limit) => {
     const trips = await measure(route, status);
 

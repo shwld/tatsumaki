@@ -42,8 +42,6 @@ export const requireProjectWritable = (): MiddlewareHandler<Env> => {
       c.get("currentUser").id,
     );
     if (member.isOk() && !member.value) return next();
-    // Reused by this request's own check; never kept beyond the request.
-    if (member.isOk() && member.value) c.set("checkedMember", member.value);
 
     const denial = toProjectWriteDenial(
       await decideProjectWrite(c.env, projectId),

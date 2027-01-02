@@ -1,15 +1,7 @@
 import type { Context } from "hono";
-import { ok } from "neverthrow";
 import type { Env } from "../../index";
 import type { ProjectMember } from "../../domain/entities/project-member";
 import { D1ProjectRepository } from "../../infrastructure/db/repositories/d1-project-repository";
-
-declare module "hono" {
-  interface ContextVariableMap {
-    /** A membership already read during this request (project write gate). */
-    checkedMember?: ProjectMember;
-  }
-}
 
 export async function requireProjectMembership(
   c: Context<Env>,
@@ -21,12 +13,7 @@ export async function requireProjectMembership(
   const repository = new D1ProjectRepository(c.env.DB);
   const currentUser = c.get("currentUser");
 
-  // The write gate may have just read it for this same request.
-  const checked = c.get("checkedMember");
-  const memberResult =
-    checked?.projectId === projectId && checked.userId === currentUser.id
-      ? ok(checked)
-      : await repository.findMember(projectId, currentUser.id);
+  const memberResult = await repository.findMember(projectId, currentUser.id);
   if (memberResult.isErr()) {
     return {
       ok: false,
