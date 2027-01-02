@@ -434,7 +434,8 @@ export function toUpdateStoryErrorResponse(
 
   if (error === ACCEPTANCE_REQUIRES_HUMAN_ERROR) {
     return {
-      message: "このプロジェクトでは accept は Web 画面で人が行います",
+      message:
+        "このプロジェクトでは accept は人が行います（Web 画面か、エージェントを介さない tm）",
       status: 403,
       code: ACCEPTANCE_REQUIRES_HUMAN_ERROR,
     };

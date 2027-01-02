@@ -97,7 +97,7 @@ tm story list --project <project-id>
 
 ## AI agent identification
 
-Requests to the Programmatic API send `User-Agent: tm/<version>`. When `tm` runs inside an AI agent, it sends `tm/<version> Agent/<name>`, and the story timeline and project history mark the operations recorded by that request. The name is display metadata only; it is not used for authentication or authorization, and no session ID is sent.
+Requests to the Programmatic API send `User-Agent: tm/<version>`. When `tm` runs inside an AI agent, it sends `tm/<version> Agent/<name>`, and the story timeline and project history mark the operations recorded by that request. The name is self-reported, and no session ID is sent. It is used for display and for one rule: in a project that lets only people accept (below), `tm` without an agent name counts as a person. It is not used for authentication or any other authorization.
 
 The name is the first match of:
 
@@ -113,6 +113,10 @@ The name is the first match of:
 The known names are `claude-code`, `codex`, `copilot-cli` and `cursor`. An empty variable counts as unset. An empty or invalid `AI_AGENT` falls through to the later signals. With no match, including in plain CI, no agent is sent and the operation is shown as the user's alone. `CURSOR_TRACE_ID` is not a signal, because Cursor also sets it in terminals a person types into.
 
 The signals follow [GitHub CLI](https://github.com/cli/cli/blob/trunk/internal/agents/detect.go).
+
+### Accepting in a project that lets only people accept
+
+When the project's `acceptancePolicy` is `humans_only`, `tm story status --status accepted` works only when you are signed in as yourself (`tm auth login`) and `tm` reports no agent. It is refused with an agent name and with an API key. This relies on the agent naming itself, so it is a convenience and not a security boundary ([ADR-0022](../../docs/adr/adr-0022-agent-dashboard-and-decisions.md)).
 
 ## Story get
 

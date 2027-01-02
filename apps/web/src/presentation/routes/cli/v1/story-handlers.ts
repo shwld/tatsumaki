@@ -1,4 +1,4 @@
-import { actorOriginOf } from "../../../middleware/actor-origin";
+import { actorOriginOf, actsAsPerson } from "../../../middleware/actor-origin";
 import { d1EnsureCurrentIteration } from "../../../lib/ensure-current-iteration";
 import type { Context } from "hono";
 import type { ProjectMember } from "../../../../domain/entities/project-member";
@@ -130,6 +130,7 @@ export async function handleCliStoryUpdate(
       ...reviewUrlFields.value,
       moveToTopOnLeavingIcebox: true,
       placement,
+      byPerson: actsAsPerson(c),
       actor: {
         id: actorId,
         name: actorName,

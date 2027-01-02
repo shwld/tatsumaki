@@ -477,7 +477,7 @@ const ProjectSchema = z
     // Optional in the contract: a tm built from it also talks to older servers.
     acceptancePolicy: z.enum(["anyone", "humans_only"]).optional().openapi({
       description:
-        "humans_only: only a person in the web app can move a story to Accepted.",
+        "humans_only: only a person can move a story to Accepted, from the web app or with their own tm.",
       example: "anyone",
     }),
   })

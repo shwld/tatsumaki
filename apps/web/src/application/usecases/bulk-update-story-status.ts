@@ -52,7 +52,7 @@ export async function bulkUpdateStoryStatus(
     storyIds: string[];
     status: string;
     actor: StoryUpdateActor;
-    viaWebApp?: boolean;
+    byPerson?: boolean;
   },
   options: {
     ensureCurrentIteration: EnsureProjectCurrentIteration;
@@ -100,7 +100,7 @@ export async function bulkUpdateStoryStatus(
         id: storyId,
         status: targetStatus,
         actor: input.actor,
-        viaWebApp: input.viaWebApp,
+        byPerson: input.byPerson,
       },
       options,
     );
